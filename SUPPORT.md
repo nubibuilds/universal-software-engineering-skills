@@ -1,6 +1,6 @@
 # Support
 
-- **Questions and usage help:** open a GitHub issue labelled `question` once the hosted repository exists.
+- **Questions and usage help:** open a GitHub issue labelled `question`.
 - **Bugs:** use the bug report template.
 - **Security issues:** see [SECURITY.md](SECURITY.md). Do not use public issues for them.
 - **Project status:** run `python3 tools/status/status.py`.

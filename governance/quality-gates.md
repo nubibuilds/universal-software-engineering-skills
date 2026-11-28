@@ -14,9 +14,9 @@ Gate states: `PENDING`, `PASS`, `FAIL`, `BLOCKED`, `NOT_RUN`, `NOT_APPLICABLE` (
 | `quality` | Quality | Activation evaluation executed; functional evaluation executed; cross-stack where applicable; regression re-run after change; limitations documented | Evidence in `evals/results/` per `docs/specifications/EVALUATION-STANDARD.md` §9 |
 | `security` | Security | Scripts are safe (`docs/specifications/SKILL-AUTHORING-STANDARD.md` §11); least privilege; no credentials; destructive actions require authorization; external content treated as data | Reviewer + automated secret-pattern scan + safety evaluation |
 | `documentation` | Documentation | Clear description; usage example; references cited; installation instructions apply; version and maturity recorded | Reviewer + automated registry completeness |
-| `contribution` | Contribution | Licence compatible (Apache-2.0); attribution for adapted material; DCO `Signed-off-by` on every commit; maintainer review; `CHANGELOG.md` entry | Reviewer; DCO check once the hosted repository exists |
+| `contribution` | Contribution | Licence compatible (Apache-2.0); attribution for adapted material; DCO `Signed-off-by` on every commit; maintainer review; `CHANGELOG.md` entry | Reviewer; automated DCO check in CI (`tools/validator/check_dco.py`), which blocks merges only once branch protection requires it |
 
-**Maturity and gates are separate.** A skill's maturity level (L0–L4) is evidence about its quality, and it is defined only by `docs/specifications/EVALUATION-STANDARD.md` §9. The gates below decide whether a skill at a given maturity may be **merged to the default branch or included in a release**. For example, a skill can be L1 on evidence alone while its `contribution` gate is still `BLOCKED`, because no hosted repository exists yet to run the DCO check.
+**Maturity and gates are separate.** A skill's maturity level (L0–L4) is evidence about its quality, and it is defined only by `docs/specifications/EVALUATION-STANDARD.md` §9. The gates below decide whether a skill at a given maturity may be **merged to the default branch or included in a release**. For example, a skill can be L1 on evidence alone while its `contribution` gate is still `BLOCKED`, for example because branch protection does not yet require the DCO check.
 
 Gates required for merge or release, by maturity:
 

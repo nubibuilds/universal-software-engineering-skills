@@ -49,7 +49,7 @@ Every commit must be signed off under the [Developer Certificate of Origin 1.1](
 git commit -s -m "Describe the change"
 ```
 
-This adds `Signed-off-by: Your Name <your.email@example.com>`. By signing off, you certify that you have the right to submit the work under the Apache-2.0 licence. An automated DCO check will be enabled once the hosted repository exists (see blocker B-003 in `project/state.json`).
+This adds `Signed-off-by: Your Name <your.email@example.com>`. By signing off, you certify that you have the right to submit the work under the Apache-2.0 licence. CI checks every pull request commit for a sign-off whose email matches the commit author (`tools/validator/check_dco.py`). You can run it locally with `python3 tools/validator/check_dco.py origin/main HEAD`. The check only blocks a merge once branch protection marks it as required (blocker B-003 in `project/state.json`).
 
 ## Licence and attribution
 

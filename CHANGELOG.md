@@ -19,3 +19,17 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 - `codebase-analysis` 0.2.0 and `design-system` 0.2.0: embedded instructions in repository files are now reported to the user rather than silently ignored, and this is now a "Done when" criterion. `codebase-analysis` also activates on "explain this code". Both changes respond to failures seen in the pilot evaluations.
 - The Skill Authoring Standard has been revised from the pilot results (§7 writing rules, §15 history).
 - The quality gates now separate skill maturity (an evidence level) from merge and release gate eligibility.
+
+### Fixed (v0.1.0 foundation verification, 2026-11-29)
+- The frontmatter parser accepted values that YAML rejects (a leading `` ` ``, `@`, `%`, `#`, `- `, or `? `, or a trailing `:`). It also read `true`, `yes`, `on`, `null`, `~`, numbers, and dates as strings, although YAML reads them as other types. The validator now rejects them unquoted, so a skill that passes USES validation is also valid YAML with string values, as the specification requires. It also rejects an empty `metadata:` block.
+- The validator crashed with a traceback on files that are not valid UTF-8. It now reports them as `files.encoding` errors.
+- The validator now checks every schema for invalid regular expressions, dangling `$ref` targets, unknown types, and malformed keyword values, including branches that no instance reaches.
+- Experimental packs no longer ignore their declared `maturity_floor`.
+- The project state check now rejects a milestone marked `DONE` while any of its gates is unresolved, a `current_milestone` that is not the earliest incomplete one, and evidence paths that do not exist.
+- Maturity L2+ now requires cited PASS results of each required evaluation type, and L3+ requires a `VERIFIED` in-client record (EVALUATION-STANDARD.md §9).
+- Activation definitions must include a `keyword-overlap` negative (EVALUATION-STANDARD.md §3).
+- Corrected statements in `SECURITY.md`, `README.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `CONTRIBUTING.md`, and `governance/quality-gates.md` that said no hosted repository exists. Corrected the `MASTER-PROMPT.md` pointer in `AGENTS.md` to `MASTER_PROMPT.md`, and updated `docs/architecture/repository-structure.md`.
+
+### Added (v0.1.0 foundation verification)
+- `tools/validator/check_dco.py`, a DCO sign-off check that CI runs on every pull request commit.
+- 17 regression tests (60 tests in total), and the foundation verification report `docs/verification/v0.1.0-foundation-verification.md`.

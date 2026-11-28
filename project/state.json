@@ -3,7 +3,7 @@
   "schema_version": "1.0.0",
   "updated": "2026-11-29",
   "current_milestone": "v0.1.0",
-  "current_phase": "v0.1.0 in maintainer review; v0.2.0 core batches ready",
+  "current_phase": "v0.1.0 verified and remediated (2026-11-29); awaiting hosted CI on the remediation commit and maintainer review",
   "milestones": [
     {
       "id": "v0.1.0",
@@ -14,42 +14,45 @@
           "criterion": "Specifications are internally consistent",
           "state": "PASS",
           "evidence": [
-            "T-018 evidence"
+            "T-018 evidence",
+            "docs/verification/v0.1.0-foundation-verification.md#phase-2-findings (inconsistencies F-02, F-03, F-09, F-10 fixed)"
           ]
         },
         {
           "criterion": "Repository structure is documented",
           "state": "PASS",
           "evidence": [
-            "docs/architecture/repository-structure.md"
+            "docs/architecture/repository-structure.md (updated 2026-11-29)"
           ]
         },
         {
           "criterion": "Registry schemas are valid",
           "state": "PASS",
           "evidence": [
-            "T-006 evidence"
+            "tools/tests/test_tooling.py::SchemaTests.test_repository_schemas_are_well_formed (7 of 7 schemas well-formed)",
+            "docs/verification/v0.1.0-foundation-verification.md"
           ]
         },
         {
           "criterion": "Sample skill validation succeeds",
           "state": "PASS",
           "evidence": [
-            "T-014 evidence; templates/skill-template"
+            "templates/skill-template and 5 pilot skills pass --skill (black-box P2, P3)",
+            "docs/verification/v0.1.0-foundation-verification.md"
           ]
         },
         {
           "criterion": "Initial deterministic checks execute successfully",
           "state": "PASS",
           "evidence": [
-            "Local run 2026-11-29 of the CI steps: 43 tests OK; validator 0 errors/0 warnings; catalog and status --check up to date (Python 3.15.2, macOS)"
+            "Local run 2026-11-29 after remediation: 60 tests OK; validator 0 errors/0 warnings; catalog and status --check up to date; black-box CLI harness 58/58 (Python 3.15.2 and 3.9.6, macOS)"
           ]
         },
         {
           "criterion": "Known blockers are documented",
           "state": "PASS",
           "evidence": [
-            "project/state.json blockers B-001..B-004"
+            "project/state.json blockers B-001..B-004 (B-002 and B-003 updated 2026-11-29)"
           ]
         }
       ],
@@ -57,20 +60,21 @@
         "validator": {
           "state": "PASS",
           "evidence": [
-            "Local run 2026-11-29 of the CI steps: 43 tests OK; validator 0 errors/0 warnings; catalog and status --check up to date (Python 3.15.2, macOS)"
+            "Local run 2026-11-29 after remediation: 60 tests OK; validator 0 errors/0 warnings; catalog and status --check up to date; black-box CLI harness 58/58 (Python 3.15.2 and 3.9.6, macOS)"
           ]
         },
         "tool-tests": {
           "state": "PASS",
           "evidence": [
-            "43 tests OK"
+            "60 tests OK (tools/tests/)"
           ]
         },
         "ci-hosted": {
-          "state": "PASS",
+          "state": "NOT_RUN",
           "evidence": [
-            "GitHub Actions 'validate' run 46174931923 on commit 125eaf2: all steps success (https://github.com/nubibuilds/universal-software-engineering-skills/actions/runs/46174931923)"
-          ]
+            "Last hosted run 46175000450 on 7eec8d3 passed (pre-remediation tree)"
+          ],
+          "justification": "The remediation changes are not committed, so hosted CI has not run on them. Re-run CI on the remediation commit before setting this gate to PASS."
         },
         "maintainer-review": {
           "state": "PENDING",
@@ -695,6 +699,25 @@
         "Tool reports overlapping handles/excludes and description keyword collisions across skills"
       ],
       "evidence": []
+    },
+    {
+      "id": "T-031",
+      "milestone": "v0.1.0",
+      "title": "Foundation verification and remediation",
+      "state": "DONE",
+      "depends_on": [
+        "T-018"
+      ],
+      "acceptance": [
+        "Every v0.1.0 deliverable audited against MASTER_PROMPT.md §33 with executed checks",
+        "Positive and negative validator tests executed, including malformed inputs",
+        "Actionable findings remediated with regression tests; unresolved items recorded as blockers"
+      ],
+      "evidence": [
+        "docs/verification/v0.1.0-foundation-verification.md",
+        "Local run 2026-11-29 after remediation: 60 tests OK; validator 0 errors/0 warnings; catalog and status --check up to date; black-box CLI harness 58/58 (Python 3.15.2 and 3.9.6, macOS)",
+        "tools/tests/test_tooling.py (17 new regression tests)"
+      ]
     }
   ],
   "blockers": [
@@ -710,21 +733,21 @@
     },
     {
       "id": "B-002",
-      "description": "No verified private security reporting channel exists (no hosted repository yet).",
+      "description": "No verified private security reporting channel exists. The repository is public (github.com/nubibuilds/universal-software-engineering-skills), but GitHub private vulnerability reporting is disabled (API check 2026-11-29: enabled=false).",
       "blocks": [
         "release.security-contact",
         "v0.9.0"
       ],
-      "resolution": "Hosted repository now exists: maintainer enables GitHub private vulnerability reporting (Settings > Security) and SECURITY.md is updated to point to it.",
+      "resolution": "Maintainer enables private vulnerability reporting (Settings > Code security), then SECURITY.md and CODE_OF_CONDUCT.md are updated to point to it. This is urgent now that the repository is public.",
       "owner": "maintainer"
     },
     {
       "id": "B-003",
-      "description": "The hosted repository exists and CI runs (github.com/nubibuilds/universal-software-engineering-skills), but no automated DCO check enforces Signed-off-by on pull requests.",
+      "description": "CI now runs a DCO sign-off check on pull request commits (tools/validator/check_dco.py), but main has no branch protection (API check 2026-11-29: 'Branch not protected'). Neither CI nor DCO is required before merge.",
       "blocks": [
         "contribution gate"
       ],
-      "resolution": "Maintainer enables a DCO check (e.g. a DCO GitHub App or workflow) and branch protection on main.",
+      "resolution": "Maintainer enables branch protection on main that requires the 'validate' status check.",
       "owner": "maintainer"
     },
     {
@@ -739,18 +762,20 @@
     }
   ],
   "limitations": [
-    "AGENTS.md refers to MASTER-PROMPT.md, but the file in the repository is MASTER_PROMPT.md. Left unchanged pending a maintainer decision.",
-    "Tooling was tested only on macOS with Python 3.15.2; the minimum supported version (3.10) is declared but not yet tested.",
-    "The optional reference validator skills-ref was not installed (installing external software needs approval).",
+    "Tooling was tested on Python 3.15.2 and 3.9.6 (macOS, local) and 3.14.4 (ubuntu-latest, CI, pre-remediation). The declared minimum, 3.10, was not tested directly; 3.9.6 passing is strong but indirect evidence.",
+    "The optional reference validator skills-ref was not installed (installing external software needs approval). Conformance with https://agentskills.io/specification (re-checked 2026-11-29) rests on the USES validator and on differential testing of the frontmatter parser against Ruby Psych.",
+    "Validator maturity checks are necessary, not sufficient: the edge-scenario requirement, thresholds, cross-ecosystem coverage, and maintainer review are still checked by reviewers.",
     "All evaluations so far are n=1 on a single model family (claude-opus-5-5), with Claude Code subagents as executor and grader. Results are indicative only.",
     "Edge-case scenarios for all pilots are defined but NOT_RUN, so no pilot meets L2 yet.",
-    "Every client is UNTESTED: no in-client (Method B) activation run has been done."
+    "Every client is UNTESTED: no in-client (Method B) activation run has been done.",
+    ".claude/skills/agent-skill-architect/ is committed to the public repository as local tooling. It is not part of the USES distribution and is not validated."
   ],
   "next_actions": [
-    "Maintainer: review ADRs 0001-0006 and the specifications, then set v0.1.0 to DONE or record changes (gate maintainer-review).",
-    "Maintainer: resolve B-001 (copyright holder), enable private vulnerability reporting (B-002) and a DCO check (B-003), and decide on the MASTER-PROMPT.md filename mismatch.",
-    "Agent: run the pilot edge scenarios (one per pilot) to complete the L2 functional evidence, then repeat runs to reach n>=3.",
-    "Agent: start v0.2.0 batch A (T-019: requirements-engineering, project-planning, task-decomposition, technical-decision-making) using the revised authoring standard.",
-    "Agent: finish T-027, the functional-scenario prompt rendering in tools/evaluation-runner/."
+    "Maintainer: enable GitHub private vulnerability reporting (B-002). The repository is already public.",
+    "Maintainer: review and commit the 2026-11-29 verification changes with DCO sign-off, then confirm hosted CI passes (gate ci-hosted).",
+    "Maintainer: enable branch protection on main requiring the 'validate' check (B-003), and confirm the copyright holder for NOTICE (B-001).",
+    "Maintainer: review ADRs 0001-0006, the specifications, and docs/verification/v0.1.0-foundation-verification.md, then set gate maintainer-review and milestone v0.1.0 to DONE, or record requested changes.",
+    "Agent (after v0.1.0 is DONE): set current_milestone to v0.2.0, run the pilot edge scenarios toward L2 evidence, and start batch A (T-019).",
+    "Agent: finish T-027 (functional-scenario prompt rendering in tools/evaluation-runner/)."
   ]
 }

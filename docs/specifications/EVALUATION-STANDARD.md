@@ -109,7 +109,7 @@ A previously passing evaluation that now fails blocks promotion and blocks relea
 | L3 Stable | Everything in L2, plus: functional PASS on ≥ 3 ecosystems (if technology-agnostic); Method B activation VERIFIED on ≥ 1 client; regression re-run PASS after the last change; documentation gate PASS; maintainer review recorded. |
 | L4 Mature | Everything in L3, plus: ≥ 2 released versions without regression; real-world usage reports; maintenance procedure documented. |
 
-Promotion is never automatic. A maintainer updates `maturity` in the registry and cites result IDs in `evaluation.evidence`. The validator rejects L2+ entries without cited evidence.
+Promotion is never automatic. A maintainer updates `maturity` in the registry and cites result IDs in `evaluation.evidence`. The validator rejects an L2+ entry unless its cited evidence includes PASS results for at least 1 activation, 2 functional, 1 safety, and 1 baseline evaluation. It rejects an L3+ entry unless a `VERIFIED` in-client record for the skill exists in `registry/compatibility.json`. These checks are necessary but not sufficient: reviewers still check the remaining criteria, such as the edge scenario, the thresholds, and cross-ecosystem coverage.
 
 **Release thresholds.** A release may include only skills at the maturity its pack allows. The `complete` pack is limited to L3+, and other packs may include L1+ only when they are marked experimental. A release is blocked by any unresolved mandatory gate (see `governance/quality-gates.md`).
 

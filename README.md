@@ -83,7 +83,7 @@ This prints what has been completed, what is in progress, which evaluations actu
 - Evaluations so far are single trials (n = 1), run on one model family, so they are indicative only.
 - Activation was tested with a description-routing proxy, not inside real clients.
 - Agent behaviour varies between models, versions, and runs. A skill update states the intended change in behaviour; it cannot guarantee identical behaviour.
-- The project has no hosted repository yet, so there is no security reporting channel, and the copyright holder in [NOTICE](NOTICE) is unconfirmed.
+- The repository is public, but private vulnerability reporting is not enabled yet (see [SECURITY.md](SECURITY.md)), and the copyright holder in [NOTICE](NOTICE) is unconfirmed.
 
 ## License
 
