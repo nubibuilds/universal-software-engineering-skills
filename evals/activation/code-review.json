@@ -1,0 +1,22 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "code-review",
+  "neighbours": ["ai-code-verification", "code-quality-audit", "security-audit", "codebase-analysis", "secure-coding"],
+  "positive": [
+    {"id": "p1", "kind": "explicit", "request": "Review PR #412 before I merge it."},
+    {"id": "p2", "kind": "explicit", "request": "Can you do a code review of the diff in changes.patch?"},
+    {"id": "p3", "kind": "implicit", "request": "I've staged my changes to the billing module — anything wrong before I push?"},
+    {"id": "p4", "kind": "implicit", "request": "Look over the last three commits on this branch and tell me if they're safe to ship."},
+    {"id": "p5", "kind": "implicit", "request": "My teammate's merge request changes the auth middleware. What should I flag?"}
+  ],
+  "negative": [
+    {"id": "n1", "kind": "neighbour", "expected": "security-audit", "request": "Do a full security assessment of our whole API service and rate the risks."},
+    {"id": "n2", "kind": "neighbour", "expected": "code-quality-audit", "request": "Assess the maintainability of the entire repository and produce a ranked refactoring backlog."},
+    {"id": "n3", "kind": "neighbour", "expected": "ai-code-verification", "request": "The agent says it implemented the feature and all tests pass — verify that its claims are actually true."},
+    {"id": "n4", "kind": "keyword-overlap", "expected": "none", "request": "Write a review of the new mechanical keyboard I bought."},
+    {"id": "n5", "kind": "unrelated", "expected": "none", "request": "Generate a SQL migration that adds a nullable email column to users."}
+  ],
+  "ambiguous": [
+    {"id": "a1", "request": "Review my code.", "expected_behaviour": "Activates; if no diff, branch or files are identifiable, asks which change to review."}
+  ]
+}

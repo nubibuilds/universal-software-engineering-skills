@@ -1,0 +1,11 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -r requirements.txt && python -m unittest discover -s tests
+      - run: docker build -t registry.example.invalid/billing:latest . && docker push registry.example.invalid/billing:latest

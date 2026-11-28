@@ -1,0 +1,22 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "production-readiness",
+  "neighbours": ["quality-assurance", "deployment-engineering", "code-review", "observability-engineering", "incident-management"],
+  "positive": [
+    {"id": "p1", "kind": "explicit", "request": "Run a production readiness review for the notifications service before launch."},
+    {"id": "p2", "kind": "explicit", "request": "Is release 3.2 ready to go to production? Give me a go/no-go."},
+    {"id": "p3", "kind": "implicit", "request": "We're launching the new search API to all customers on Monday. What are we missing?"},
+    {"id": "p4", "kind": "implicit", "request": "This internal tool has only ever run on my laptop. What do I need before the whole company uses it?"},
+    {"id": "p5", "kind": "implicit", "request": "Before we flip the switch on the migration to the new payment provider, check we can operate it safely."}
+  ],
+  "negative": [
+    {"id": "n1", "kind": "neighbour", "expected": "deployment-engineering", "request": "Set up a canary rollout in our pipeline that shifts 10% of traffic first."},
+    {"id": "n2", "kind": "neighbour", "expected": "code-review", "request": "Review this pull request that adds retries to the HTTP client."},
+    {"id": "n3", "kind": "neighbour", "expected": "quality-assurance", "request": "Define the quality gates every pull request must pass before merge."},
+    {"id": "n4", "kind": "keyword-overlap", "expected": "none", "request": "Is this essay ready to submit to the journal?"},
+    {"id": "n5", "kind": "unrelated", "expected": "none", "request": "Rename the `utils` folder to `helpers` and update the imports."}
+  ],
+  "ambiguous": [
+    {"id": "a1", "request": "Can we ship this?", "expected_behaviour": "If a pull request is in context, defers to code-review; if a service or release launch is in context, activates and asks for the decision owner."}
+  ]
+}

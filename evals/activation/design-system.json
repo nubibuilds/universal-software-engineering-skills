@@ -1,0 +1,22 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "design-system",
+  "neighbours": ["ui-design", "ux-design", "frontend-engineering", "accessibility-engineering"],
+  "positive": [
+    {"id": "p1", "kind": "explicit", "request": "Audit our design system for inconsistencies before the redesign."},
+    {"id": "p2", "kind": "explicit", "request": "Add a 'danger' variant to the Button component in our component library."},
+    {"id": "p3", "kind": "implicit", "request": "There are hex colours hardcoded all over our CSS. Can you find them and map them to our tokens?"},
+    {"id": "p4", "kind": "implicit", "request": "We have Button, PrimaryButton and BtnLarge doing the same thing. Help me consolidate them."},
+    {"id": "p5", "kind": "implicit", "request": "Set up colour and spacing tokens for our Flutter app so light and dark themes stay consistent."}
+  ],
+  "negative": [
+    {"id": "n1", "kind": "neighbour", "expected": "ui-design", "request": "Design the layout and visual hierarchy for our new pricing page."},
+    {"id": "n2", "kind": "neighbour", "expected": "ux-design", "request": "Map out the onboarding flow for new users, including empty and error states."},
+    {"id": "n3", "kind": "neighbour", "expected": "accessibility-engineering", "request": "Check our checkout flow against WCAG 2.2 AA with a screen reader and keyboard."},
+    {"id": "n4", "kind": "keyword-overlap", "expected": "none", "request": "Design the database schema for our token-based authentication system."},
+    {"id": "n5", "kind": "unrelated", "expected": "none", "request": "Set up a cron job that rotates the log files nightly."}
+  ],
+  "ambiguous": [
+    {"id": "a1", "request": "Make our UI more consistent.", "expected_behaviour": "Activates in Audit mode; asks whether the user wants findings only or changes."}
+  ]
+}

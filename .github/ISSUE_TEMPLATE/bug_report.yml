@@ -1,0 +1,26 @@
+name: Bug report
+description: A skill gave wrong or unsafe guidance, or a tool misbehaved.
+labels: [bug]
+body:
+  - type: input
+    id: component
+    attributes: {label: Component, description: "Skill ID, tool, or file path"}
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes: {label: What happened, description: "Include the request, agent and version, model, and output excerpt"}
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes: {label: What you expected}
+    validations: {required: true}
+  - type: textarea
+    id: repro
+    attributes: {label: Steps to reproduce}
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety
+      options:
+        - label: This is not a security vulnerability (those go through SECURITY.md)
+          required: true

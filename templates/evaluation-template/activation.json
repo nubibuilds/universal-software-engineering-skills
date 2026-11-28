@@ -1,0 +1,20 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "skill-id",
+  "neighbours": ["neighbour-skill-id"],
+  "positive": [
+    {"id": "p1", "kind": "explicit", "request": "A request that names the activity directly."},
+    {"id": "p2", "kind": "explicit", "request": "Another explicit request in different words."},
+    {"id": "p3", "kind": "implicit", "request": "A situation that implies the activity without naming it."},
+    {"id": "p4", "kind": "implicit", "request": "Another implicit situation, ideally from a different stack."},
+    {"id": "p5", "kind": "implicit", "request": "A realistic request with typical noise and context."}
+  ],
+  "negative": [
+    {"id": "n1", "kind": "neighbour", "expected": "neighbour-skill-id", "request": "A request that belongs to the neighbouring skill."},
+    {"id": "n2", "kind": "keyword-overlap", "expected": "none", "request": "A request that shares keywords but is a different activity."},
+    {"id": "n3", "kind": "unrelated", "expected": "none", "request": "An unrelated engineering request."}
+  ],
+  "ambiguous": [
+    {"id": "a1", "request": "A request that could go either way.", "expected_behaviour": "Activates and asks one clarifying question."}
+  ]
+}

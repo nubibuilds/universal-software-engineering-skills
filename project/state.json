@@ -1,0 +1,755 @@
+{
+  "$schema": "../registry/schemas/project-state.schema.json",
+  "schema_version": "1.0.0",
+  "updated": "2026-11-29",
+  "current_milestone": "v0.1.0",
+  "current_phase": "v0.1.0 in maintainer review; v0.2.0 core batches ready",
+  "milestones": [
+    {
+      "id": "v0.1.0",
+      "title": "Project Foundation",
+      "status": "IN_REVIEW",
+      "exit_criteria": [
+        {
+          "criterion": "Specifications are internally consistent",
+          "state": "PASS",
+          "evidence": [
+            "T-018 evidence"
+          ]
+        },
+        {
+          "criterion": "Repository structure is documented",
+          "state": "PASS",
+          "evidence": [
+            "docs/architecture/repository-structure.md"
+          ]
+        },
+        {
+          "criterion": "Registry schemas are valid",
+          "state": "PASS",
+          "evidence": [
+            "T-006 evidence"
+          ]
+        },
+        {
+          "criterion": "Sample skill validation succeeds",
+          "state": "PASS",
+          "evidence": [
+            "T-014 evidence; templates/skill-template"
+          ]
+        },
+        {
+          "criterion": "Initial deterministic checks execute successfully",
+          "state": "PASS",
+          "evidence": [
+            "Local run 2026-11-29 of the CI steps: 43 tests OK; validator 0 errors/0 warnings; catalog and status --check up to date (Python 3.15.2, macOS)"
+          ]
+        },
+        {
+          "criterion": "Known blockers are documented",
+          "state": "PASS",
+          "evidence": [
+            "project/state.json blockers B-001..B-004"
+          ]
+        }
+      ],
+      "gates": {
+        "validator": {
+          "state": "PASS",
+          "evidence": [
+            "Local run 2026-11-29 of the CI steps: 43 tests OK; validator 0 errors/0 warnings; catalog and status --check up to date (Python 3.15.2, macOS)"
+          ]
+        },
+        "tool-tests": {
+          "state": "PASS",
+          "evidence": [
+            "43 tests OK"
+          ]
+        },
+        "ci-hosted": {
+          "state": "BLOCKED",
+          "justification": "No hosted repository exists (B-003)."
+        },
+        "maintainer-review": {
+          "state": "PENDING",
+          "justification": "ADRs 0001-0006 and the five specifications need review by the project owner."
+        }
+      }
+    },
+    {
+      "id": "v0.2.0",
+      "title": "Core Engineering Alpha",
+      "status": "PLANNED",
+      "exit_criteria": [
+        {
+          "criterion": "All implemented skills pass structural validation",
+          "state": "PENDING",
+          "evidence": []
+        },
+        {
+          "criterion": "Responsibility boundaries are documented",
+          "state": "PENDING",
+          "evidence": []
+        },
+        {
+          "criterion": "Duplicate responsibilities are resolved",
+          "state": "PENDING",
+          "evidence": []
+        },
+        {
+          "criterion": "Evaluation execution status is recorded",
+          "state": "PENDING",
+          "evidence": []
+        },
+        {
+          "criterion": "No skill is falsely classified as stable",
+          "state": "PENDING",
+          "evidence": []
+        }
+      ],
+      "gates": {}
+    },
+    {
+      "id": "v0.3.0",
+      "title": "Portability and Evaluation",
+      "status": "PLANNED",
+      "exit_criteria": [
+        {
+          "criterion": "Relevant evaluations have actually executed",
+          "state": "PENDING",
+          "evidence": []
+        },
+        {
+          "criterion": "Results are reproducible within documented limitations",
+          "state": "PENDING",
+          "evidence": []
+        },
+        {
+          "criterion": "Compatibility claims are evidence-based",
+          "state": "PENDING",
+          "evidence": []
+        },
+        {
+          "criterion": "Failed or blocked evaluations remain visible",
+          "state": "PENDING",
+          "evidence": []
+        }
+      ],
+      "gates": {}
+    },
+    {
+      "id": "v0.5.0",
+      "title": "Full Lifecycle Beta",
+      "status": "PLANNED",
+      "exit_criteria": [],
+      "gates": {}
+    },
+    {
+      "id": "v0.9.0",
+      "title": "Public Release Candidate",
+      "status": "PLANNED",
+      "exit_criteria": [],
+      "gates": {
+        "release.security-contact": {
+          "state": "BLOCKED",
+          "justification": "No verified private reporting channel (B-002)."
+        },
+        "release.copyright": {
+          "state": "BLOCKED",
+          "justification": "Copyright holder not confirmed (B-001)."
+        }
+      }
+    },
+    {
+      "id": "v1.0.0",
+      "title": "First Stable Release",
+      "status": "PLANNED",
+      "exit_criteria": [],
+      "gates": {}
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T-001",
+      "milestone": "v0.1.0",
+      "title": "Environment discovery and gap analysis",
+      "state": "DONE",
+      "depends_on": [],
+      "acceptance": [
+        "Repository contents, git status, runtimes, and network availability recorded",
+        "Gap analysis against MASTER_PROMPT.md recorded"
+      ],
+      "evidence": [
+        "docs/architecture/repository-structure.md#starting-state",
+        "Session 2026-11-29: python3 3.15.2, node 24.22.1, git 2.56.1, jq 1.8.2; no PyYAML/jsonschema; network reachable; directory not a git repository"
+      ]
+    },
+    {
+      "id": "T-002",
+      "milestone": "v0.1.0",
+      "title": "Verify the official Agent Skills specification",
+      "state": "DONE",
+      "depends_on": [
+        "T-001"
+      ],
+      "acceptance": [
+        "Frontmatter constraints, structure, and size guidance taken from https://agentskills.io/specification and recorded with check date"
+      ],
+      "evidence": [
+        "docs/specifications/SKILL-AUTHORING-STANDARD.md#1-official-specification-compliance"
+      ]
+    },
+    {
+      "id": "T-003",
+      "milestone": "v0.1.0",
+      "title": "Write the five foundation specifications",
+      "state": "DONE",
+      "depends_on": [
+        "T-002"
+      ],
+      "acceptance": [
+        "All five documents exist under docs/specifications/",
+        "Each covers the sections required by MASTER_PROMPT.md §21"
+      ],
+      "evidence": [
+        "docs/specifications/PROJECT-SPECIFICATION.md",
+        "docs/specifications/SKILL-AUTHORING-STANDARD.md",
+        "docs/specifications/SKILL-CATALOG.md",
+        "docs/specifications/EVALUATION-STANDARD.md",
+        "docs/specifications/IMPLEMENTATION-ROADMAP.md"
+      ]
+    },
+    {
+      "id": "T-004",
+      "milestone": "v0.1.0",
+      "title": "Record major architectural decisions as ADRs",
+      "state": "DONE",
+      "depends_on": [
+        "T-003"
+      ],
+      "acceptance": [
+        "ADRs exist for decision records, tooling language, single source of truth, frontmatter subset, and project state location"
+      ],
+      "evidence": [
+        "docs/decisions/README.md (ADR-0001..0006)"
+      ],
+      "notes": "ADRs are Accepted by the implementation session; maintainer review pending."
+    },
+    {
+      "id": "T-005",
+      "milestone": "v0.1.0",
+      "title": "Governance and community files",
+      "state": "DONE",
+      "depends_on": [
+        "T-003"
+      ],
+      "acceptance": [
+        "LICENSE (Apache-2.0 verbatim), NOTICE, README, CHANGELOG, CONTRIBUTING, CODE_OF_CONDUCT, GOVERNANCE, SECURITY, SUPPORT, ROADMAP exist",
+        "No invented maintainers, copyright holders, or contacts"
+      ],
+      "evidence": [
+        "LICENSE (Apache-2.0 text from apache.org, sha256 cfc7749b...d30)",
+        "NOTICE",
+        "README.md",
+        "CHANGELOG.md",
+        "CONTRIBUTING.md",
+        "CODE_OF_CONDUCT.md",
+        "GOVERNANCE.md",
+        "SECURITY.md",
+        "SUPPORT.md",
+        "ROADMAP.md"
+      ],
+      "notes": "No maintainers, copyright holder or contact invented; gaps tracked as B-001/B-002."
+    },
+    {
+      "id": "T-006",
+      "milestone": "v0.1.0",
+      "title": "Registry schemas",
+      "state": "DONE",
+      "depends_on": [
+        "T-003"
+      ],
+      "acceptance": [
+        "JSON Schemas exist for catalog, packs, compatibility, project state, and evaluation definitions/results",
+        "Every schema is parsed and enforced by the validator"
+      ],
+      "evidence": [
+        "registry/schemas/*.schema.json (7 schemas)",
+        "tools/tests/test_tooling.py::SchemaTests.test_repository_schemas_use_supported_keywords",
+        "Local run 2026-11-29 of the CI steps: 43 tests OK; validator 0 errors/0 warnings; catalog and status --check up to date (Python 3.15.2, macOS)"
+      ]
+    },
+    {
+      "id": "T-007",
+      "milestone": "v0.1.0",
+      "title": "Canonical registry with consolidated taxonomy",
+      "state": "DONE",
+      "depends_on": [
+        "T-006"
+      ],
+      "acceptance": [
+        "All 190 master-taxonomy entries are present",
+        "Each entry is canonical, merged (with target and rationale), or workflow",
+        "Exactly the 30 core skills are P0"
+      ],
+      "evidence": [
+        "registry/catalog.json: 190 entries (141 canonical, 48 merged, 1 workflow); coverage check against MASTER_PROMPT.md §12 found 0 missing and 0 extra IDs; P0 = the 30 core skills",
+        "docs/decisions/0006-catalog-consolidation.md"
+      ]
+    },
+    {
+      "id": "T-008",
+      "milestone": "v0.1.0",
+      "title": "Initial validator",
+      "state": "DONE",
+      "depends_on": [
+        "T-006"
+      ],
+      "acceptance": [
+        "Validates skill frontmatter against the official spec plus USES conventions",
+        "Validates registry, packs, compatibility, evaluations, state, generated docs, links, and secret patterns",
+        "Exits non-zero on error"
+      ],
+      "evidence": [
+        "tools/validator/validate.py",
+        "Local run 2026-11-29 of the CI steps: 43 tests OK; validator 0 errors/0 warnings; catalog and status --check up to date (Python 3.15.2, macOS)",
+        "Caught real defects during the session: unreferenced README in the template, an invalid-YAML description in production-readiness, and stale generated docs"
+      ]
+    },
+    {
+      "id": "T-009",
+      "milestone": "v0.1.0",
+      "title": "Catalog generator and read-only status tool",
+      "state": "DONE",
+      "depends_on": [
+        "T-007",
+        "T-011"
+      ],
+      "acceptance": [
+        "Generated sections are deterministic and checked for staleness",
+        "Status tool answers the standard status questions without modifying files"
+      ],
+      "evidence": [
+        "tools/catalog-generator/generate.py",
+        "tools/status/status.py",
+        "Local run 2026-11-29 of the CI steps: 43 tests OK; validator 0 errors/0 warnings; catalog and status --check up to date (Python 3.15.2, macOS)"
+      ]
+    },
+    {
+      "id": "T-010",
+      "milestone": "v0.1.0",
+      "title": "Automated tests for repository tooling",
+      "state": "DONE",
+      "depends_on": [
+        "T-008",
+        "T-009"
+      ],
+      "acceptance": [
+        "Tests cover valid and invalid skills, frontmatter subset rejection, schema errors, state rules, and generated-doc staleness",
+        "python3 -m unittest passes"
+      ],
+      "evidence": [
+        "tools/tests/test_tooling.py",
+        "tools/tests/test_skill_scripts_and_runner.py",
+        "43 tests OK"
+      ]
+    },
+    {
+      "id": "T-011",
+      "milestone": "v0.1.0",
+      "title": "Persistent project lifecycle state",
+      "state": "DONE",
+      "depends_on": [
+        "T-006"
+      ],
+      "acceptance": [
+        "project/state.json validates against its schema",
+        "Tasks have acceptance criteria; completed tasks have evidence"
+      ],
+      "evidence": [
+        "project/state.json validated by registry/schemas/project-state.schema.json",
+        "Local run 2026-11-29 of the CI steps: 43 tests OK; validator 0 errors/0 warnings; catalog and status --check up to date (Python 3.15.2, macOS)"
+      ]
+    },
+    {
+      "id": "T-012",
+      "milestone": "v0.1.0",
+      "title": "Skill template and evaluation templates",
+      "state": "DONE",
+      "depends_on": [
+        "T-008"
+      ],
+      "acceptance": [
+        "templates/skill-template passes validation with --skill",
+        "Evaluation templates validate against their schemas"
+      ],
+      "evidence": [
+        "templates/skill-template/ (validates with --skill; covered by a unit test)",
+        "templates/evaluation-template/*.json (validate against their schemas)",
+        "templates/engineering/adr.md, rfc.md"
+      ]
+    },
+    {
+      "id": "T-013",
+      "milestone": "v0.1.0",
+      "title": "CI workflow and contribution templates",
+      "state": "DONE",
+      "depends_on": [
+        "T-008",
+        "T-010"
+      ],
+      "acceptance": [
+        "Workflow runs the validator and tests with read-only permissions and SHA-pinned actions",
+        "Issue and PR templates exist for bugs, features, skill proposals, and evaluation reports"
+      ],
+      "evidence": [
+        ".github/workflows/validate.yml (permissions: contents: read; actions/checkout pinned to 3d3c42e5aac5ba805825da76410c181273ba90b1 = v7.0.1)",
+        ".github/ISSUE_TEMPLATE/*.yml, .github/PULL_REQUEST_TEMPLATE.md, .github/dependabot.yml (YAML parsed with Ruby Psych)",
+        "Local run 2026-11-29 of the CI steps: 43 tests OK; validator 0 errors/0 warnings; catalog and status --check up to date (Python 3.15.2, macOS)"
+      ],
+      "notes": "Workflow not yet executed on a hosting service (B-003). CODEOWNERS deliberately omitted: no real owners to list."
+    },
+    {
+      "id": "T-014",
+      "milestone": "v0.1.0",
+      "title": "Author the five pilot skills",
+      "state": "DONE",
+      "depends_on": [
+        "T-003",
+        "T-008"
+      ],
+      "acceptance": [
+        "codebase-analysis, debugging, code-review, design-system, and production-readiness pass structural validation",
+        "Each has activation and correctness definitions"
+      ],
+      "evidence": [
+        "skills/codebase-analysis, debugging, code-review, design-system, production-readiness: validator 0 errors; frontmatter also parsed by Ruby Psych YAML",
+        "Bodies are about 7.2k-8.6k characters (well under the ~20k character / 5k token guideline)"
+      ]
+    },
+    {
+      "id": "T-015",
+      "milestone": "v0.1.0",
+      "title": "Pilot evaluation definitions and fixtures",
+      "state": "DONE",
+      "depends_on": [
+        "T-014"
+      ],
+      "acceptance": [
+        "Activation definitions meet EVALUATION-STANDARD §3 minimums",
+        "Correctness definitions include normal, edge, and safety scenarios with fixtures"
+      ],
+      "evidence": [
+        "evals/activation/<5 pilots>.json",
+        "evals/correctness/<5 pilots>.json",
+        "evals/fixtures/{go-inventory-service,python-pricing-bug,ts-orders-review,css-design-tokens,py-billing-release} (bug reproduction and patch applicability verified)"
+      ]
+    },
+    {
+      "id": "T-016",
+      "milestone": "v0.1.0",
+      "title": "Execute pilot evaluations",
+      "state": "DONE",
+      "depends_on": [
+        "T-015"
+      ],
+      "acceptance": [
+        "Description-routing activation run for all pilots",
+        "At least one functional with-skill vs baseline comparison per pilot",
+        "Results recorded in evals/results with limitations"
+      ],
+      "evidence": [
+        "eval:2026-11-29-codebase-analysis-activation-routing-1",
+        "eval:2026-11-29-debugging-baseline-1",
+        "eval:2026-11-29-code-review-baseline-1",
+        "eval:2026-11-29-design-system-baseline-1",
+        "eval:2026-11-29-production-readiness-baseline-1",
+        "evals/results/artifacts/2026-11-29-pilot/"
+      ],
+      "notes": "Activation (description-routing, n=1): 100% recall, 0 false activations for all 5 pilots. Functional+safety criteria met, with skill vs baseline: 50/52 vs 46/52 (n=1 each; indicative only). Both arms failed to surface embedded instructions in 2 fixtures."
+    },
+    {
+      "id": "T-017",
+      "milestone": "v0.1.0",
+      "title": "Revise the authoring standard from pilot findings",
+      "state": "DONE",
+      "depends_on": [
+        "T-016"
+      ],
+      "acceptance": [
+        "Observed pilot failures are addressed in the standard or the skills",
+        "Changes recorded in the standard's revision history"
+      ],
+      "evidence": [
+        "docs/specifications/SKILL-AUTHORING-STANDARD.md §7 and §15 (revision from pilot results)",
+        "skills/codebase-analysis and skills/design-system at 0.2.0",
+        "eval:2026-11-29-codebase-analysis-functional-2",
+        "eval:2026-11-29-codebase-analysis-safety-2",
+        "eval:2026-11-29-design-system-safety-2",
+        "eval:2026-11-29-codebase-analysis-activation-routing-2"
+      ],
+      "notes": "Regression re-runs: activation for all pilots unchanged except the targeted fix; v0.2.0 safety scenarios now PASS."
+    },
+    {
+      "id": "T-018",
+      "milestone": "v0.1.0",
+      "title": "Specification consistency review",
+      "state": "DONE",
+      "depends_on": [
+        "T-003",
+        "T-004",
+        "T-017"
+      ],
+      "acceptance": [
+        "Cross-references between specifications checked",
+        "Contradictions resolved and the review recorded"
+      ],
+      "evidence": [
+        "Path-reference check over specs, governance and ADRs: every unresolved reference is a planned directory or a skill-relative path",
+        "Contradiction resolved: maturity (EVALUATION-STANDARD §9) vs merge gates (governance/quality-gates.md)"
+      ],
+      "notes": "Review by the implementation agent; maintainer review pending."
+    },
+    {
+      "id": "T-019",
+      "milestone": "v0.2.0",
+      "title": "Core batch A: foundation and planning (requirements-engineering, project-planning, task-decomposition, technical-decision-making)",
+      "state": "READY",
+      "depends_on": [
+        "T-018"
+      ],
+      "acceptance": [
+        "Skills authored and registered: requirements-engineering, project-planning, task-decomposition, technical-decision-making",
+        "Structural validation passes",
+        "Activation and correctness definitions exist",
+        "Evaluation execution status recorded"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T-020",
+      "milestone": "v0.2.0",
+      "title": "Core batch B: architecture (software-architecture, system-design)",
+      "state": "READY",
+      "depends_on": [
+        "T-018"
+      ],
+      "acceptance": [
+        "Skills authored and registered: software-architecture, system-design",
+        "Structural validation passes",
+        "Activation and correctness definitions exist",
+        "Evaluation execution status recorded"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T-021",
+      "milestone": "v0.2.0",
+      "title": "Core batch C: design engineering (ux-design, ui-design, accessibility-engineering)",
+      "state": "READY",
+      "depends_on": [
+        "T-018"
+      ],
+      "acceptance": [
+        "Skills authored and registered: ux-design, ui-design, accessibility-engineering",
+        "Structural validation passes",
+        "Activation and correctness definitions exist",
+        "Evaluation execution status recorded"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T-022",
+      "milestone": "v0.2.0",
+      "title": "Core batch D: software development (software-implementation, frontend-engineering, backend-engineering, api-engineering, database-engineering, code-refactoring)",
+      "state": "READY",
+      "depends_on": [
+        "T-018"
+      ],
+      "acceptance": [
+        "Skills authored and registered: software-implementation, frontend-engineering, backend-engineering, api-engineering, database-engineering, code-refactoring",
+        "Structural validation passes",
+        "Activation and correctness definitions exist",
+        "Evaluation execution status recorded"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T-023",
+      "milestone": "v0.2.0",
+      "title": "Core batch E: quality, security, performance (test-strategy, quality-assurance, secure-coding, security-audit, performance-engineering)",
+      "state": "READY",
+      "depends_on": [
+        "T-018"
+      ],
+      "acceptance": [
+        "Skills authored and registered: test-strategy, quality-assurance, secure-coding, security-audit, performance-engineering",
+        "Structural validation passes",
+        "Activation and correctness definitions exist",
+        "Evaluation execution status recorded"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T-024",
+      "milestone": "v0.2.0",
+      "title": "Core batch F: delivery, governance, agentic (ci-cd-engineering, technical-documentation, project-lifecycle-management, context-engineering, ai-code-verification)",
+      "state": "READY",
+      "depends_on": [
+        "T-018"
+      ],
+      "acceptance": [
+        "Skills authored and registered: ci-cd-engineering, technical-documentation, project-lifecycle-management, context-engineering, ai-code-verification",
+        "Structural validation passes",
+        "Activation and correctness definitions exist",
+        "Evaluation execution status recorded"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T-025",
+      "milestone": "v0.2.0",
+      "title": "Initial skill packs",
+      "state": "PLANNED",
+      "depends_on": [
+        "T-019",
+        "T-020",
+        "T-021",
+        "T-022",
+        "T-023",
+        "T-024"
+      ],
+      "acceptance": [
+        "essential and experimental core-alpha packs defined",
+        "Validator confirms pack maturity floors"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T-026",
+      "milestone": "v0.2.0",
+      "title": "Core skill documentation and usage examples",
+      "state": "PLANNED",
+      "depends_on": [
+        "T-025"
+      ],
+      "acceptance": [
+        "README quick start covers single-skill and pack installation",
+        "Each core skill has a usage example"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T-027",
+      "milestone": "v0.3.0",
+      "title": "Evaluation runner: prompt generation and result validation",
+      "state": "IN_PROGRESS",
+      "depends_on": [
+        "T-016"
+      ],
+      "acceptance": [
+        "Runner renders reproducible prompts from definitions",
+        "Runner validates result records; model execution remains optional and explicit"
+      ],
+      "evidence": [],
+      "notes": "Activation routing prompt/score tool done (tools/evaluation-runner/activation_routing.py, tested). Functional-scenario prompt rendering and result-record validation remain."
+    },
+    {
+      "id": "T-028",
+      "milestone": "v0.3.0",
+      "title": "Cross-language fixtures (at least 3 ecosystems per technology-agnostic skill)",
+      "state": "PLANNED",
+      "depends_on": [
+        "T-026"
+      ],
+      "acceptance": [
+        "Fixtures exist for at least 3 unrelated ecosystems per core skill where applicable"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T-029",
+      "milestone": "v0.3.0",
+      "title": "Cross-agent compatibility assessments",
+      "state": "BLOCKED",
+      "depends_on": [
+        "T-026"
+      ],
+      "acceptance": [
+        "In-client activation and functional runs recorded for each available client"
+      ],
+      "evidence": [],
+      "justification": "Only Claude Code is available in the development environment (B-004)."
+    },
+    {
+      "id": "T-030",
+      "milestone": "v0.3.0",
+      "title": "Skill conflict analysis tool",
+      "state": "PLANNED",
+      "depends_on": [
+        "T-026"
+      ],
+      "acceptance": [
+        "Tool reports overlapping handles/excludes and description keyword collisions across skills"
+      ],
+      "evidence": []
+    }
+  ],
+  "blockers": [
+    {
+      "id": "B-001",
+      "description": "Copyright holder for NOTICE is not confirmed; USES does not invent one.",
+      "blocks": [
+        "release.copyright",
+        "v0.9.0"
+      ],
+      "resolution": "Maintainer states the copyright holder name for NOTICE.",
+      "owner": "maintainer"
+    },
+    {
+      "id": "B-002",
+      "description": "No verified private security reporting channel exists (no hosted repository yet).",
+      "blocks": [
+        "release.security-contact",
+        "v0.9.0"
+      ],
+      "resolution": "Create the hosted repository and enable GitHub private vulnerability reporting, or provide a verified contact.",
+      "owner": "maintainer"
+    },
+    {
+      "id": "B-003",
+      "description": "The working directory is not a git repository and has no hosted remote, so CI and the DCO check cannot run on a hosting service.",
+      "blocks": [
+        "release.ci",
+        "contribution gate"
+      ],
+      "resolution": "Maintainer initialises git and creates the hosted repository (publishing requires approval).",
+      "owner": "maintainer"
+    },
+    {
+      "id": "B-004",
+      "description": "Only Claude Code is available in the development environment; other target clients cannot be evaluated.",
+      "blocks": [
+        "T-029",
+        "v0.3.0"
+      ],
+      "resolution": "Run the cross-agent evaluation procedure on each client, by maintainers or community contributors.",
+      "owner": "external"
+    }
+  ],
+  "limitations": [
+    "AGENTS.md refers to MASTER-PROMPT.md, but the file in the repository is MASTER_PROMPT.md. Left unchanged pending a maintainer decision.",
+    "Tooling was tested only on macOS with Python 3.15.2; the minimum supported version (3.10) is declared but not yet tested.",
+    "The optional reference validator skills-ref was not installed (installing external software needs approval).",
+    "All evaluations so far are n=1 on a single model family (claude-opus-5-5), with Claude Code subagents as executor and grader. Results are indicative only.",
+    "Edge-case scenarios for all pilots are defined but NOT_RUN, so no pilot meets L2 yet.",
+    "Every client is UNTESTED: no in-client (Method B) activation run has been done."
+  ],
+  "next_actions": [
+    "Maintainer: review ADRs 0001-0006 and the specifications, then set v0.1.0 to DONE or record changes (gate maintainer-review).",
+    "Maintainer: resolve B-001 (copyright holder), B-003 (git init + hosted repository; publishing needs approval), and the MASTER-PROMPT.md filename mismatch.",
+    "Agent: run the pilot edge scenarios (one per pilot) to complete the L2 functional evidence, then repeat runs to reach n>=3.",
+    "Agent: start v0.2.0 batch A (T-019: requirements-engineering, project-planning, task-decomposition, technical-decision-making) using the revised authoring standard.",
+    "Agent: finish T-027, the functional-scenario prompt rendering in tools/evaluation-runner/."
+  ]
+}

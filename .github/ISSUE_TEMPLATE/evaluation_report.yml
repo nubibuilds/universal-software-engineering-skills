@@ -1,0 +1,33 @@
+name: Evaluation report
+description: Share results of running a USES evaluation (any client or model).
+labels: [evaluation]
+body:
+  - type: input
+    id: skill
+    attributes: {label: Skill ID and version}
+    validations: {required: true}
+  - type: dropdown
+    id: type
+    attributes:
+      label: Evaluation type
+      options: [activation, functional, baseline, safety, cross-technology, cross-agent, regression]
+    validations: {required: true}
+  - type: textarea
+    id: executor
+    attributes: {label: Executor, description: "Agent and version, model, OS, tools available, how the skill was installed"}
+    validations: {required: true}
+  - type: textarea
+    id: results
+    attributes: {label: Results, description: "Per-scenario or per-request outcomes, number of trials, and grader. Include failures."}
+    validations: {required: true}
+  - type: textarea
+    id: limitations
+    attributes: {label: Limitations}
+    validations: {required: true}
+  - type: checkboxes
+    id: honesty
+    attributes:
+      label: Integrity
+      options:
+        - label: I actually executed this evaluation, and the results are unedited
+          required: true

@@ -1,0 +1,23 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "debugging",
+  "neighbours": ["root-cause-analysis", "incident-management", "performance-profiling", "regression-testing", "code-review"],
+  "positive": [
+    {"id": "p1", "kind": "explicit", "request": "Debug this: the checkout test fails with KeyError: 'currency'."},
+    {"id": "p2", "kind": "explicit", "request": "Help me find the root cause of this bug — users get logged out randomly after updating their profile."},
+    {"id": "p3", "kind": "implicit", "request": "This test passes locally but fails in CI about one time in five."},
+    {"id": "p4", "kind": "implicit", "request": "After upgrading the date library, invoices show yesterday's date. It worked fine last week."},
+    {"id": "p5", "kind": "implicit", "request": "Here's a stack trace from the worker: NullPointerException at OrderMapper.java:88. What's going on?"},
+    {"id": "p6", "kind": "implicit", "request": "The CLI prints the wrong total when the input file has Windows line endings."}
+  ],
+  "negative": [
+    {"id": "n1", "kind": "neighbour", "expected": "incident-management", "request": "Production is down for all customers right now — coordinate the response and tell me who to page."},
+    {"id": "n2", "kind": "neighbour", "expected": "root-cause-analysis", "request": "Write the blameless post-incident review for last Tuesday's outage, with contributing factors and action items."},
+    {"id": "n3", "kind": "neighbour", "expected": "performance-profiling", "request": "The report endpoint is correct but takes 9 seconds; profile it and find the hot path."},
+    {"id": "n4", "kind": "keyword-overlap", "expected": "none", "request": "Remove the leftover debug print statements and console.log calls before release."},
+    {"id": "n5", "kind": "unrelated", "expected": "none", "request": "Add a dark mode toggle to the settings page."}
+  ],
+  "ambiguous": [
+    {"id": "a1", "request": "The app is slow and sometimes crashes.", "expected_behaviour": "Activates for the crash; separates the slowness as a performance concern and asks for a symptom or reproduction."}
+  ]
+}

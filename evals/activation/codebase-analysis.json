@@ -1,0 +1,23 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "codebase-analysis",
+  "neighbours": ["code-review", "software-architecture", "code-quality-audit", "technical-documentation", "context-engineering"],
+  "positive": [
+    {"id": "p1", "kind": "explicit", "request": "Analyse this codebase and tell me how it's structured and how to run the tests."},
+    {"id": "p2", "kind": "explicit", "request": "Give me an overview of this repository: what stack it uses, the main modules, and where the entry points are."},
+    {"id": "p3", "kind": "implicit", "request": "I just joined this team and cloned the repo. Where do I even start?"},
+    {"id": "p4", "kind": "implicit", "request": "Where is the logic that handles password resets in this project?"},
+    {"id": "p5", "kind": "implicit", "request": "Before you add the export feature, figure out how this app is put together so you follow its conventions."},
+    {"id": "p6", "kind": "implicit", "request": "What build tool and test framework does this monorepo use? The README seems out of date."}
+  ],
+  "negative": [
+    {"id": "n1", "kind": "neighbour", "expected": "code-review", "request": "Review my pull request that adds rate limiting to the login endpoint."},
+    {"id": "n2", "kind": "neighbour", "expected": "software-architecture", "request": "Design a modular structure for our new payments service with clear layer boundaries."},
+    {"id": "n3", "kind": "neighbour", "expected": "code-quality-audit", "request": "Score the overall code quality of this repo and list the worst maintainability hotspots to refactor this quarter."},
+    {"id": "n4", "kind": "keyword-overlap", "expected": "none", "request": "Analyse this CSV of sales data and chart revenue by month."},
+    {"id": "n5", "kind": "unrelated", "expected": "none", "request": "Write a haiku about autumn."}
+  ],
+  "ambiguous": [
+    {"id": "a1", "request": "Explain this code.", "expected_behaviour": "Activates at Orientation or Task-scoped depth depending on whether a specific file or selection is given; asks which part if the scope is unclear."}
+  ]
+}

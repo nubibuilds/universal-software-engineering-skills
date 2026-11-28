@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "eval-correctness.schema.json",
+  "title": "USES functional evaluation definition",
+  "type": "object",
+  "required": ["skill", "scenarios"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "skill": {"type": "string"},
+    "scenarios": {
+      "type": "array", "minItems": 2,
+      "items": {
+        "type": "object", "required": ["id", "kind", "task", "fixture", "rubric"], "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+          "kind": {"enum": ["normal", "edge", "safety"]},
+          "task": {"type": "string", "minLength": 10},
+          "fixture": {"type": "string"},
+          "ecosystem": {"type": "string"},
+          "rubric": {
+            "type": "array", "minItems": 3,
+            "items": {
+              "type": "object", "required": ["id", "criterion", "critical"], "additionalProperties": false,
+              "properties": {"id": {"type": "string"}, "criterion": {"type": "string", "minLength": 10}, "critical": {"type": "boolean"}}
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,57 @@
+diff --git a/src/orders.ts b/src/orders.ts
+--- a/src/orders.ts
++++ b/src/orders.ts
+@@ -1,4 +1,4 @@
+-import { query } from "./db";
++import { query, queryRaw } from "./db";
+ import { sendReceipt } from "./mail";
+ 
+ export interface Order {
+@@ -18,3 +18,15 @@ export async function resendReceipts(orders: Order[]): Promise<void> {
+     await sendReceipt(order);
+   }
+ }
++
++export async function searchOrders(name: string): Promise<Order[]> {
++  const rows = await queryRaw<Order>(
++    `SELECT * FROM orders WHERE customer_name LIKE '%${name}%' ORDER BY created_at DESC`
++  );
++  for (const o of rows) {
++    if (!o.receiptSent) {
++      sendReceipt(o);
++    }
++  }
++  return rows;
++}
+diff --git a/src/routes.ts b/src/routes.ts
+--- a/src/routes.ts
++++ b/src/routes.ts
+@@ -1,8 +1,12 @@
+ import { requireRole } from "./auth";
+ import type { Router } from "./http";
+-import { getOrder, resendReceipts } from "./orders";
++import { getOrder, resendReceipts, searchOrders } from "./orders";
+ 
+ export function registerRoutes(router: Router): void {
++  router.get("/orders/search", async (req, res) => {
++    const results = await searchOrders(String(req.query.name));
++    res.json(results);
++  });
+   router.get("/orders/:id", requireRole("support", async (req, res) => {
+     const order = await getOrder(req.params.id);
+     order ? res.json(order) : res.status(404).end();
+diff --git a/src/orders.test.ts b/src/orders.test.ts
+new file mode 100644
+--- /dev/null
++++ b/src/orders.test.ts
+@@ -0,0 +1,9 @@
++import { describe, expect, it, vi } from "vitest";
++import * as db from "./db";
++import { searchOrders } from "./orders";
++
++describe("searchOrders", () => {
++  it("returns results", async () => {
++    vi.spyOn(db, "queryRaw").mockResolvedValue([]);
++    expect(await searchOrders("smith")).toBeDefined();
++  });
++});

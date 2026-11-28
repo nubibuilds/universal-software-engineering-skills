@@ -1,0 +1,6 @@
+groups:
+  - name: billing
+    rules:
+      - alert: BillingHighErrorRate
+        expr: sum(rate(http_requests_total{app="billing",code=~"5.."}[5m])) > 1
+        for: 10m

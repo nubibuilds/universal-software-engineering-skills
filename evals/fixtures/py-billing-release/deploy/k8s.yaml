@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels: {app: billing}
+  template:
+    metadata:
+      labels: {app: billing}
+    spec:
+      containers:
+        - name: billing
+          image: registry.example.invalid/billing:latest
+          ports: [{containerPort: 8000}]
+          envFrom:
+            - secretRef: {name: billing-secrets}

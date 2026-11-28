@@ -1,0 +1,35 @@
+# Deterministic checks for every push and pull request.
+# No secrets are used; the token is read-only; third-party actions are pinned by commit SHA.
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # actions/checkout v7.0.1 (resolved 2026-11-29 via the GitHub API)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Python version
+        run: python3 --version
+      - name: Tooling tests
+        run: python3 -I -m unittest discover -s tools/tests -v
+      - name: Repository validation (skills, registry, evals, state, links, secrets)
+        run: python3 -I tools/validator/validate.py
+      - name: Generated documentation is current
+        run: |
+          python3 -I tools/catalog-generator/generate.py --check
+          python3 -I tools/status/status.py --check

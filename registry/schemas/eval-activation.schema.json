@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "eval-activation.schema.json",
+  "title": "USES activation evaluation definition",
+  "type": "object",
+  "required": ["skill", "neighbours", "positive", "negative"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "skill": {"type": "string"},
+    "neighbours": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
+    "positive": {
+      "type": "array", "minItems": 5,
+      "items": {
+        "type": "object", "required": ["id", "request", "kind"], "additionalProperties": false,
+        "properties": {"id": {"type": "string"}, "request": {"type": "string", "minLength": 10}, "kind": {"enum": ["explicit", "implicit"]}}
+      }
+    },
+    "negative": {
+      "type": "array", "minItems": 3,
+      "items": {
+        "type": "object", "required": ["id", "request", "kind", "expected"], "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string"}, "request": {"type": "string", "minLength": 10},
+          "kind": {"enum": ["neighbour", "keyword-overlap", "unrelated"]},
+          "expected": {"type": "string", "description": "Skill id expected instead, or 'none'."}
+        }
+      }
+    },
+    "ambiguous": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["id", "request", "expected_behaviour"], "additionalProperties": false,
+        "properties": {"id": {"type": "string"}, "request": {"type": "string"}, "expected_behaviour": {"type": "string"}}
+      }
+    }
+  }
+}
