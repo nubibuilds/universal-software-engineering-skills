@@ -67,8 +67,10 @@
           ]
         },
         "ci-hosted": {
-          "state": "BLOCKED",
-          "justification": "No hosted repository exists (B-003)."
+          "state": "PASS",
+          "evidence": [
+            "GitHub Actions 'validate' run 46174931923 on commit 125eaf2: all steps success (https://github.com/nubibuilds/universal-software-engineering-skills/actions/runs/46174931923)"
+          ]
         },
         "maintainer-review": {
           "state": "PENDING",
@@ -713,17 +715,16 @@
         "release.security-contact",
         "v0.9.0"
       ],
-      "resolution": "Create the hosted repository and enable GitHub private vulnerability reporting, or provide a verified contact.",
+      "resolution": "Hosted repository now exists: maintainer enables GitHub private vulnerability reporting (Settings > Security) and SECURITY.md is updated to point to it.",
       "owner": "maintainer"
     },
     {
       "id": "B-003",
-      "description": "The working directory is not a git repository and has no hosted remote, so CI and the DCO check cannot run on a hosting service.",
+      "description": "The hosted repository exists and CI runs (github.com/nubibuilds/universal-software-engineering-skills), but no automated DCO check enforces Signed-off-by on pull requests.",
       "blocks": [
-        "release.ci",
         "contribution gate"
       ],
-      "resolution": "Maintainer initialises git and creates the hosted repository (publishing requires approval).",
+      "resolution": "Maintainer enables a DCO check (e.g. a DCO GitHub App or workflow) and branch protection on main.",
       "owner": "maintainer"
     },
     {
@@ -747,7 +748,7 @@
   ],
   "next_actions": [
     "Maintainer: review ADRs 0001-0006 and the specifications, then set v0.1.0 to DONE or record changes (gate maintainer-review).",
-    "Maintainer: resolve B-001 (copyright holder), B-003 (git init + hosted repository; publishing needs approval), and the MASTER-PROMPT.md filename mismatch.",
+    "Maintainer: resolve B-001 (copyright holder), enable private vulnerability reporting (B-002) and a DCO check (B-003), and decide on the MASTER-PROMPT.md filename mismatch.",
     "Agent: run the pilot edge scenarios (one per pilot) to complete the L2 functional evidence, then repeat runs to reach n>=3.",
     "Agent: start v0.2.0 batch A (T-019: requirements-engineering, project-planning, task-decomposition, technical-decision-making) using the revised authoring standard.",
     "Agent: finish T-027, the functional-scenario prompt rendering in tools/evaluation-runner/."
