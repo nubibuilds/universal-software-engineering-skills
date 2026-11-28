@@ -57,7 +57,8 @@ All other metadata, such as maturity, packs, evaluation status, and boundaries, 
 **Frontmatter subset (USES).** To keep validation dependency-free and deterministic, frontmatter must use this restricted YAML subset:
 - Top-level `key: value` pairs, plus one nested `metadata:` block of `key: value` pairs indented by two spaces.
 - Values are plain or single- or double-quoted scalars on one line. Block scalars (`>` and `|`), flow collections, anchors, and multi-line values are not allowed.
-- Every frontmatter written this way is also valid standard YAML.
+- Quote any value that YAML would not read as a plain string. That includes values starting with `` ` ``, `@`, `%`, `#`, `- `, or `? `, values ending in `:`, and values such as `true`, `yes`, `on`, `null`, `~`, `1.0`, or a date. The validator rejects these unquoted.
+- Every frontmatter written this way is also valid standard YAML in which every value is a string, as the specification requires for `metadata`.
 
 ## 4. Skill Structure
 
@@ -194,3 +195,4 @@ Each skill has:
 |---|---|
 | 2026-11-29 | Initial version, written before the pilot skills. |
 | 2026-11-29 | Revised from pilot evaluation results (`evals/results/2026-11-29-*`): embedded instructions must be reported, not ignored, and critical requirements must appear in "Done when". |
+| 2026-11-29 | Foundation verification: re-checked https://agentskills.io/specification (rules unchanged). The frontmatter subset now requires quoting values that YAML would reject or read as non-strings (§3). |

@@ -4,9 +4,9 @@
 
 Please report vulnerabilities **privately**. Do not open a public issue.
 
-**Current status: no verified private reporting channel exists yet.** The project has no hosted repository, so GitHub private vulnerability reporting cannot be enabled, and no contact address has been invented. This is tracked as release blocker B-002 in `project/state.json`. Until it is resolved, USES is not published, and there is no public attack surface to report against.
+**Current status: no verified private reporting channel exists yet.** The repository is public on GitHub, but GitHub private vulnerability reporting is not enabled (checked 2026-11-29), and no contact address has been invented. This is tracked as blocker B-002 in `project/state.json`.
 
-When the hosted repository exists, reports will be accepted through GitHub's **"Report a vulnerability"** button (private vulnerability reporting) on the repository's Security tab.
+Once private vulnerability reporting is enabled, reports will be accepted through the **"Report a vulnerability"** button on the repository's Security tab. Until then, if you find a vulnerability, open a public issue that asks for a private contact. Do not include any details of the vulnerability in that issue.
 
 ## What is in scope
 

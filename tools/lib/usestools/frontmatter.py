@@ -3,7 +3,12 @@
 Accepted: top-level `key: value` scalars and one nested `metadata:` map of
 `key: value` scalars indented by two spaces. Scalars are plain, 'single' or
 "double" quoted, on one line. Anything else is rejected with a clear error,
-so every accepted document is also valid standard YAML.
+so every accepted document is also valid standard YAML in which every value
+is a string (the Agent Skills specification requires string metadata values).
+
+Plain (unquoted) values are rejected when a YAML parser would either fail on
+them (e.g. a leading backtick or '@', a trailing ':') or read them as a
+non-string (true/yes/on/null/~, numbers such as 1.0, dates). Quote such values.
 """
 from __future__ import annotations
 
@@ -13,6 +18,19 @@ from dataclasses import dataclass, field
 _KEY = re.compile(r"^([A-Za-z0-9_-]+):(?:\s+(.*?))?\s*$")
 _NESTED = re.compile(r"^  ([A-Za-z0-9_.-]+):(?:\s+(.*?))?\s*$")
 _NESTED_MAPS = {"metadata"}
+# Plain scalars that YAML 1.1 or 1.2 resolves to null, boolean, number or timestamp.
+_NON_STRING = re.compile(r"""^(?:
+    ~ | null | Null | NULL
+  | y | Y | yes | Yes | YES | n | N | no | No | NO
+  | true | True | TRUE | false | False | FALSE | on | On | ON | off | Off | OFF
+  | [-+]?(?:\.[0-9]+|[0-9][0-9_]*(?:\.[0-9_]*)?)(?:[eE][-+]?[0-9]+)?
+  | [-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+(?:\.[0-9_]*)?
+  | 0o[0-7_]+ | 0x[0-9a-fA-F_]+ | 0b[01_]+
+  | [-+]?\.(?:inf|Inf|INF) | \.(?:nan|NaN|NAN)
+  | [0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt\ ].*)?
+)$""", re.X)
+# Characters that cannot start a YAML plain scalar ('-', '?', ':' only when followed by a space or alone).
+_BAD_START = re.compile(r"^(?:[`@%,#]|[-?:](?:\s|$))")
 
 
 @dataclass
@@ -59,10 +77,19 @@ def _scalar(raw: str | None, lineno: int, errors: list) -> str | None:
             errors.append(f"line {lineno}: unterminated single-quoted string")
             return None
         return raw[1:-1].replace("''", "'")
+    if _BAD_START.match(raw):
+        errors.append(f"line {lineno}: a plain value cannot start with '{raw[0]}' in YAML; quote the value")
+        return None
     if " #" in raw:
         raw = raw.split(" #", 1)[0].rstrip()
     if ": " in raw:
         errors.append(f"line {lineno}: plain value contains ': '; quote the value")
+        return None
+    if raw.endswith(":"):
+        errors.append(f"line {lineno}: plain value ends with ':', which YAML rejects; quote the value")
+        return None
+    if _NON_STRING.match(raw):
+        errors.append(f"line {lineno}: plain value '{raw}' would be read by YAML as a boolean, null, number or date, not a string; quote the value")
         return None
     return raw
 
@@ -125,6 +152,10 @@ def parse(text: str) -> Frontmatter:
         value = _scalar(raw, lineno, fm.errors)
         if value is not None:
             fm.fields[key] = value
+    for key in _NESTED_MAPS:
+        if fm.fields.get(key) == {}:
+            fm.errors.append(f"'{key}:' has no nested keys; YAML reads it as null, not a map; remove it or add keys")
+            del fm.fields[key]
     fm.body = "\n".join(lines[end + 1:])
     fm.body_start_line = end + 2
     return fm

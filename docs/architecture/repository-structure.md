@@ -26,7 +26,9 @@ This page shows what exists now. The full proposed target is in `MASTER_PROMPT.m
 │   ├── lib/usestools/         Shared parser, schema evaluator, and renderers
 │   ├── validator/validate.py
 │   ├── catalog-generator/generate.py
+│   ├── validator/check_dco.py DCO sign-off check for pull request commits
 │   ├── status/status.py
+│   ├── evaluation-runner/     Activation-routing prompt builder and scorer (no model calls)
 │   └── tests/
 ├── docs/
 │   ├── specifications/        The five foundation specifications
@@ -36,7 +38,7 @@ This page shows what exists now. The full proposed target is in `MASTER_PROMPT.m
 └── .claude/skills/            Local tooling used by the maintainer's agent; not part of the USES distribution
 ```
 
-Not yet created, deliberately (YAGNI): `packs/` (packs live in `registry/packs.json`), `workflows/`, `agents/`, `profiles/`, `adapters/`, `integrations/`, `examples/`, `registry/dependencies.json` (ADR-0003), and `tools/installer`, `tools/doctor`, and `tools/evaluation-runner`. The roadmap schedules each of these.
+Not yet created, deliberately (YAGNI): `packs/` (packs live in `registry/packs.json`), `workflows/`, `agents/`, `profiles/`, `adapters/`, `integrations/`, `examples/`, `registry/dependencies.json` (ADR-0003), `tools/installer`, and `tools/doctor`. The roadmap schedules each of these. `tools/evaluation-runner/` exists but is partial: functional-scenario prompt rendering is still open (T-027).
 
 ## Starting state
 

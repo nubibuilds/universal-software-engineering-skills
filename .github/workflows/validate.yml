@@ -23,8 +23,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0  # full history so the DCO step can read every pull request commit
       - name: Python version
         run: python3 --version
+      - name: DCO sign-off on every pull request commit
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 -I tools/validator/check_dco.py "$BASE_SHA" "$HEAD_SHA"
       - name: Tooling tests
         run: python3 -I -m unittest discover -s tools/tests -v
       - name: Repository validation (skills, registry, evals, state, links, secrets)

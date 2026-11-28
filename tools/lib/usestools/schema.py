@@ -43,8 +43,77 @@ def _resolve(ref: str, root: dict) -> dict:
         raise SchemaError(f"only local $ref is supported: {ref}")
     node = root
     for part in ref[2:].split("/"):
+        if not isinstance(node, dict) or part not in node:
+            raise SchemaError(f"$ref '{ref}' does not resolve")
         node = node[part]
     return node
+
+
+def check_schema(s: dict) -> list[str]:
+    """Check that a schema is well-formed for this evaluator, independent of any instance.
+
+    Catches what instance validation can miss: invalid regular expressions, dangling
+    $ref targets, unknown types, and malformed keyword values in branches no instance reaches.
+    Patterns are compiled with Python `re`, which differs from ECMA-262 in rare constructs.
+    """
+    errors: list[str] = []
+    _walk(s, s, "$", errors)
+    return errors
+
+
+def _walk(s, root: dict, path: str, errors: list[str]) -> None:
+    if not isinstance(s, dict):
+        errors.append(f"{path}: subschema must be an object")
+        return
+    unknown = set(s) - _SUPPORTED
+    if unknown:
+        errors.append(f"{path}: unsupported schema keywords {sorted(unknown)}")
+    if "type" in s:
+        types = s["type"] if isinstance(s["type"], list) else [s["type"]]
+        for t in types:
+            if t not in _TYPES:
+                errors.append(f"{path}.type: unknown type {json.dumps(t)}")
+    if "pattern" in s:
+        try:
+            re.compile(s["pattern"])
+        except (re.error, TypeError) as e:
+            errors.append(f"{path}.pattern: invalid regular expression: {e}")
+    if "$ref" in s:
+        try:
+            _resolve(s["$ref"], root)
+        except SchemaError as e:
+            errors.append(f"{path}.$ref: {e}")
+    if "required" in s and not (isinstance(s["required"], list) and all(isinstance(k, str) for k in s["required"])):
+        errors.append(f"{path}.required: must be a list of strings")
+    if "enum" in s and not (isinstance(s["enum"], list) and s["enum"]):
+        errors.append(f"{path}.enum: must be a non-empty list")
+    for k in ("minLength", "maxLength", "minItems"):
+        if k in s and not (isinstance(s[k], int) and not isinstance(s[k], bool) and s[k] >= 0):
+            errors.append(f"{path}.{k}: must be a non-negative integer")
+    for k in ("minimum", "maximum"):
+        if k in s and not (isinstance(s[k], (int, float)) and not isinstance(s[k], bool)):
+            errors.append(f"{path}.{k}: must be a number")
+    if "uniqueItems" in s and not isinstance(s["uniqueItems"], bool):
+        errors.append(f"{path}.uniqueItems: must be a boolean")
+    for k in ("properties", "$defs"):
+        if k in s:
+            if not isinstance(s[k], dict):
+                errors.append(f"{path}.{k}: must be an object")
+            else:
+                for name, sub in s[k].items():
+                    _walk(sub, root, f"{path}.{k}.{name}", errors)
+    for k in ("items", "if", "then", "else"):
+        if k in s:
+            _walk(s[k], root, f"{path}.{k}", errors)
+    if "additionalProperties" in s and not isinstance(s["additionalProperties"], bool):
+        _walk(s["additionalProperties"], root, f"{path}.additionalProperties", errors)
+    for k in ("allOf", "anyOf"):
+        if k in s:
+            if not isinstance(s[k], list) or not s[k]:
+                errors.append(f"{path}.{k}: must be a non-empty list")
+            else:
+                for i, sub in enumerate(s[k]):
+                    _walk(sub, root, f"{path}.{k}[{i}]", errors)
 
 
 def _check(v, s: dict, root: dict, path: str, errors: list[str]) -> None:

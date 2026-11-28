@@ -8,7 +8,7 @@ Engineering knowledge for any stack, any agent, any application.
 
 ## Authoritative Specification
 
-The initial project specification and implementation directive are defined in `MASTER-PROMPT.md`.
+The initial project specification and implementation directive are defined in `MASTER_PROMPT.md`.
 
 Read and understand this file before performing project bootstrap or making significant architectural decisions.
 
@@ -28,7 +28,7 @@ At the beginning of each implementation session:
 8. Implement and validate the selected tasks.
 9. Update documentation and project state.
 
-If the foundation specifications or project state do not exist, bootstrap them according to `MASTER-PROMPT.md`.
+If the foundation specifications or project state do not exist, bootstrap them according to `MASTER_PROMPT.md`.
 
 ## Execution Rules
 

@@ -15,6 +15,7 @@ import argparse
 import json
 import re
 import sys
+from collections import Counter
 from dataclasses import dataclass, asdict
 from pathlib import Path
 
@@ -37,6 +38,9 @@ SECRET_PATTERNS = [
     ("Slack token", re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}\b")),
     ("Anthropic/OpenAI style API key", re.compile(r"\bsk-(?:ant-)?[A-Za-z0-9_-]{32,}\b")),
 ]
+L2_RESULT_TYPES = {"activation": 1, "functional": 2, "safety": 1, "baseline": 1}  # EVALUATION-STANDARD.md §9
+# A leading repository path in an evidence string: 'dir/file.ext', 'dir/sub', or a top-level '*.md|json|yml'.
+EVIDENCE_PATH_RE = re.compile(r"^((?:[A-Za-z0-9_.-]+/)+(?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?|[A-Za-z0-9_.-]+\.(?:md|json|ya?ml|py))(?=$|[\s#:,;(*<{])")
 TEXT_SUFFIXES = {".md", ".json", ".py", ".yml", ".yaml", ".txt", ".sh", ".js", ".ts", ".go", ".rs", ".toml", ".cfg", ".ini", ""}
 SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv"}
 
@@ -83,7 +87,9 @@ def validate_skill(skill_dir: Path, rep: Report, registry_entry: dict | None = N
     if not skill_md.is_file():
         rep.error("skill.structure", skill_dir, "missing SKILL.md")
         return None
-    text = skill_md.read_text(encoding="utf-8")
+    text = _read_text(skill_md, rep)
+    if text is None:
+        return None
     fm = frontmatter.parse(text)
     for e in fm.errors:
         rep.error("skill.frontmatter", skill_md, e)
@@ -202,7 +208,9 @@ def _check_skill_links(skill_dir: Path, text: str, rep: Report) -> None:
             rep.error("skill.structure", d, "empty directory; create optional directories only when they hold content")
     # reference files: one level deep (no links onward to other references) and TOC when long
     for ref in sorted((skill_dir / "references").glob("*.md")) if (skill_dir / "references").is_dir() else []:
-        rtext = ref.read_text(encoding="utf-8")
+        rtext = _read_text(ref, rep)
+        if rtext is None:
+            continue
         if rtext.count("\n") > 100 and not re.search(r"^##\s+Contents", rtext, re.M):
             rep.warn("skill.references", ref, "reference longer than 100 lines should start with a '## Contents' section")
         for m in LINK_RE.finditer(rtext):
@@ -231,7 +239,17 @@ def _load(path: Path, rep: Report):
         rep.error("registry.missing", path, "required file not found")
     except json.JSONDecodeError as e:
         rep.error("registry.json", path, f"invalid JSON: {e}")
+    except UnicodeDecodeError:
+        rep.error("registry.json", path, "file is not valid UTF-8")
     return None
+
+
+def _read_text(path: Path, rep: Report) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        rep.error("files.encoding", path, "file is not valid UTF-8")
+        return None
 
 
 def validate_repository(rep: Report) -> None:
@@ -242,9 +260,16 @@ def validate_repository(rep: Report) -> None:
     packs = _load(packs_path, rep)
     compat = _load(compat_path, rep)
     state = _load(repo.STATE, rep)
+    schemas_ok = True
     for p in sorted(repo.SCHEMAS.glob("*.json")):
-        if _load(p, rep) is None:
+        sch = _load(p, rep)
+        if sch is None:
             return
+        for e in schema.check_schema(sch):
+            rep.error("registry.schema", p, f"invalid schema: {e}")
+            schemas_ok = False
+    if not schemas_ok:
+        return  # instance validation against a broken schema is meaningless
 
     if catalog is None:
         return
@@ -298,6 +323,12 @@ def validate_repository(rep: Report) -> None:
                     rep.error("registry.maturity", catalog_path, f"{sid}: maturity {mat} requires {code} definitions at {_rel(f)}")
             if not s["limitations"]:
                 rep.error("registry.maturity", catalog_path, f"{sid}: maturity {mat} requires documented limitations")
+        if repo.maturity_at_least(mat, "L2"):
+            # Necessary, not sufficient: thresholds and the edge-scenario requirement stay a reviewer check.
+            passed = Counter(results[e]["type"] for e in s["evaluation"]["evidence"] if e in results and results[e]["result"] == "PASS")
+            for need, n in L2_RESULT_TYPES.items():
+                if passed[need] < n:
+                    rep.error("registry.maturity", catalog_path, f"{sid}: maturity {mat} requires at least {n} cited PASS '{need}' result(s), found {passed[need]} (EVALUATION-STANDARD.md §9)")
         for ev in s["evaluation"]["evidence"]:
             if ev not in results:
                 rep.error("registry.evidence", catalog_path, f"{sid}: evidence '{ev}' has no record in evals/results/")
@@ -333,7 +364,7 @@ def validate_repository(rep: Report) -> None:
                 s = canonical.get(sid)
                 if s is None or s["implementation"] == "planned":
                     continue
-                floor = "L1" if p["experimental"] else p["maturity_floor"]
+                floor = p["maturity_floor"]
                 if not repo.maturity_at_least(s["maturity"], floor):
                     rep.error("packs.maturity", packs_path, f"pack '{p['id']}': '{sid}' is {s['maturity']}, below floor {floor}")
             if p["id"] == "complete" and (p["experimental"] or p["maturity_floor"] not in ("L3", "L4")):
@@ -348,6 +379,10 @@ def validate_repository(rep: Report) -> None:
         for c in compat["clients"]:
             if c["status"] != "UNTESTED" and not any(r["client"] == c["id"] and r["scope"] == "*" for r in compat["records"]):
                 rep.error("compat.evidence", compat_path, f"client '{c['id']}' is {c['status']} without a collection-level record")
+        verified = {r["scope"] for r in compat["records"] if r["status"] == "VERIFIED"}
+        for sid, s in canonical.items():
+            if repo.maturity_at_least(s["maturity"], "L3") and sid not in verified:
+                rep.error("registry.maturity", catalog_path, f"{sid}: maturity {s['maturity']} requires a VERIFIED in-client compatibility record for the skill (EVALUATION-STANDARD.md §9)")
         for r in compat["records"]:
             if r["client"] not in clients:
                 rep.error("compat.refs", compat_path, f"record for unknown client '{r['client']}'")
@@ -398,6 +433,8 @@ def _validate_evals(rep: Report, entries: dict, canonical: dict, results: dict) 
             rep.error("evals.activation", f, "needs at least 2 explicit and 2 implicit positive requests")
         if not any(n["kind"] == "neighbour" for n in data["negative"]):
             rep.error("evals.activation", f, "needs at least 1 negative request owned by a neighbouring skill")
+        if not any(n["kind"] == "keyword-overlap" for n in data["negative"]):
+            rep.error("evals.activation", f, "needs at least 1 unrelated negative request that shares keywords (kind 'keyword-overlap')")
         for n in data["negative"]:
             if n["expected"] != "none" and n["expected"] not in canonical:
                 rep.error("evals.activation", f, f"negative '{n['id']}' expects unknown skill '{n['expected']}'")
@@ -459,6 +496,7 @@ def _validate_state(state: dict, rep: Report, results: dict) -> None:
         for ev in t["evidence"]:
             if ev.startswith("eval:") and ev[5:] not in results:
                 rep.error("state.evidence", repo.STATE, f"{t['id']}: evidence '{ev}' has no result record")
+            _check_evidence_path(ev, f"{t['id']}", rep)
     # dependency cycles
     WHITE, GREY, BLACK = 0, 1, 2
     color = {k: WHITE for k in tasks}
@@ -483,15 +521,38 @@ def _validate_state(state: dict, rep: Report, results: dict) -> None:
                 rep.error("state.evidence", repo.STATE, f"{m['id']}: NOT_APPLICABLE criterion needs justification: {c['criterion']}")
             if c["state"] == "PASS" and not c["evidence"]:
                 rep.error("state.evidence", repo.STATE, f"{m['id']}: PASS criterion needs evidence: {c['criterion']}")
+            for ev in c["evidence"]:
+                _check_evidence_path(ev, f"{m['id']} criterion", rep)
         for g, v in m["gates"].items():
             if v["state"] == "NOT_APPLICABLE" and not v.get("justification"):
                 rep.error("state.evidence", repo.STATE, f"{m['id']}: gate {g} NOT_APPLICABLE needs justification")
             if v["state"] == "PASS" and not v.get("evidence"):
                 rep.error("state.evidence", repo.STATE, f"{m['id']}: gate {g} PASS needs evidence")
+            for ev in v.get("evidence", []):
+                _check_evidence_path(ev, f"{m['id']} gate {g}", rep)
         if m["status"] in ("DONE", "VERIFIED"):
             bad = [c["criterion"] for c in m["exit_criteria"] if c["state"] not in ("PASS", "NOT_APPLICABLE")]
             if bad:
                 rep.error("state.order", repo.STATE, f"{m['id']} is {m['status']} but exit criteria are unresolved: {bad}")
+            open_gates = [g for g, v in m["gates"].items() if v["state"] not in ("PASS", "NOT_APPLICABLE")]
+            if open_gates:
+                rep.error("state.order", repo.STATE, f"{m['id']} is {m['status']} but gates are unresolved: {open_gates}")
+    done = ("DONE", "VERIFIED", "NOT_APPLICABLE")
+    first_open = next((m["id"] for m in state["milestones"] if m["status"] not in done), None)
+    if first_open and state["current_milestone"] != first_open:
+        rep.error("state.order", repo.STATE, f"current_milestone is '{state['current_milestone']}' but the earliest incomplete milestone is '{first_open}'")
+    for i, m in enumerate(state["milestones"]):
+        if m["status"] in ("DONE", "VERIFIED"):
+            earlier = [x["id"] for x in state["milestones"][:i] if x["status"] not in done]
+            if earlier:
+                rep.error("state.order", repo.STATE, f"{m['id']} is {m['status']} while earlier milestones are incomplete: {earlier}")
+
+
+def _check_evidence_path(ev: str, where: str, rep: Report) -> None:
+    """Evidence that starts with a repository path must point at something that exists."""
+    m = EVIDENCE_PATH_RE.match(ev)
+    if m and not (repo.ROOT / m.group(1)).exists():
+        rep.error("state.evidence", repo.STATE, f"{where}: evidence path '{m.group(1)}' does not exist")
 
 
 def _check_generated(doc: Path, name: str, expected: str, fix: str, rep: Report) -> None:
@@ -521,7 +582,9 @@ def _check_doc_links(rep: Report) -> None:
         rel_parts = md.relative_to(repo.ROOT).parts
         if rel_parts[0] == "skills" or (len(rel_parts) > 1 and rel_parts[:2] == ("evals", "fixtures")) or rel_parts[0] == ".claude":
             continue  # skills are checked by skill.links; fixtures are test inputs; .claude is local tooling
-        text = md.read_text(encoding="utf-8")
+        text = _read_text(md, rep)
+        if text is None:
+            continue
         text = re.sub(r"```.*?```", "", text, flags=re.S)
         for m in LINK_RE.finditer(text):
             t = m.group(1)
