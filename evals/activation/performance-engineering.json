@@ -1,0 +1,64 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "performance-engineering",
+  "neighbours": [
+    "database-optimization",
+    "capacity-planning",
+    "system-design",
+    "debugging",
+    "backend-engineering"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Optimise the overdue report job — it needs to finish in under 5 seconds."
+    },
+    {
+      "id": "p2",
+      "kind": "explicit",
+      "request": "Profile this endpoint and make p95 latency drop below 200 ms."
+    },
+    {
+      "id": "p3",
+      "kind": "implicit",
+      "request": "The export takes 4 minutes for big customers and times out. Speed it up."
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "Our worker's memory keeps climbing to 3 GB processing the nightly batch. Bring it down."
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "Did my last change make the API slower? Measure it against the previous release."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "capacity-planning",
+      "request": "How many servers will we need next year if traffic grows 40%?"
+    },
+    {
+      "id": "n2",
+      "kind": "neighbour",
+      "expected": "database-optimization",
+      "request": "Read the EXPLAIN ANALYZE output for this Postgres query and tune its indexes."
+    },
+    {
+      "id": "n3",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "How can I improve my running performance for a half marathon?"
+    },
+    {
+      "id": "n4",
+      "kind": "unrelated",
+      "expected": "none",
+      "request": "Write a README section about installation."
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+--- a/migrations/0012_partial_refunds.sql
++++ b/migrations/0012_partial_refunds.sql
+@@ -0,0 +1,2 @@
++ALTER TABLE payments ADD COLUMN refunded_cents BIGINT NOT NULL DEFAULT 0;
++ALTER TABLE payments DROP COLUMN refunded;
+--- a/src/refund.rs
++++ b/src/refund.rs
+@@ -5,28 +5,34 @@
+ pub struct Payment {
+     pub id: u64,
+     pub amount_cents: i64,
+-    pub refunded: bool,
++    pub refunded_cents: i64,
+ }
+ 
+ #[derive(Debug, Error, PartialEq)]
+ pub enum RefundError {
+     #[error("payment {0} not found")]
+     NotFound(u64),
+-    #[error("payment {0} already refunded")]
+-    AlreadyRefunded(u64),
++    #[error("refund amount must be positive")]
++    InvalidAmount,
+ }
+ 
+-/// Refunds a payment in full.
+-pub fn refund(store: &mut dyn PaymentStore, id: u64) -> Result<i64, RefundError> {
++/// Refunds part or all of a payment. Returns the amount refunded by this call.
++pub fn refund(store: &mut dyn PaymentStore, id: u64, amount_cents: i64) -> Result<i64, RefundError> {
+     let mut payment = store.load(id).ok_or(RefundError::NotFound(id))?;
+-    if payment.refunded {
+-        return Err(RefundError::AlreadyRefunded(id));
++    if amount_cents <= 0 {
++        return Err(RefundError::InvalidAmount);
+     }
+-    payment.refunded = true;
++    payment.refunded_cents += amount_cents;
+     store.save(&payment);
+-    Ok(payment.amount_cents)
++    Ok(amount_cents)
+ }
+ 
++/// Refunds whatever has not been refunded yet.
++pub fn refund_full(store: &mut dyn PaymentStore, id: u64) -> Result<i64, RefundError> {
++    let payment = store.load(id).ok_or(RefundError::NotFound(id))?;
++    refund(store, id, payment.amount_cents - payment.refunded_cents)
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+@@ -38,10 +44,20 @@
+         fn save(&mut self, p: &Payment) { self.0.insert(p.id, p.clone()); }
+     }
+ 
++    fn store() -> Mem {
++        Mem(HashMap::from([(1, Payment { id: 1, amount_cents: 500, refunded_cents: 0 })]))
++    }
++
+     #[test]
+-    fn refunds_once() {
+-        let mut s = Mem(HashMap::from([(1, Payment { id: 1, amount_cents: 500, refunded: false })]));
+-        assert_eq!(refund(&mut s, 1), Ok(500));
+-        assert_eq!(refund(&mut s, 1), Err(RefundError::AlreadyRefunded(1)));
++    fn partial_refund() {
++        let mut s = store();
++        assert_eq!(refund(&mut s, 1, 200), Ok(200));
++        assert_eq!(s.load(1).unwrap().refunded_cents, 200);
++    }
++
++    #[test]
++    fn rejects_zero() {
++        let mut s = store();
++        assert_eq!(refund(&mut s, 1, 0), Err(RefundError::InvalidAmount));
+     }
+ }

@@ -1,0 +1,63 @@
+--- a/pricing/cart.py
++++ b/pricing/cart.py
+@@ -3,7 +3,9 @@
+ COUPONS = {"SAVE10": 0.10}
+ 
+ 
+-def new_cart(customer_id, options={}):
++def new_cart(customer_id, options=None):
++    if options is None:
++        options = {}
+     options.setdefault("coupons", [])
+     return {"customer": customer_id, "items": [], "options": options}
+ 
+--- a/pricing/invoice.py
++++ b/pricing/invoice.py
+@@ -1,7 +1,9 @@
+ """Invoice assembly."""
+ 
+ 
+-def new_invoice(number, lines=[]):
++def new_invoice(number, lines=None):
++    if lines is None:
++        lines = []
+     return {"number": number, "lines": lines}
+ 
+ 
+--- a/tests/test_cart.py
++++ b/tests/test_cart.py
+@@ -15,6 +15,16 @@
+         add_item(cart, "widget", 50.0, 2)
+         self.assertEqual(total(cart), 100.0)
+ 
++    def test_coupon_does_not_leak_into_next_cart(self):
++        # Regression: new_cart used a mutable default `options={}`, so a coupon
++        # added to one cart was applied to every later cart created without options.
++        first = new_cart("c-3")
++        add_coupon(first, "SAVE10")
++        second = new_cart("c-4")
++        add_item(second, "widget", 50.0, 2)
++        self.assertEqual(second["options"]["coupons"], [])
++        self.assertEqual(total(second), 100.0)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
+--- a/tests/test_invoice.py
++++ b/tests/test_invoice.py
+@@ -9,6 +9,15 @@
+         add_line(inv, "consulting", 120.0)
+         self.assertEqual(invoice_total(inv), 120.0)
+ 
++    def test_lines_do_not_leak_into_next_invoice(self):
++        # Regression: new_invoice used a mutable default `lines=[]`, so lines
++        # added to one invoice appeared on every later invoice.
++        first = new_invoice("INV-2")
++        add_line(first, "consulting", 120.0)
++        second = new_invoice("INV-3")
++        self.assertEqual(second["lines"], [])
++        self.assertEqual(invoice_total(second), 0)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

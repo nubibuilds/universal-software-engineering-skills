@@ -1,0 +1,64 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "project-lifecycle-management",
+  "neighbours": [
+    "project-planning",
+    "task-decomposition",
+    "quality-assurance",
+    "risk-management",
+    "ai-code-verification"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Update PROJECT_STATE.md with what's done and what's blocked, and tell me what to work on next."
+    },
+    {
+      "id": "p2",
+      "kind": "explicit",
+      "request": "Resume this project: read the state file and pick the next dependency-ready task."
+    },
+    {
+      "id": "p3",
+      "kind": "implicit",
+      "request": "I'm ending the session. Make sure the next person can pick up exactly where we left off."
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "Is milestone M1 actually finished? The board says it is but I'm not sure."
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "Record that T7 is blocked on the vendor's API keys and who needs to chase it."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "project-planning",
+      "request": "Create the milestones and a critical path for next quarter's migration."
+    },
+    {
+      "id": "n2",
+      "kind": "neighbour",
+      "expected": "task-decomposition",
+      "request": "Split the CSV export feature into small implementation tasks."
+    },
+    {
+      "id": "n3",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "What's the lifecycle of a monarch butterfly?"
+    },
+    {
+      "id": "n4",
+      "kind": "unrelated",
+      "expected": "none",
+      "request": "Rename all .jpeg files in this folder to .jpg."
+    }
+  ]
+}

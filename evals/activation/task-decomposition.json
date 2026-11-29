@@ -1,0 +1,64 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "task-decomposition",
+  "neighbours": [
+    "project-planning",
+    "requirements-engineering",
+    "software-implementation",
+    "project-lifecycle-management",
+    "codebase-analysis"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Break ticket INV-102 down into tasks I can implement one at a time."
+    },
+    {
+      "id": "p2",
+      "kind": "explicit",
+      "request": "Split this feature into small, independently reviewable tasks with acceptance criteria."
+    },
+    {
+      "id": "p3",
+      "kind": "implicit",
+      "request": "This change is going to be a 2,000-line PR. How do I slice it so reviewers can actually review it?"
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "Before I start coding the CSV export, what are the steps, in order, and how do I check each one?"
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "Plan the implementation steps for adding SSO to the admin panel; we can only merge small changes."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "project-planning",
+      "request": "Plan the next quarter's milestones across the three teams, with a critical path."
+    },
+    {
+      "id": "n2",
+      "kind": "neighbour",
+      "expected": "requirements-engineering",
+      "request": "The ticket is vague — write proper acceptance criteria for it first."
+    },
+    {
+      "id": "n3",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "Decompose 84 into its prime factors."
+    },
+    {
+      "id": "n4",
+      "kind": "unrelated",
+      "expected": "none",
+      "request": "Recommend a good mechanical keyboard for programming."
+    }
+  ]
+}

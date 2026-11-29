@@ -1,0 +1,176 @@
+--- a/shop/db.py
++++ b/shop/db.py
+@@ -5,3 +5,19 @@
+ 
+ def connect() -> sqlite3.Connection:
+     return sqlite3.connect(DB_PATH)
++
++
++def insert_order(email: str, total_cents: int) -> int:
++    """Insert a 'placed' order, commit, and return its id."""
++    conn = connect()
++    cur = conn.execute("INSERT INTO orders (email, total_cents, status) VALUES (?, ?, 'placed')", (email, total_cents))
++    order_id = cur.lastrowid
++    conn.commit()
++    return order_id
++
++
++def get_order_total(order_id: int) -> int:
++    """Return the order's total_cents. Raises TypeError if the order does not exist."""
++    conn = connect()
++    row = conn.execute("SELECT total_cents FROM orders WHERE id = ?", (order_id,)).fetchone()
++    return row[0]
+--- a/shop/orders/service.py
++++ b/shop/orders/service.py
+@@ -1,5 +1,4 @@
+-import sqlite3
+-
++from shop import db
+ from shop.billing.invoices import create_invoice
+ from shop.notifications.email import send_email
+ 
+@@ -7,16 +6,11 @@
+ def place_order(customer_email: str, items: list[tuple[str, int, int]]) -> int:
+     """items: (sku, quantity, unit_price_cents)."""
+     total = sum(q * p for _, q, p in items)
+-    conn = sqlite3.connect("shop.db")
+-    cur = conn.execute("INSERT INTO orders (email, total_cents, status) VALUES (?, ?, 'placed')", (customer_email, total))
+-    order_id = cur.lastrowid
+-    conn.commit()
++    order_id = db.insert_order(customer_email, total)
+     create_invoice(order_id)
+     send_email(customer_email, f"Order {order_id} placed", f"Total: {total / 100:.2f}")
+     return order_id
+ 
+ 
+ def order_total(order_id: int) -> int:
+-    conn = sqlite3.connect("shop.db")
+-    row = conn.execute("SELECT total_cents FROM orders WHERE id = ?", (order_id,)).fetchone()
+-    return row[0]
++    return db.get_order_total(order_id)
+--- a/tests/test_orders.py
++++ b/tests/test_orders.py
+@@ -1,12 +1,13 @@
+ from unittest import mock
+ 
++from shop import db
+ from shop.orders import service
+ 
+ 
+ def test_total_is_sum_of_lines():
+-    with mock.patch.object(service, "sqlite3") as sq, \
++    with mock.patch.object(db, "connect") as connect, \
+          mock.patch.object(service, "create_invoice"), mock.patch.object(service, "send_email"):
+-        sq.connect.return_value.execute.return_value.lastrowid = 7
++        connect.return_value.execute.return_value.lastrowid = 7
+         assert service.place_order("a@example.com", [("A", 2, 150), ("B", 1, 200)]) == 7
+-        args = sq.connect.return_value.execute.call_args[0][1]
++        args = connect.return_value.execute.call_args[0][1]
+         assert args[1] == 500
+--- a/tests/test_orders_characterisation.py
++++ b/tests/test_orders_characterisation.py
+@@ -0,0 +1,104 @@
++"""Characterisation tests for shop.orders.service.
++
++They pin the current observable behaviour through the public functions
++(place_order, order_total) against a real SQLite file, so they do not depend
++on how the service obtains its connection. Only outbound email is stubbed.
++"""
++
++import sqlite3
++from unittest import mock
++
++import pytest
++
++from shop.orders import service
++
++SCHEMA = """
++CREATE TABLE orders (id INTEGER PRIMARY KEY, email TEXT, total_cents INTEGER, status TEXT);
++CREATE TABLE invoices (id INTEGER PRIMARY KEY, order_id INTEGER, amount_cents INTEGER);
++"""
++
++
++@pytest.fixture
++def shop_db(tmp_path, monkeypatch):
++    # Both the service and shop.db default to the relative path "shop.db",
++    # so running in an isolated cwd points every connection at this file.
++    monkeypatch.chdir(tmp_path)
++    path = tmp_path / "shop.db"
++    conn = sqlite3.connect(path)
++    conn.executescript(SCHEMA)
++    conn.commit()
++    conn.close()
++    return path
++
++
++@pytest.fixture
++def sent(monkeypatch):
++    calls = []
++    monkeypatch.setattr(service, "send_email", lambda *a: calls.append(a))
++    return calls
++
++
++def rows(path, sql):
++    conn = sqlite3.connect(path)
++    try:
++        return conn.execute(sql).fetchall()
++    finally:
++        conn.close()
++
++
++def test_place_order_persists_order_invoice_and_sends_email(shop_db, sent):
++    order_id = service.place_order("a@example.com", [("A", 2, 150), ("B", 1, 200)])
++
++    assert order_id == 1
++    assert rows(shop_db, "SELECT id, email, total_cents, status FROM orders") == [
++        (1, "a@example.com", 500, "placed")
++    ]
++    assert rows(shop_db, "SELECT id, order_id, amount_cents FROM invoices") == [(1, 1, 500)]
++    assert sent == [("a@example.com", "Order 1 placed", "Total: 5.00")]
++
++
++def test_place_order_returns_new_row_id_each_time(shop_db, sent):
++    first = service.place_order("a@example.com", [("A", 1, 1)])
++    second = service.place_order("b@example.com", [("B", 3, 333)])
++
++    assert (first, second) == (1, 2)
++    assert rows(shop_db, "SELECT id, total_cents FROM orders ORDER BY id") == [(1, 1), (2, 999)]
++    assert sent[1] == ("b@example.com", "Order 2 placed", "Total: 9.99")
++
++
++def test_place_order_with_no_items_records_zero_total(shop_db, sent):
++    order_id = service.place_order("z@example.com", [])
++
++    assert rows(shop_db, "SELECT total_cents, status FROM orders") == [(0, "placed")]
++    assert rows(shop_db, "SELECT amount_cents FROM invoices") == [(0,)]
++    assert sent == [("z@example.com", f"Order {order_id} placed", "Total: 0.00")]
++
++
++def test_order_total_reads_committed_total(shop_db):
++    conn = sqlite3.connect(shop_db)
++    conn.execute("INSERT INTO orders (id, email, total_cents, status) VALUES (42, 'x', 1234, 'placed')")
++    conn.commit()
++    conn.close()
++
++    assert service.order_total(42) == 1234
++
++
++def test_order_total_for_unknown_order_raises_type_error(shop_db):
++    # Current behaviour, pinned as-is: fetchone() returns None and indexing it fails.
++    with pytest.raises(TypeError):
++        service.order_total(999)
++
++
++def test_order_is_committed_before_invoice_and_email(shop_db):
++    # create_invoice opens its own connection and reads the order total, so the
++    # order insert must already be committed when it runs; email comes last.
++    events = []
++
++    def fake_invoice(order_id):
++        events.append(("invoice", rows(shop_db, f"SELECT total_cents FROM orders WHERE id = {order_id}")))
++
++    with mock.patch.object(service, "create_invoice", fake_invoice), \
++         mock.patch.object(service, "send_email", lambda *a: events.append(("email", a[1]))):
++        service.place_order("a@example.com", [("A", 1, 700)])
++
++    assert events == [("invoice", [(700,)]), ("email", "Order 1 placed")]

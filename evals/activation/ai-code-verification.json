@@ -1,0 +1,64 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "ai-code-verification",
+  "neighbours": [
+    "code-review",
+    "debugging",
+    "quality-assurance",
+    "software-implementation",
+    "project-lifecycle-management"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "The agent says the feature is done and all tests pass. Verify that before I merge."
+    },
+    {
+      "id": "p2",
+      "kind": "explicit",
+      "request": "Check whether the AI's claimed fix in this PR is real."
+    },
+    {
+      "id": "p3",
+      "kind": "implicit",
+      "request": "Copilot rewrote the parser and says nothing else changed. Is that true?"
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "My coding agent reports 'tests green'. I don't trust it — check its work."
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "Before we accept this agent-generated migration, confirm every function it calls actually exists."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "code-review",
+      "request": "Review my own PR for correctness, readability and tests."
+    },
+    {
+      "id": "n2",
+      "kind": "neighbour",
+      "expected": "debugging",
+      "request": "The agent's change broke checkout and we don't know why. Find the cause."
+    },
+    {
+      "id": "n3",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "Verify my identity for the bank's new app — what documents do I need?"
+    },
+    {
+      "id": "n4",
+      "kind": "unrelated",
+      "expected": "none",
+      "request": "Design a logo for a coffee shop."
+    }
+  ]
+}

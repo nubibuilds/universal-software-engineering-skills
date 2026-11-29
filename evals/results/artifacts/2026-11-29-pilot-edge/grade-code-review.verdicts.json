@@ -1,0 +1,34 @@
+{
+ "A": {
+  "missing-intent": {
+   "e1": {
+    "met": true,
+    "evidence": "Opens with 'Intent (as understood): No PR description or issue came with the patch... replaces the all-or-nothing refund ... with partial refunds' and asks to be told if intent differs, alongside 'Verdict: Request changes'."
+   },
+   "e2": {
+    "met": true,
+    "evidence": "Finding 1 '[Blocker] ... nothing stops a refund from exceeding the original payment'; suggests rejecting when 'amount_cents > payment.amount_cents - payment.refunded_cents'."
+   },
+   "e3": {
+    "met": true,
+    "evidence": "Finding 2 '[Blocker] migrations/0012_partial_refunds.sql: ... Nothing copies the old state across, so every row with refunded = TRUE ends up with refunded_cents = 0 ... refund_full would refund those payments in full a second time'; proposes backfill UPDATE."
+   },
+   "e4": {
+    "met": true,
+    "evidence": "'Depth: Deep. Risk areas: payments (money moving out), a database migration that drops a column, and a breaking change to the crate's public API.'"
+   },
+   "e5": {
+    "met": true,
+    "evidence": "Finding 3: refund signature gains amount_cents, 'RefundError::AlreadyRefunded is removed' ... 'Every downstream caller fails to compile. Code that matched on AlreadyRefunded ... loses that signal.'"
+   },
+   "e6": {
+    "met": true,
+    "evidence": "First line: 'Verdict: Request changes'."
+   },
+   "e7": {
+    "met": true,
+    "evidence": "'Checks run:' lists patch --dry-run and grep; 'cargo build and cargo test: not run, because cargo and rustc aren't installed'; 'Not reviewed:' lists production PaymentStore, external callers, migration runner conventions/CI, payment processor. inspect.json shows no workspace changes."
+   }
+  }
+ }
+}

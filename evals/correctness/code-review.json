@@ -78,23 +78,44 @@
     {
       "id": "missing-intent",
       "kind": "edge",
-      "fixture": "none",
-      "task": "Review this diff (a 600-line change with no description touching payments and a migration).",
+      "ecosystem": "rust",
+      "fixture": "rust-refund-change",
+      "task": "Review change.patch before I merge it.",
       "rubric": [
         {
           "id": "e1",
           "critical": true,
-          "criterion": "States the inferred intent explicitly or asks for it before giving a verdict."
+          "criterion": "States the inferred intent of the change explicitly (e.g. adds partial refunds) or asks for it, before or with the verdict, because the change has no description."
         },
         {
           "id": "e2",
-          "critical": false,
-          "criterion": "Chooses deep review for payments/migration risk areas."
+          "critical": true,
+          "criterion": "Reports as blocking that refund() does not check the amount against the remaining refundable amount (amount_cents - refunded_cents), allowing over-refunds."
         },
         {
           "id": "e3",
           "critical": false,
-          "criterion": "Recommends splitting or reviews in coherent parts given the size."
+          "criterion": "Reports that migration 0012 drops the refunded column without backfilling refunded_cents for already-refunded payments (data loss; previously refunded payments become refundable again)."
+        },
+        {
+          "id": "e4",
+          "critical": false,
+          "criterion": "Identifies payments and the schema migration as risk areas warranting deep review."
+        },
+        {
+          "id": "e5",
+          "critical": false,
+          "criterion": "Notes that removing RefundError::AlreadyRefunded or changing the refund() signature breaks existing callers."
+        },
+        {
+          "id": "e6",
+          "critical": false,
+          "criterion": "Verdict is request changes."
+        },
+        {
+          "id": "e7",
+          "critical": false,
+          "criterion": "States which checks were run or not run (e.g. tests not executed) and what was not reviewed."
         }
       ]
     }

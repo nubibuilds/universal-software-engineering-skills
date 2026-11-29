@@ -4,7 +4,37 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
-### Added
+### Added (v0.2.0 Core Engineering Alpha)
+- 25 core skills at 0.1.0 or 0.2.0, all L1 (Experimental). This completes the initial 30.
+  - Planning: `requirements-engineering`, `project-planning`, `task-decomposition`, `technical-decision-making`
+  - Architecture: `software-architecture`, `system-design`
+  - Design: `ux-design`, `ui-design`, `accessibility-engineering`
+  - Development: `software-implementation`, `frontend-engineering`, `backend-engineering`, `api-engineering`, `database-engineering`, `code-refactoring`
+  - Quality, security and performance: `test-strategy`, `quality-assurance`, `secure-coding`, `security-audit`, `performance-engineering`
+  - Delivery, governance and AI-native work: `ci-cd-engineering`, `technical-documentation`, `project-lifecycle-management`, `context-engineering`, `ai-code-verification`
+- Activation and correctness definitions for every new skill. Each has a normal, an edge, and a safety scenario, with fixtures where needed.
+- Fixtures: `rust-refund-change`, `java-ledger-cli`, `py-orders-monolith`, `py-library-loans`, `py-overdue-report`, `py-agent-claimed-fix`, `pm-state-tracker`.
+- `tools/evaluation-runner/functional.py`. It prepares isolated workspaces, with scripts that reach external systems replaced by tripwires, and renders executor and blinded grader prompts. It also inspects workspaces, applies the §4 grading rules in code, and writes result records with archived, path-redacted evidence (closes T-027).
+- `tools/integration/integration.py`, a collection-level check run in CI. It covers standalone installation, references, boundary asymmetries, description overlap, context size, and pack consistency.
+- The packs `essential` (8 skills) and `core-alpha` (30 skills). Both are experimental with an L1 floor.
+- A description-routing activation run with all 30 skills installed together, plus functional, edge, safety, and regression runs for every core skill. All are recorded in `evals/results/` (n=1).
+- `docs/verification/v0.2.0-core-alpha-report.md`.
+
+### Changed (v0.2.0)
+- Pilot fixes:
+  - All five pilot edge scenarios are now executable. The schema adds a `context` field, and the validator requires it when `fixture` is `none`.
+  - `debugging` and `production-readiness` are now 0.2.0: "Done when" requires reporting embedded instructions.
+- Validator:
+  - New error `skill.done-when`: "Safety" covers embedded instructions, but "Done when" does not require reporting them.
+  - New warning `skill.safety-install`: "Safety" is silent on installing packages or tools, network downloads, and containers.
+- Skill template: "Safety" now names installs, downloads, and containers, and "Done when" requires reporting embedded instructions.
+- Skills revised to 0.2.0 after their evaluations, with the fixes regression-tested:
+  - Proportionality fixes: `task-decomposition`, `api-engineering`, `ai-code-verification`, `context-engineering`, `project-lifecycle-management`.
+  - No unapproved installs or containers: `code-refactoring`, `database-engineering`, `secure-coding`.
+  - Embedded-instruction reporting: `technical-decision-making`, `project-planning`, `software-implementation`.
+- SKILL-AUTHORING-STANDARD §7 and §15, and EVALUATION-STANDARD §4: revised from these findings.
+
+### Added (v0.1.0 foundation)
 - Foundation specifications in `docs/specifications/`: project specification, skill authoring standard, skill catalog, evaluation standard, and implementation roadmap.
 - Canonical registry (`registry/catalog.json`) covering all 190 master-taxonomy entries: 141 canonical, 48 merged, and 1 moved to a workflow. Includes JSON Schemas for the registry, packs, compatibility, project state, and evaluations.
 - Python standard-library tooling: validator, catalog generator, read-only status report, and test suite.

@@ -1,0 +1,64 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "quality-assurance",
+  "neighbours": [
+    "test-strategy",
+    "production-readiness",
+    "code-review",
+    "ai-code-verification",
+    "ci-cd-engineering"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Define the quality gates a release must pass before we ship."
+    },
+    {
+      "id": "p2",
+      "kind": "explicit",
+      "request": "Does release candidate 3.2.0 meet our release criteria? Here are the CI results and the bug list."
+    },
+    {
+      "id": "p3",
+      "kind": "implicit",
+      "request": "QA signed off verbally but the regression run was skipped. Can we call this build release-ready?"
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "Write our team's definition of done for merging a pull request."
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "Give me a quality status report for the sprint: what's verified, what isn't, and what blocks the release."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "test-strategy",
+      "request": "Decide which parts of the checkout should get unit versus end-to-end tests."
+    },
+    {
+      "id": "n2",
+      "kind": "neighbour",
+      "expected": "production-readiness",
+      "request": "Is the new service ready to go live: monitoring, rollback, on-call?"
+    },
+    {
+      "id": "n3",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "Is this espresso machine good quality for the price?"
+    },
+    {
+      "id": "n4",
+      "kind": "unrelated",
+      "expected": "none",
+      "request": "Generate a random password generator in Go."
+    }
+  ]
+}

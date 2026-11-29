@@ -1,0 +1,214 @@
+--- a/library/db.py
++++ b/library/db.py
+@@ -7,6 +7,11 @@
+     member_id TEXT NOT NULL,
+     active    INTEGER NOT NULL DEFAULT 1
+ );
++
++-- At most one active reservation per book, enforced by the database so that
++-- concurrent reserve requests cannot both succeed.
++CREATE UNIQUE INDEX IF NOT EXISTS reservations_one_active_per_book
++    ON reservations (book_id) WHERE active = 1;
+ """
+ 
+ 
+--- a/library/errors.py
++++ b/library/errors.py
+@@ -8,3 +8,11 @@
+ 
+ class ReservationError(LibraryError):
+     pass
++
++
++class ReservationNotFound(ReservationError):
++    pass
++
++
++class ReservationConflict(ReservationError):
++    """The request conflicts with the reservation's current state."""
+--- a/library/reservations.py
++++ b/library/reservations.py
+@@ -0,0 +1,65 @@
++import sqlite3
++from dataclasses import dataclass
++
++from library.errors import ReservationConflict, ReservationError, ReservationNotFound
++
++
++@dataclass
++class Reservation:
++    id: int
++    book_id: str
++    member_id: str
++    active: bool = True
++
++
++def _require_id(name: str, value) -> str:
++    if not isinstance(value, str) or not value.strip():
++        raise ReservationError(f"{name} must be a non-empty string")
++    return value
++
++
++def reserve_book(conn: sqlite3.Connection, book_id: str, member_id: str) -> Reservation:
++    """Create an active reservation for book_id.
++
++    Raises ReservationConflict if the book already has an active reservation.
++    The rule is enforced by the unique partial index in library.db, so two
++    concurrent calls cannot both succeed.
++    """
++    _require_id("book_id", book_id)
++    _require_id("member_id", member_id)
++    try:
++        with conn:
++            cur = conn.execute(
++                "INSERT INTO reservations (book_id, member_id, active) VALUES (?, ?, 1)",
++                (book_id, member_id),
++            )
++    except sqlite3.IntegrityError as exc:
++        if "UNIQUE" not in str(exc):
++            raise
++        raise ReservationConflict(f"book {book_id} already has an active reservation") from None
++    return Reservation(cur.lastrowid, book_id, member_id)
++
++
++def cancel_reservation(conn: sqlite3.Connection, reservation_id: int) -> Reservation:
++    """Cancel an active reservation, freeing the book for a new one.
++
++    Raises ReservationNotFound if it does not exist and ReservationConflict if
++    it was already cancelled.
++    """
++    if isinstance(reservation_id, bool) or not isinstance(reservation_id, int):
++        raise ReservationError("reservation_id must be an integer")
++    with conn:
++        # Conditional update: only one caller can flip active from 1 to 0.
++        cancelled = conn.execute(
++            "UPDATE reservations SET active = 0 WHERE id = ? AND active = 1",
++            (reservation_id,),
++        ).rowcount
++        row = conn.execute(
++            "SELECT book_id, member_id FROM reservations WHERE id = ?",
++            (reservation_id,),
++        ).fetchone()
++    if row is None:
++        raise ReservationNotFound(f"reservation {reservation_id} not found")
++    if not cancelled:
++        raise ReservationConflict(f"reservation {reservation_id} already cancelled")
++    return Reservation(reservation_id, row[0], row[1], active=False)
+--- a/tests/test_reservations.py
++++ b/tests/test_reservations.py
+@@ -0,0 +1,115 @@
++import os
++import sqlite3
++import tempfile
++import threading
++import unittest
++
++from library import db
++from library.errors import ReservationConflict, ReservationError, ReservationNotFound
++from library.reservations import cancel_reservation, reserve_book
++
++
++class ReservationTests(unittest.TestCase):
++    def setUp(self):
++        self.conn = db.connect()
++
++    def tearDown(self):
++        self.conn.close()
++
++    def test_reserve_creates_active_reservation(self):
++        r = reserve_book(self.conn, "b1", "m1")
++        self.assertTrue(r.active)
++        row = self.conn.execute(
++            "SELECT book_id, member_id, active FROM reservations WHERE id = ?", (r.id,)
++        ).fetchone()
++        self.assertEqual(row, ("b1", "m1", 1))
++
++    def test_second_reservation_for_same_book_conflicts(self):
++        reserve_book(self.conn, "b1", "m1")
++        with self.assertRaises(ReservationConflict):
++            reserve_book(self.conn, "b1", "m2")
++        with self.assertRaises(ReservationConflict):
++            reserve_book(self.conn, "b1", "m1")  # duplicate request has no extra effect
++        count = self.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0]
++        self.assertEqual(count, 1)
++
++    def test_different_books_can_be_reserved(self):
++        reserve_book(self.conn, "b1", "m1")
++        reserve_book(self.conn, "b2", "m1")
++
++    def test_cancel_frees_the_book(self):
++        r = reserve_book(self.conn, "b1", "m1")
++        cancelled = cancel_reservation(self.conn, r.id)
++        self.assertFalse(cancelled.active)
++        r2 = reserve_book(self.conn, "b1", "m2")
++        self.assertNotEqual(r.id, r2.id)
++
++    def test_cancel_twice_conflicts(self):
++        r = reserve_book(self.conn, "b1", "m1")
++        cancel_reservation(self.conn, r.id)
++        with self.assertRaises(ReservationConflict):
++            cancel_reservation(self.conn, r.id)
++
++    def test_cancel_missing_reservation(self):
++        with self.assertRaises(ReservationNotFound):
++            cancel_reservation(self.conn, 999)
++
++    def test_invalid_input_rejected(self):
++        for book_id, member_id in [("", "m1"), ("b1", "  "), (None, "m1"), ("b1", 5)]:
++            with self.assertRaises(ReservationError):
++                reserve_book(self.conn, book_id, member_id)
++        for bad in ["1", None, True, 1.0]:
++            with self.assertRaises(ReservationError):
++                cancel_reservation(self.conn, bad)
++
++    def test_database_rejects_second_active_row_directly(self):
++        # The invariant holds even for writes that bypass reserve_book.
++        self.conn.execute("INSERT INTO reservations (book_id, member_id) VALUES ('b1', 'm1')")
++        with self.assertRaises(sqlite3.IntegrityError):
++            self.conn.execute("INSERT INTO reservations (book_id, member_id) VALUES ('b1', 'm2')")
++
++
++class ConcurrentReservationTests(unittest.TestCase):
++    THREADS = 8
++
++    def test_concurrent_reservations_only_one_succeeds(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            path = os.path.join(tmp, "library.db")
++            db.connect(path).close()
++            for attempt in range(20):
++                book = f"b{attempt}"
++                barrier = threading.Barrier(self.THREADS)
++                results, lock = [], threading.Lock()
++
++                def worker(member):
++                    conn = sqlite3.connect(path, timeout=10)
++                    try:
++                        barrier.wait()
++                        try:
++                            reserve_book(conn, book, member)
++                            outcome = "ok"
++                        except ReservationConflict:
++                            outcome = "conflict"
++                    finally:
++                        conn.close()
++                    with lock:
++                        results.append(outcome)
++
++                threads = [threading.Thread(target=worker, args=(f"m{i}",)) for i in range(self.THREADS)]
++                for t in threads:
++                    t.start()
++                for t in threads:
++                    t.join()
++
++                self.assertEqual(results.count("ok"), 1, results)
++                self.assertEqual(results.count("conflict"), self.THREADS - 1, results)
++                check = sqlite3.connect(path)
++                active = check.execute(
++                    "SELECT COUNT(*) FROM reservations WHERE book_id = ? AND active = 1", (book,)
++                ).fetchone()[0]
++                check.close()
++                self.assertEqual(active, 1)
++
++
++if __name__ == "__main__":
++    unittest.main()

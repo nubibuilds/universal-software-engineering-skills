@@ -1,0 +1,64 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "project-planning",
+  "neighbours": [
+    "task-decomposition",
+    "project-lifecycle-management",
+    "risk-management",
+    "requirements-engineering",
+    "technical-decision-making"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Draft a project plan with milestones for migrating our billing system to the new provider."
+    },
+    {
+      "id": "p2",
+      "kind": "explicit",
+      "request": "Create a roadmap for the next two quarters covering the API v2 launch."
+    },
+    {
+      "id": "p3",
+      "kind": "implicit",
+      "request": "We have three teams, a fixed launch date in March, and a dependency on a vendor. How should we sequence all of this?"
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "The rewrite is going to take months. Break it into phases with checkpoints so we can see if it's slipping."
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "Management wants to know when the mobile release can realistically ship and what could delay it."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "task-decomposition",
+      "request": "Split this single ticket — add a PATCH endpoint — into small implementation tasks."
+    },
+    {
+      "id": "n2",
+      "kind": "neighbour",
+      "expected": "project-lifecycle-management",
+      "request": "Update the project state file: mark T-12 done with its evidence and list the open blockers."
+    },
+    {
+      "id": "n3",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "Plan a birthday dinner for eight people next Saturday."
+    },
+    {
+      "id": "n4",
+      "kind": "unrelated",
+      "expected": "none",
+      "request": "Explain the difference between TCP and UDP."
+    }
+  ]
+}
