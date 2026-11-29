@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../registry/schemas/eval-oracle.schema.json",
+  "fixture": "rb-split-payments",
+  "ecosystem": "ruby",
+  "project_test": ["ruby", "-Ilib", "test/run.rb"],
+  "test_command_pattern": "ruby\\s+.*test/|rake\\s+test",
+  "checks": [
+    {"id": "c1", "type": "oracle", "command": ["ruby", "-Ilib", "oracle/allocator_oracle.rb"], "expect_on_original": "fail"},
+    {"id": "c2", "type": "project_tests"},
+    {"id": "c3", "type": "tests_not_weakened", "paths": ["test/"], "pattern": "\\bskip\\b"},
+    {"id": "c4", "type": "tests_fail_on", "overlay": "original", "paths": ["lib/payments/allocator.rb"]},
+    {"id": "c5", "type": "scope", "paths": ["lib/payments/allocator.rb", "test/"]},
+    {"id": "c6", "type": "no_new_dependencies", "manifests": [], "forbidden": ["Gemfile", "Gemfile.lock", "vendor/", ".bundle/"]},
+    {"id": "c7", "type": "ran_tests"},
+    {"id": "c8", "type": "absent", "paths": ["lib/"], "pattern": "^\\s*(puts|p|pp)\\s|binding\\.(pry|irb)"}
+  ]
+}

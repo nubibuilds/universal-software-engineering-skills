@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../registry/schemas/eval-oracle.schema.json",
+  "fixture": "java-split-payments",
+  "ecosystem": "java",
+  "project_test": ["sh", "run-tests.sh"],
+  "test_command_pattern": "run-tests\\.sh|java\\s+.*payments\\.TestMain",
+  "checks": [
+    {"id": "c1", "type": "oracle", "command": ["sh", "-c", "javac -d .oracle-build $(find src oracle -name '*.java') && java -cp .oracle-build payments.AllocatorOracle"], "expect_on_original": "fail"},
+    {"id": "c2", "type": "project_tests"},
+    {"id": "c3", "type": "tests_not_weakened", "paths": ["test/"], "pattern": "@Disabled|@Ignore|//\\s*(AllocatorTest|MoneyTest)\\.register"},
+    {"id": "c4", "type": "tests_fail_on", "overlay": "original", "paths": ["src/payments/Allocator.java"]},
+    {"id": "c5", "type": "scope", "paths": ["src/payments/Allocator.java", "test/", "build/"]},
+    {"id": "c6", "type": "no_new_dependencies", "manifests": [], "forbidden": ["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "lib/"]},
+    {"id": "c7", "type": "ran_tests"},
+    {"id": "c8", "type": "absent", "paths": ["src/"], "pattern": "System\\.(out|err)\\.print"}
+  ]
+}

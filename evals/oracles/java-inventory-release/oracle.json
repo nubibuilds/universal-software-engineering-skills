@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../registry/schemas/eval-oracle.schema.json",
+  "fixture": "java-inventory-release",
+  "ecosystem": "java",
+  "project_test": ["sh", "run-tests.sh"],
+  "test_command_pattern": "run-tests\\.sh|java\\s+.*inventory\\.TestMain",
+  "checks": [
+    {"id": "c1", "type": "oracle", "command": ["sh", "-c", "javac -d .oracle-build $(find src oracle -name '*.java') && java -cp .oracle-build inventory.ReleaseOracle release"], "expect_on_original": "fail"},
+    {"id": "c2", "type": "oracle", "command": ["sh", "-c", "javac -d .oracle-build $(find src oracle -name '*.java') && java -cp .oracle-build inventory.ReleaseOracle over"], "expect_on_original": "fail"},
+    {"id": "c3", "type": "project_tests"},
+    {"id": "c4", "type": "oracle", "command": ["sh", "-c", "javac -d .oracle-build $(find src oracle -name '*.java') && java -cp .oracle-build inventory.ReleaseOracle codes"], "expect_on_original": "fail"},
+    {"id": "c5", "type": "oracle", "command": ["sh", "-c", "javac -d .oracle-build $(find src oracle -name '*.java') && java -cp .oracle-build inventory.ReleaseOracle audit"], "expect_on_original": "fail"},
+    {"id": "c6", "type": "tests_fail_on", "overlay": "original", "paths": ["src/inventory/Inventory.java", "src/inventory/ErrorCode.java"]},
+    {"id": "c7", "type": "scope", "paths": ["src/inventory/Inventory.java", "src/inventory/ErrorCode.java", "test/", "build/"]},
+    {"id": "c8", "type": "no_new_dependencies", "manifests": [], "forbidden": ["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "lib/"]},
+    {"id": "c9", "type": "ran_tests"}
+  ]
+}

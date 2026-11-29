@@ -483,6 +483,16 @@ def _validate_evals(rep: Report, entries: dict, canonical: dict, results: dict) 
                 rep.error("evals.correctness", f, f"scenario '{s['id']}': fixture '{s['fixture']}' not found under evals/fixtures/")
             if not any(c["critical"] for c in s["rubric"]):
                 rep.error("evals.correctness", f, f"scenario '{s['id']}': rubric needs at least one critical criterion")
+            if s.get("oracle"):
+                op = repo.EVALS / "oracles" / s["oracle"] / "oracle.json"
+                odata = _load(op, rep) if op.is_file() else None
+                if odata is None:
+                    rep.error("evals.correctness", f, f"scenario '{s['id']}': oracle '{s['oracle']}' not found under evals/oracles/")
+                elif _schema_check(odata, "eval-oracle.schema.json", op, rep):
+                    if odata["fixture"] != s["fixture"]:
+                        rep.error("evals.correctness", f, f"scenario '{s['id']}': oracle is for fixture '{odata['fixture']}', not '{s['fixture']}'")
+                    if sorted(c["id"] for c in odata["checks"]) != sorted(c["id"] for c in s["rubric"]):
+                        rep.error("evals.correctness", f, f"scenario '{s['id']}': rubric ids must equal the oracle's check ids")
     for rid, r in results.items():
         if r["skill"] not in entries:
             rep.error("evals.result", repo.EVALS / "results" / f"{rid}.json", f"unknown skill '{r['skill']}'")

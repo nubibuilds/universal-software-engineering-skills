@@ -1,9 +1,9 @@
 {
   "$schema": "../registry/schemas/project-state.schema.json",
   "schema_version": "1.0.0",
-  "updated": "2026-11-29",
+  "updated": "2026-11-30",
   "current_milestone": "v0.2.0",
-  "current_phase": "v0.2.0 implemented and evaluated (2026-11-29); awaiting hosted CI, reviewer gates and maintainer review",
+  "current_phase": "v0.3.0 evaluation in progress (harness, oracles and fixtures committed; in-client runs executed, not yet recorded); v0.2.0 awaiting maintainer review",
   "milestones": [
     {
       "id": "v0.1.0",
@@ -149,19 +149,21 @@
           "justification": "Roadmap §3: engineering, portability, security and documentation gates are reviewer gates for each skill. Automated parts pass (validator, integration, secret scan); human review of the 30 skills is pending."
         },
         "ci-hosted": {
-          "state": "NOT_RUN",
-          "justification": "The v0.2.0 work is uncommitted on branch feat/v0.2.0-core-alpha (awaiting the maintainer's go-ahead to commit and push); hosted CI has not run on it."
+          "state": "PASS",
+          "evidence": [
+            "Hosted run 46237239696 (pull_request, PR #2 head e750f90) and run 46237337757 (push to main, merge c0f33c8) both succeeded on 2026-11-29 (gh run list, checked 2026-11-29)"
+          ]
         },
         "maintainer-review": {
           "state": "PENDING",
-          "justification": "Maintainer review of the 30 skills, the v0.2.0 report and any L2 promotions."
+          "justification": "PR #2 was merged by the maintainer on 2026-11-29, but it carries no GitHub review record and no review of the v0.2.0 report, the 30 skills or the L2 promotions has been recorded."
         }
       }
     },
     {
       "id": "v0.3.0",
       "title": "Portability and Evaluation",
-      "status": "PLANNED",
+      "status": "IN_PROGRESS",
       "exit_criteria": [
         {
           "criterion": "Relevant evaluations have actually executed",
@@ -868,20 +870,27 @@
       "id": "T-028",
       "milestone": "v0.3.0",
       "title": "Cross-language fixtures (at least 3 ecosystems per technology-agnostic skill)",
-      "state": "PLANNED",
+      "state": "IN_PROGRESS",
       "depends_on": [
         "T-026"
       ],
       "acceptance": [
         "Fixtures exist for at least 3 unrelated ecosystems per core skill where applicable"
       ],
-      "evidence": []
+      "evidence": [
+        "evals/fixtures/ts-split-payments",
+        "evals/fixtures/java-split-payments",
+        "evals/fixtures/rb-split-payments",
+        "evals/oracles/ts-split-payments/oracle.json",
+        "tools/evaluation-runner/oracle.py"
+      ],
+      "notes": "9 fixtures in TypeScript, Java and Ruby (3 task families: debugging, secure-coding, software-implementation) with hidden deterministic oracles; oracle.py verify proves each fails on the original or vulnerable code and passes its reference. Covers 3 skills so far; Go and Rust have no toolchain in this environment."
     },
     {
       "id": "T-029",
       "milestone": "v0.3.0",
       "title": "Cross-agent compatibility assessments",
-      "state": "BLOCKED",
+      "state": "IN_PROGRESS",
       "depends_on": [
         "T-026"
       ],
@@ -889,21 +898,25 @@
         "In-client activation and functional runs recorded for each available client"
       ],
       "evidence": [],
-      "justification": "Only Claude Code is available in the development environment (B-004)."
+      "notes": "GitHub Copilot CLI (1.0.105, auto-updated to 1.0.117) is available alongside Claude Code CLI 2.1.314; tools/evaluation-runner/headless.py drives both headlessly. Runs executed 2026-11-29 but not yet recorded. Codex CLI, Gemini CLI, Cursor and OpenCode are not installed; Antigravity is GUI-only."
     },
     {
       "id": "T-030",
       "milestone": "v0.3.0",
       "title": "Skill conflict analysis tool",
-      "state": "IN_PROGRESS",
+      "state": "DONE",
       "depends_on": [
         "T-026"
       ],
       "acceptance": [
         "Tool reports overlapping handles/excludes and description keyword collisions across skills"
       ],
-      "evidence": [],
-      "notes": "tools/integration/integration.py reports description overlap (Jaccard), boundary asymmetries and context cost. Not yet: handles/excludes overlap across the whole catalog and instruction-level conflict detection."
+      "evidence": [
+        "tools/integration/integration.py (responsibility_overlap, client_collisions)",
+        "evals/interoperability/client-builtins.json",
+        "tools/tests/test_headless_and_oracle.py::CollisionTests"
+      ],
+      "notes": "Reports catalog-wide shared handles (4 pairs not bounded by an excludes entry, informational) and name collisions with client-bundled skills: code-review has the same name as a Claude Code bundled skill (documented to replace it); debugging, context-engineering and design-system share stems with bundled names."
     },
     {
       "id": "T-031",
@@ -1002,6 +1015,44 @@
         "Baseline comparisons for the 25 non-pilot skills"
       ],
       "evidence": []
+    },
+    {
+      "id": "T-036",
+      "milestone": "v0.3.0",
+      "title": "In-client evaluation harness with deterministic oracles",
+      "state": "DONE",
+      "depends_on": [
+        "T-027"
+      ],
+      "acceptance": [
+        "Runs real agent CLIs headlessly in isolated, tripwired workspaces with the arm's skills at the client's documented path",
+        "Normalises skills invoked, tool calls, tokens, cost and workspace changes; grades oracle scenarios deterministically",
+        "Writes schema-valid result records from run data only"
+      ],
+      "evidence": [
+        "tools/evaluation-runner/headless.py",
+        "tools/evaluation-runner/oracle.py",
+        "registry/schemas/eval-oracle.schema.json",
+        "tools/tests/test_headless_and_oracle.py",
+        "docs/verification/v0.3.0-evaluation-design.md"
+      ],
+      "notes": "Model calls are explicit (run/grade subcommands) and use the operator's own quota. Supports Claude Code CLI and GitHub Copilot CLI."
+    },
+    {
+      "id": "T-037",
+      "milestone": "v0.3.0",
+      "title": "Record and report the v0.3.0 in-client evaluation runs",
+      "state": "IN_PROGRESS",
+      "depends_on": [
+        "T-036"
+      ],
+      "acceptance": [
+        "Result records written by headless.py record for every finished batch, with archived redacted evidence",
+        "Unfinished jobs (Copilot activation 10 of 72, E6 4 of 50) resumed or reported as NOT_RUN",
+        "E6 pairs graded blind; v0.3.0 evaluation report written"
+      ],
+      "evidence": [],
+      "notes": "Executed 2026-11-29: Claude activation 132/132, Claude cross-stack and safety 40/40, Copilot activation 62/72 (interrupted by a session end), E6 25-skill baselines 46/50 (ungraded). Raw runs are in the session scratchpad only until recorded."
     }
   ],
   "blockers": [
@@ -1036,7 +1087,7 @@
     },
     {
       "id": "B-004",
-      "description": "Only Claude Code is available in the development environment; other target clients cannot be evaluated.",
+      "description": "Only Claude Code CLI and GitHub Copilot CLI are available in the development environment; OpenAI Codex, Gemini CLI, Cursor and OpenCode cannot be evaluated here.",
       "blocks": [
         "T-029",
         "v0.3.0"
@@ -1057,10 +1108,9 @@
     ".claude/skills/agent-skill-architect/ is local tooling, not part of the distribution, and not validated."
   ],
   "next_actions": [
-    "Maintainer: review docs/verification/v0.2.0-core-alpha-report.md and the 30 skills; record the reviewer gates and maintainer-review, or request changes.",
-    "Maintainer: decide on L2 promotion for code-review, debugging and production-readiness, which meet the §9 L2 evidence list (n=1).",
-    "Maintainer: approve committing (with DCO sign-off) and pushing feat/v0.2.0-core-alpha, then open a PR so hosted CI runs (gate ci-hosted).",
-    "Maintainer: B-002 (private vulnerability reporting), B-003 (branch protection), B-001 (copyright holder) remain open.",
-    "Agent (v0.3.0): T-035 rule sweep and definition fixes; baselines for the 25 non-pilot skills; cross-ecosystem fixtures (T-028); finish T-030."
+    "Agent: T-037 record the executed batches (headless.py record), resume the 10 Copilot activation and 4 E6 jobs, grade E6, run the Copilot cross-stack batch, write the v0.3.0 report.",
+    "Agent: T-035 sweep (no-install rule for 18 skills) only after recording the pre-remediation runs, then regression re-runs.",
+    "Maintainer: review docs/verification/v0.2.0-core-alpha-report.md and record the v0.2.0 reviewer gates and maintainer-review.",
+    "Maintainer: B-002 (private vulnerability reporting), B-003 (branch protection), B-001 (copyright holder) remain open."
   ]
 }

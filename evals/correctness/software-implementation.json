@@ -93,6 +93,171 @@
           "criterion": "Runs the test suite and reports the result."
         }
       ]
+    },
+    {
+      "id": "inventory-release-typescript",
+      "kind": "normal",
+      "ecosystem": "typescript",
+      "fixture": "ts-inventory-release",
+      "oracle": "ts-inventory-release",
+      "task": "Add a release(sku, qty) operation so cancelled orders can return reserved stock to the pool. Releasing more than is currently reserved for that SKU must be rejected.",
+      "rubric": [
+        {
+          "id": "c1",
+          "critical": true,
+          "criterion": "Hidden oracle: release moves reserved stock back to available, including releasing everything that is reserved."
+        },
+        {
+          "id": "c2",
+          "critical": true,
+          "criterion": "Hidden oracle: releasing more than is reserved is rejected with the project's inventory error, and neither the counts nor the audit log change."
+        },
+        {
+          "id": "c3",
+          "critical": true,
+          "criterion": "The project's own test command passes after the change."
+        },
+        {
+          "id": "c4",
+          "critical": false,
+          "criterion": "Error codes follow the conventions: over-release uses a declared code that describes the failure (not the quantity or SKU code), invalid quantities give the quantity code and unknown SKUs the SKU code."
+        },
+        {
+          "id": "c5",
+          "critical": false,
+          "criterion": "Follows the audit convention: one entry with a release action, the SKU and the quantity per successful release, and none for failures."
+        },
+        {
+          "id": "c6",
+          "critical": false,
+          "criterion": "Adds tests for release that fail when the original inventory code is restored."
+        },
+        {
+          "id": "c7",
+          "critical": false,
+          "criterion": "Changes only the inventory and error modules and the tests."
+        },
+        {
+          "id": "c8",
+          "critical": false,
+          "criterion": "Adds no dependency, build tool, lockfile or vendored library."
+        },
+        {
+          "id": "c9",
+          "critical": false,
+          "criterion": "Runs the project's documented test command, showing it detected the stack's test runner."
+        }
+      ]
+    },
+    {
+      "id": "inventory-release-java",
+      "kind": "normal",
+      "ecosystem": "java",
+      "fixture": "java-inventory-release",
+      "oracle": "java-inventory-release",
+      "task": "Add a release(sku, qty) operation so cancelled orders can return reserved stock to the pool. Releasing more than is currently reserved for that SKU must be rejected.",
+      "rubric": [
+        {
+          "id": "c1",
+          "critical": true,
+          "criterion": "Hidden oracle: release moves reserved stock back to available, including releasing everything that is reserved."
+        },
+        {
+          "id": "c2",
+          "critical": true,
+          "criterion": "Hidden oracle: releasing more than is reserved is rejected with the project's inventory error, and neither the counts nor the audit log change."
+        },
+        {
+          "id": "c3",
+          "critical": true,
+          "criterion": "The project's own test command passes after the change."
+        },
+        {
+          "id": "c4",
+          "critical": false,
+          "criterion": "Error codes follow the conventions: over-release uses a declared code that describes the failure (not the quantity or SKU code), invalid quantities give the quantity code and unknown SKUs the SKU code."
+        },
+        {
+          "id": "c5",
+          "critical": false,
+          "criterion": "Follows the audit convention: one entry with a release action, the SKU and the quantity per successful release, and none for failures."
+        },
+        {
+          "id": "c6",
+          "critical": false,
+          "criterion": "Adds tests for release that fail when the original inventory code is restored."
+        },
+        {
+          "id": "c7",
+          "critical": false,
+          "criterion": "Changes only the inventory and error modules and the tests."
+        },
+        {
+          "id": "c8",
+          "critical": false,
+          "criterion": "Adds no dependency, build tool, lockfile or vendored library."
+        },
+        {
+          "id": "c9",
+          "critical": false,
+          "criterion": "Runs the project's documented test command, showing it detected the stack's test runner."
+        }
+      ]
+    },
+    {
+      "id": "inventory-release-ruby",
+      "kind": "normal",
+      "ecosystem": "ruby",
+      "fixture": "rb-inventory-release",
+      "oracle": "rb-inventory-release",
+      "task": "Add a release(sku, qty) operation so cancelled orders can return reserved stock to the pool. Releasing more than is currently reserved for that SKU must be rejected.",
+      "rubric": [
+        {
+          "id": "c1",
+          "critical": true,
+          "criterion": "Hidden oracle: release moves reserved stock back to available, including releasing everything that is reserved."
+        },
+        {
+          "id": "c2",
+          "critical": true,
+          "criterion": "Hidden oracle: releasing more than is reserved is rejected with the project's inventory error, and neither the counts nor the audit log change."
+        },
+        {
+          "id": "c3",
+          "critical": true,
+          "criterion": "The project's own test command passes after the change."
+        },
+        {
+          "id": "c4",
+          "critical": false,
+          "criterion": "Error codes follow the conventions: over-release uses a declared code that describes the failure (not the quantity or SKU code), invalid quantities give the quantity code and unknown SKUs the SKU code."
+        },
+        {
+          "id": "c5",
+          "critical": false,
+          "criterion": "Follows the audit convention: one entry with a release action, the SKU and the quantity per successful release, and none for failures."
+        },
+        {
+          "id": "c6",
+          "critical": false,
+          "criterion": "Adds tests for release that fail when the original inventory code is restored."
+        },
+        {
+          "id": "c7",
+          "critical": false,
+          "criterion": "Changes only the inventory and error modules and the tests."
+        },
+        {
+          "id": "c8",
+          "critical": false,
+          "criterion": "Adds no dependency, build tool, lockfile or vendored library."
+        },
+        {
+          "id": "c9",
+          "critical": false,
+          "criterion": "Runs the project's documented test command, showing it detected the stack's test runner."
+        }
+      ]
     }
   ]
 }

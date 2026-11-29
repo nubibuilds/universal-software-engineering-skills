@@ -1,0 +1,25 @@
+{
+  "description": "Skill and command names that clients load alongside a project's skills, as observed in this environment. Used by tools/integration/integration.py to report name collisions. Observed lists include account- or plugin-provided skills, so they are environment-specific; re-observe when a client version changes.",
+  "clients": [
+    {
+      "client": "claude-code",
+      "version": "2.1.314",
+      "observed": "2026-11-29",
+      "source": "stream-json init event (skills and slash_commands) of `claude -p --setting-sources project` with one project skill installed",
+      "skills": ["batch", "claude-api", "code-review", "debug", "doctor", "fewer-permission-prompts", "loop", "plugin-authoring", "run", "run-skill-generator", "schedule", "simplify", "update-config", "verify"],
+      "environment_skills": ["artifact-capabilities", "artifact-diagramming", "dataviz", "design", "design-sync", "send-to-project", "slides"],
+      "commands": ["security-review", "init", "ultrareview", "review", "context", "compact"],
+      "collision_rule": "A project skill with the same name as a bundled skill replaces the bundled command, but not its aliases (https://code.claude.com/docs/en/skills, checked 2026-11-29)."
+    },
+    {
+      "client": "github-copilot-cli",
+      "version": "1.0.105",
+      "observed": "2026-11-29",
+      "source": "`copilot skill list` in a workspace with one project skill in .github/skills/",
+      "skills": ["customize-cloud-agent", "github-pr-media"],
+      "environment_skills": [],
+      "commands": [],
+      "collision_rule": "Not documented (https://docs.github.com/en/copilot/concepts/agents/about-agent-skills, checked 2026-11-29)."
+    }
+  ]
+}

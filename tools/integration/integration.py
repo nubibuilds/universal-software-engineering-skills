@@ -55,6 +55,46 @@ def check_install(sid: str) -> list[str]:
         return [f"{f.code}: {f.message}" for f in rep.findings if f.level == "error"]
 
 
+HANDLES_THRESHOLD = 0.6
+BUILTINS = repo.EVALS / "interoperability" / "client-builtins.json"
+
+
+def responsibility_overlap(entries: dict) -> list[dict]:
+    """Catalog-wide (planned skills included): two canonical skills claiming near-identical `handles` items,
+    and a skill whose `handles` item also appears in its own `excludes`."""
+    canonical = {sid: e for sid, e in entries.items() if e["status"] == "canonical"}
+    items = [(sid, h, words(h)) for sid, e in canonical.items() for h in e["boundaries"]["handles"]]
+    found = []
+    for (a, ha, wa), (b, hb, wb) in combinations(items, 2):
+        if a == b or not wa or not wb:
+            continue
+        j = len(wa & wb) / len(wa | wb)
+        if j >= HANDLES_THRESHOLD:
+            bounded = any(b in x for x in canonical[a]["boundaries"]["excludes"]) or any(a in x for x in canonical[b]["boundaries"]["excludes"])
+            found.append({"kind": "shared-handle", "pair": sorted([a, b]), "items": [ha, hb], "jaccard": round(j, 2), "bounded_by_excludes": bounded})
+    for sid, e in canonical.items():
+        for h in e["boundaries"]["handles"]:
+            if any(words(h) and words(h) <= words(x) for x in e["boundaries"]["excludes"]):
+                found.append({"kind": "self-contradiction", "pair": [sid, sid], "items": [h], "jaccard": 1.0, "bounded_by_excludes": False})
+    return sorted(found, key=lambda x: (x["bounded_by_excludes"], -x["jaccard"]))
+
+
+def client_collisions(skills: list[str]) -> list[dict]:
+    """USES skill names that equal, or share a stem with, a skill or command a client bundles (observed list)."""
+    if not BUILTINS.is_file():
+        return []
+    out = []
+    for c in repo.load_json(BUILTINS)["clients"]:
+        names = set(c["skills"]) | set(c.get("environment_skills", [])) | set(c.get("commands", []))
+        for sid in skills:
+            for n in sorted(names):
+                if n == sid:
+                    out.append({"client": c["client"], "skill": sid, "builtin": n, "kind": "same-name", "rule": c["collision_rule"]})
+                elif "-" not in n and len(n) >= 4 and sid.split("-")[0].startswith(n):
+                    out.append({"client": c["client"], "skill": sid, "builtin": n, "kind": "shared-stem", "rule": c["collision_rule"]})
+    return out
+
+
 def analyse() -> dict:
     catalog = repo.load_json(repo.REGISTRY / "catalog.json")
     packs = repo.load_json(repo.REGISTRY / "packs.json")["packs"]
@@ -101,6 +141,8 @@ def analyse() -> dict:
     total_desc = sum(c["description_chars"] for c in out["context"].values())
     out["context_total"] = {"skills": len(descs), "description_chars": total_desc, "description_tokens_est": total_desc // 4,
                             "max_body_tokens_est": max((c["body_tokens_est"] for c in out["context"].values()), default=0)}
+    out["responsibility_overlap"] = responsibility_overlap(entries)
+    out["client_collisions"] = client_collisions(sorted(impl))
     for p in packs:
         problems = []
         for sid in p["skills"]:
@@ -139,6 +181,15 @@ def main(argv=None) -> int:
         print(f"Description overlap pairs (Jaccard >= {OVERLAP_THRESHOLD * 0.6:.2f} shown; review threshold {OVERLAP_THRESHOLD}):")
         for o in r["overlap"]:
             print(f"  {o['pair'][0]} / {o['pair'][1]}: {o['jaccard']} mutually bounded={o['mutually_bounded']} shared={o['shared']}")
+        ro = r["responsibility_overlap"]
+        print(f"Responsibility overlap across the catalog (handles Jaccard >= {HANDLES_THRESHOLD}): {len(ro)} "
+              f"({sum(not x['bounded_by_excludes'] for x in ro)} not bounded by an excludes entry)")
+        for x in ro:
+            if not x["bounded_by_excludes"]:
+                print(f"  {x['kind']}: {' / '.join(x['pair'])}: {x['items']} ({x['jaccard']})")
+        print(f"Client name collisions (informational): {len(r['client_collisions'])}")
+        for x in r["client_collisions"]:
+            print(f"  {x['client']}: {x['skill']} vs bundled '{x['builtin']}' ({x['kind']})")
         c = r["context_total"]
         print(f"Context: {c['skills']} descriptions = {c['description_chars']} chars (~{c['description_tokens_est']} tokens always loaded); largest body ~{c['max_body_tokens_est']} tokens")
         for p in r["packs"]:
