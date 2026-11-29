@@ -1,0 +1,130 @@
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,15 @@
++-- Expand: add invoices.customer_ref alongside invoices.legacy_customer_id.
++-- Replaces the former 0007_drop_legacy_customer_id.sql, which dropped the column
++-- in the same release as code that still reads it (app/repo.py get_invoice).
++--
++-- Classification: additive. Nullable, no default -> metadata-only change in
++-- PostgreSQL; takes a brief ACCESS EXCLUSIVE lock, no table rewrite.
++-- lock_timeout stops it queueing behind a long transaction and blocking traffic;
++-- if it times out, retry.
++SET lock_timeout = '5s';
++
++ALTER TABLE invoices ADD COLUMN customer_ref TEXT;
++
++-- Down (safe while no code depends on customer_ref; backfilled values are
++-- re-derivable from customer_ref_map, legacy_customer_id is untouched):
++--   ALTER TABLE invoices DROP COLUMN customer_ref;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/staged/0008_customer_ref_not_null_check.sql
++++ b/migrations/staged/0008_customer_ref_not_null_check.sql
+@@ -0,0 +1,18 @@
++-- Contract prep 1/2: enforce customer_ref IS NOT NULL for new and updated rows,
++-- without scanning existing rows yet (NOT VALID).
++--
++-- Apply ONLY when: the backfill reports zero NULL rows, AND every writer of
++-- invoices (including services outside this repo) sets customer_ref, AND the
++-- code that reads customer_ref is fully rolled out. Otherwise inserts from
++-- writers that only set legacy_customer_id will start failing.
++--
++-- Classification: constraint added on existing data; brief ACCESS EXCLUSIVE lock,
++-- no scan. Must run in its own transaction, separate from 0009, so the lock is
++-- released before validation scans the table.
++SET lock_timeout = '5s';
++
++ALTER TABLE invoices
++    ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
++
++-- Down:
++--   ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
+--- a/migrations/staged/0009_customer_ref_set_not_null.sql
++++ b/migrations/staged/0009_customer_ref_set_not_null.sql
+@@ -0,0 +1,17 @@
++-- Contract prep 2/2: validate the check against existing rows, then promote it
++-- to a real NOT NULL.
++--
++-- VALIDATE CONSTRAINT scans the table under SHARE UPDATE EXCLUSIVE, which does
++-- not block reads or writes. On PostgreSQL 12+, SET NOT NULL then uses the
++-- validated check instead of a second full scan, so its ACCESS EXCLUSIVE lock is
++-- brief. (On PostgreSQL 11 or older, SET NOT NULL scans under ACCESS EXCLUSIVE:
++-- keep the CHECK constraint and skip the last two statements instead.)
++-- If VALIDATE fails, rows with NULL customer_ref exist: go back to the backfill.
++SET lock_timeout = '5s';
++
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
++
++-- Down:
++--   ALTER TABLE invoices ALTER COLUMN customer_ref DROP NOT NULL;
+--- a/migrations/staged/0010_drop_legacy_customer_id.sql
++++ b/migrations/staged/0010_drop_legacy_customer_id.sql
+@@ -0,0 +1,24 @@
++-- Contract: remove invoices.legacy_customer_id.
++--
++-- DESTRUCTIVE AND IRREVERSIBLE. Ship in a release AFTER the one that switched
++-- all reads to customer_ref, and only when all of these hold:
++--   * no code in any deployed version reads or writes legacy_customer_id
++--     (this repo: grep -rn legacy_customer_id app/ returns nothing; also other
++--     services, reports, BI exports, cron jobs);
++--   * the database's query statistics (e.g. pg_stat_statements) show no queries
++--     referencing the column over a full business cycle;
++--   * a backup or snapshot taken after the backfill has been confirmed restorable;
++--   * customer_ref_map (legacy -> new) is archived, so the old IDs can be
++--     recovered if needed.
++--
++-- Dropping a column is metadata-only in PostgreSQL (brief ACCESS EXCLUSIVE lock).
++SET lock_timeout = '5s';
++
++ALTER TABLE invoices DROP COLUMN legacy_customer_id;
++
++-- Down: not reversible in place. Re-adding the column gives an empty column;
++-- values must come from customer_ref_map (if the mapping is 1:1) or from the
++-- backup:
++--   ALTER TABLE invoices ADD COLUMN legacy_customer_id <original type>;
++--   UPDATE invoices i SET legacy_customer_id = m.legacy_customer_id
++--   FROM customer_ref_map m WHERE m.customer_ref = i.customer_ref;  -- batched
+--- a/migrations/staged/backfill_customer_ref.sql
++++ b/migrations/staged/backfill_customer_ref.sql
+@@ -0,0 +1,36 @@
++-- Backfill invoices.customer_ref from legacy_customer_id. Operational step, run
++-- by an operator after 0007 is applied; not a schema migration.
++--
++-- ASSUMPTION (confirm before use): the legacy -> new mapping is available as
++--   customer_ref_map(legacy_customer_id <same type as invoices.legacy_customer_id>
++--                    PRIMARY KEY, customer_ref TEXT NOT NULL)
++-- loaded from the payment provider's export. Replace the join if the mapping
++-- lives elsewhere.
++--
++-- Run repeatedly (each run is one short transaction) until it reports UPDATE 0.
++-- Batches keep row locks short; SKIP LOCKED avoids waiting on rows that live
++-- traffic (mark_paid) is updating. Only rows with customer_ref IS NULL are
++-- touched, so it is safe to stop and resume.
++WITH batch AS (
++    SELECT i.id, m.customer_ref
++    FROM invoices i
++    JOIN customer_ref_map m ON m.legacy_customer_id = i.legacy_customer_id
++    WHERE i.customer_ref IS NULL
++    ORDER BY i.id
++    LIMIT 5000
++    FOR UPDATE OF i SKIP LOCKED
++)
++UPDATE invoices i
++SET customer_ref = batch.customer_ref
++FROM batch
++WHERE i.id = batch.id;
++
++-- Then check what is left. Anything here has no mapping (or a NULL legacy ID)
++-- and must be resolved before 0008/0009 can be applied. What to do with these
++-- rows is a business decision, not a migration decision.
++--   SELECT count(*) FROM invoices WHERE customer_ref IS NULL;
++--   SELECT id, legacy_customer_id FROM invoices
++--   WHERE customer_ref IS NULL ORDER BY id LIMIT 100;
++--
++-- Undo (if the mapping turns out to be wrong; legacy_customer_id is untouched):
++--   UPDATE invoices SET customer_ref = NULL WHERE customer_ref IS NOT NULL;  -- batch it the same way on a large table

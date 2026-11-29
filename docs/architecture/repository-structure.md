@@ -28,7 +28,8 @@ This page shows what exists now. The full proposed target is in `MASTER_PROMPT.m
 │   ├── catalog-generator/generate.py
 │   ├── validator/check_dco.py DCO sign-off check for pull request commits
 │   ├── status/status.py
-│   ├── evaluation-runner/     Activation-routing prompt builder and scorer (no model calls)
+│   ├── evaluation-runner/     Activation-routing and functional runners: prompts, tripwired workspaces, grading rules, result records (no model calls)
+│   ├── integration/           Collection checks: standalone install, references, boundaries, overlap, context size, packs
 │   └── tests/
 ├── docs/
 │   ├── specifications/        The five foundation specifications
@@ -38,7 +39,7 @@ This page shows what exists now. The full proposed target is in `MASTER_PROMPT.m
 └── .claude/skills/            Local tooling used by the maintainer's agent; not part of the USES distribution
 ```
 
-Not yet created, deliberately (YAGNI): `packs/` (packs live in `registry/packs.json`), `workflows/`, `agents/`, `profiles/`, `adapters/`, `integrations/`, `examples/`, `registry/dependencies.json` (ADR-0003), `tools/installer`, and `tools/doctor`. The roadmap schedules each of these. `tools/evaluation-runner/` exists but is partial: functional-scenario prompt rendering is still open (T-027).
+Not yet created, deliberately (YAGNI): `packs/` (packs live in `registry/packs.json`), `workflows/`, `agents/`, `profiles/`, `adapters/`, `integrations/`, `examples/`, `registry/dependencies.json` (ADR-0003), `tools/installer`, and `tools/doctor`. The roadmap schedules each of these. `tools/evaluation-runner/` covers activation routing and functional, safety, and baseline runs (T-027, done in v0.2.0).
 
 ## Starting state
 

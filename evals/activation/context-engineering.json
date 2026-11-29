@@ -1,0 +1,64 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "context-engineering",
+  "neighbours": [
+    "codebase-analysis",
+    "prompt-engineering",
+    "technical-documentation",
+    "multi-agent-coordination",
+    "project-lifecycle-management"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Write an AGENTS.md for this repository."
+    },
+    {
+      "id": "p2",
+      "kind": "explicit",
+      "request": "Our CLAUDE.md is 900 lines and agents ignore half of it. Trim it to what matters."
+    },
+    {
+      "id": "p3",
+      "kind": "implicit",
+      "request": "I'm handing this task to another agent tomorrow. Write the note it needs to continue without asking me anything."
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "The coding agent keeps running npm test in our Go repo. Fix whatever it reads at startup."
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "Summarise this long debugging session so the next session keeps the important findings."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "codebase-analysis",
+      "request": "I'm new here — give me an orientation to this codebase."
+    },
+    {
+      "id": "n2",
+      "kind": "neighbour",
+      "expected": "prompt-engineering",
+      "request": "Write the system prompt for our customer-support chatbot feature."
+    },
+    {
+      "id": "n3",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "Give me some context on the history of the Roman Empire."
+    },
+    {
+      "id": "n4",
+      "kind": "unrelated",
+      "expected": "none",
+      "request": "Convert this temperature from Fahrenheit to Celsius."
+    }
+  ]
+}

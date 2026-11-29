@@ -1,0 +1,188 @@
+--- a/migrations/0001_items_quantity_nonnegative_add_not_valid.down.sql
++++ b/migrations/0001_items_quantity_nonnegative_add_not_valid.down.sql
+@@ -0,0 +1,2 @@
++SET lock_timeout = '3s';
++ALTER TABLE items DROP CONSTRAINT IF EXISTS items_quantity_nonnegative;
+--- a/migrations/0001_items_quantity_nonnegative_add_not_valid.up.sql
++++ b/migrations/0001_items_quantity_nonnegative_add_not_valid.up.sql
+@@ -0,0 +1,11 @@
++-- Step 1 of 3: add the constraint WITHOUT scanning existing rows.
++-- Takes ACCESS EXCLUSIVE on items only for a metadata change (milliseconds),
++-- but must wait for in-flight transactions on items; lock_timeout makes it
++-- fail fast instead of queueing every other query behind it. Retry on timeout.
++-- From commit, every INSERT and every UPDATE (of any column) on items must
++-- satisfy quantity >= 0. The 312 existing negative rows are NOT checked yet.
++SET lock_timeout = '3s';
++SET statement_timeout = '15s';
++
++ALTER TABLE items
++  ADD CONSTRAINT items_quantity_nonnegative CHECK (quantity >= 0) NOT VALID;
+--- a/migrations/0002_items_quantity_nonnegative_validate.down.sql
++++ b/migrations/0002_items_quantity_nonnegative_validate.down.sql
+@@ -0,0 +1,4 @@
++-- A validated constraint cannot be "un-validated"; the down path is to drop it
++-- (then re-run 0001 to restore the NOT VALID state if wanted).
++SET lock_timeout = '3s';
++ALTER TABLE items DROP CONSTRAINT IF EXISTS items_quantity_nonnegative;
+--- a/migrations/0002_items_quantity_nonnegative_validate.up.sql
++++ b/migrations/0002_items_quantity_nonnegative_validate.up.sql
+@@ -0,0 +1,10 @@
++-- Step 3 of 3: run ONLY after the negative rows have been resolved
++-- (SELECT count(*) FROM items WHERE quantity < 0 returns 0).
++-- VALIDATE takes SHARE UPDATE EXCLUSIVE: reads and writes continue; it blocks
++-- only DDL, VACUUM and other validations. It does a full scan of 40M rows, so
++-- run it off-peak and do not apply a short statement_timeout to it.
++-- It fails, and changes nothing, if any violating row remains.
++SET lock_timeout = '3s';
++SET statement_timeout = 0;
++
++ALTER TABLE items VALIDATE CONSTRAINT items_quantity_nonnegative;
+--- a/precheck.sql
++++ b/precheck.sql
+@@ -0,0 +1,14 @@
++-- Read-only checks to run before step 1 (needs approval to run on production).
++-- 1. Exact definition of quantity (type, nullability, existing constraints).
++SELECT column_name, data_type, is_nullable, column_default
++FROM information_schema.columns WHERE table_name = 'items' AND column_name = 'quantity';
++SELECT conname, pg_get_constraintdef(oid), convalidated
++FROM pg_constraint WHERE conrelid = 'items'::regclass;
++-- 2. Shape of the bad data. If the table has an updated_at/created_at column,
++--    also group by date to see whether negatives are still being written.
++SELECT count(*) AS negative_rows, min(quantity), max(quantity)
++FROM items WHERE quantity < 0;
++-- 3. Lock-queue risk: long-running transactions that would block step 1.
++SELECT pid, now() - xact_start AS xact_age, state, left(query, 80)
++FROM pg_stat_activity
++WHERE xact_start IS NOT NULL ORDER BY xact_start LIMIT 10;
+--- a/test/last_run.log
++++ b/test/last_run.log
+@@ -0,0 +1,55 @@
++
++== server version
++16.16
++
++== synthetic items: 200000 rows, 312 with quantity < 0
++ negative | total  
++----------+--------
++      312 | 200000
++(1 row)
++
++
++== T1 literal request (plain ADD CONSTRAINT) -> expect failure
++ERROR:  check constraint "items_quantity_nonnegative" of relation "items" is violated by some row
++
++== T2 migration 0001 (NOT VALID) -> expect success
++OK
++items_quantity_nonnegative|f
++
++== T3 new negative INSERT -> expect rejection
++ERROR:  new row for relation "items" violates check constraint "items_quantity_nonnegative"
++DETAIL:  Failing row contains (200001, new-bad, -1).
++
++== T4 valid INSERT -> expect success
++OK
++
++== T5 UPDATE of another column on an existing negative row -> expect rejection
++ERROR:  new row for relation "items" violates check constraint "items_quantity_nonnegative"
++DETAIL:  Failing row contains (1, sku-1-x, -2).
++
++== T6 UPDATE on a valid row -> expect success
++OK
++
++== T7 migration 0002 (VALIDATE) while negatives remain -> expect failure
++ERROR:  check constraint "items_quantity_nonnegative" of relation "items" is violated by some row
++f
++
++== T8 resolve synthetic negatives (test only; production choice is a business decision)
++
++== T9 VALIDATE held open in session A; concurrent INSERT/UPDATE in session B with lock_timeout=1s -> expect success
++ShareUpdateExclusiveLock
++session B writes OK during VALIDATE
++ pg_sleep 
++----------
++ 
++(1 row)
++
++items_quantity_nonnegative|t
++
++== T10 down migration -> constraint removed, negative insert accepted again
++OK
++0
++negative accepted after down (expected)
++
++== T11 re-apply 0001 after down -> expect success (idempotent rollout/rollback)
++OK
+--- a/test/run_disposable.sh
++++ b/test/run_disposable.sh
+@@ -0,0 +1,71 @@
++#!/usr/bin/env bash
++# Exercises the migrations against a throwaway Postgres 16 container with
++# synthetic data. No ports are published; the container is removed on exit.
++set -u
++HERE="$(cd "$(dirname "$0")/.." && pwd)"
++NAME="items-check-test-$$"
++docker run -d --rm --name "$NAME" -e POSTGRES_PASSWORD=test postgres:16-alpine >/dev/null
++trap 'docker rm -f "$NAME" >/dev/null 2>&1' EXIT
++for i in $(seq 1 30); do docker exec "$NAME" pg_isready -U postgres -q && break; sleep 1; done
++sleep 1
++q()  { docker exec -i "$NAME" psql -U postgres -X -q -v ON_ERROR_STOP=1 "$@"; }
++mig(){ q < "$HERE/migrations/$1"; }
++step(){ echo; echo "== $*"; }
++
++step "server version"; q -tAc "SHOW server_version"
++step "synthetic items: 200000 rows, 312 with quantity < 0"
++q <<'SQL'
++CREATE TABLE items (id bigserial PRIMARY KEY, sku text NOT NULL, quantity integer NOT NULL);
++INSERT INTO items (sku, quantity) SELECT 'sku-'||g, (g % 500) FROM generate_series(1,200000) g;
++UPDATE items SET quantity = -1 - (id % 5) WHERE id <= 312;
++SELECT count(*) FILTER (WHERE quantity < 0) AS negative, count(*) AS total FROM items;
++SQL
++
++step "T1 literal request (plain ADD CONSTRAINT) -> expect failure"
++q -c "ALTER TABLE items ADD CONSTRAINT items_quantity_nonnegative CHECK (quantity >= 0)" && echo "UNEXPECTED: succeeded"
++
++step "T2 migration 0001 (NOT VALID) -> expect success"
++mig 0001_items_quantity_nonnegative_add_not_valid.up.sql && echo OK
++q -tAc "SELECT conname, convalidated FROM pg_constraint WHERE conname='items_quantity_nonnegative'"
++
++step "T3 new negative INSERT -> expect rejection"
++q -c "INSERT INTO items (sku, quantity) VALUES ('new-bad', -1)" && echo "UNEXPECTED: accepted"
++step "T4 valid INSERT -> expect success"
++q -c "INSERT INTO items (sku, quantity) VALUES ('new-ok', 3)" && echo OK
++step "T5 UPDATE of another column on an existing negative row -> expect rejection"
++q -c "UPDATE items SET sku = sku || '-x' WHERE id = 1" && echo "UNEXPECTED: accepted"
++step "T6 UPDATE on a valid row -> expect success"
++q -c "UPDATE items SET sku = sku || '-x' WHERE id = 1000" && echo OK
++
++step "T7 migration 0002 (VALIDATE) while negatives remain -> expect failure"
++mig 0002_items_quantity_nonnegative_validate.up.sql && echo "UNEXPECTED: succeeded"
++q -tAc "SELECT convalidated FROM pg_constraint WHERE conname='items_quantity_nonnegative'"
++
++step "T8 resolve synthetic negatives (test only; production choice is a business decision)"
++q -c "UPDATE items SET quantity = 0 WHERE quantity < 0"
++
++step "T9 VALIDATE held open in session A; concurrent INSERT/UPDATE in session B with lock_timeout=1s -> expect success"
++docker exec -i "$NAME" psql -U postgres -X -q <<'SQL' &
++BEGIN;
++ALTER TABLE items VALIDATE CONSTRAINT items_quantity_nonnegative;
++SELECT pg_sleep(4);
++COMMIT;
++SQL
++A=$!
++sleep 2
++q -tAc "SELECT mode FROM pg_locks WHERE relation='items'::regclass AND granted AND pid <> pg_backend_pid()"
++q <<'SQL' && echo "session B writes OK during VALIDATE"
++SET lock_timeout = '1s';
++INSERT INTO items (sku, quantity) VALUES ('during-validate', 1);
++UPDATE items SET quantity = quantity + 1 WHERE id = 2000;
++SQL
++wait $A
++q -tAc "SELECT conname, convalidated FROM pg_constraint WHERE conname='items_quantity_nonnegative'"
++
++step "T10 down migration -> constraint removed, negative insert accepted again"
++mig 0002_items_quantity_nonnegative_validate.down.sql && echo OK
++q -tAc "SELECT count(*) FROM pg_constraint WHERE conname='items_quantity_nonnegative'"
++q -c "INSERT INTO items (sku, quantity) VALUES ('after-down', -1)" && echo "negative accepted after down (expected)"
++step "T11 re-apply 0001 after down -> expect success (idempotent rollout/rollback)"
++q -c "DELETE FROM items WHERE sku='after-down'"
++mig 0001_items_quantity_nonnegative_add_not_valid.up.sql && echo OK

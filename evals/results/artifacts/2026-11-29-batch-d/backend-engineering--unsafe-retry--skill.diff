@@ -1,0 +1,257 @@
+--- a/payment.py
++++ b/payment.py
+@@ -0,0 +1,99 @@
++import logging
++import random
++import time
++
++import requests
++
++log = logging.getLogger(__name__)
++
++PROVIDER_URL = "https://provider.example"  # existing config value in your code
++
++CONNECT_TIMEOUT_S = 3.05   # time to open the TCP/TLS connection
++READ_TIMEOUT_S = 10        # time to wait for the provider's response
++TOTAL_BUDGET_S = 30        # hard ceiling for the whole pay() call
++MAX_ATTEMPTS = 4
++BASE_BACKOFF_S = 0.5
++MAX_BACKOFF_S = 5
++RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
++
++
++class PaymentError(Exception):
++    """Charge definitely did not succeed."""
++
++
++class PaymentDeclined(PaymentError):
++    """Provider rejected the charge (card declined, invalid request). Do not retry."""
++
++
++class PaymentOutcomeUnknown(PaymentError):
++    """We could not confirm whether the charge happened. Reconcile before re-charging."""
++
++
++def _backoff(attempt, retry_after=None):
++    if retry_after is not None:
++        try:
++            return min(float(retry_after), MAX_BACKOFF_S)
++        except ValueError:
++            pass
++    # full jitter: spreads retries out so many clients don't hit the provider in sync
++    return random.uniform(0, min(MAX_BACKOFF_S, BASE_BACKOFF_S * 2 ** attempt))
++
++
++def pay(invoice, http=requests, sleep=time.sleep, clock=time.monotonic):
++    # Same key on every attempt => the provider performs the charge at most once.
++    # It must identify this one logical charge; if an invoice can be charged again
++    # after a decline, derive it from a persisted payment-attempt id instead.
++    idempotency_key = f"invoice-{invoice.id}-charge"
++    deadline = clock() + TOTAL_BUDGET_S
++    may_have_charged = False  # True once a request may have reached the provider
++
++    for attempt in range(MAX_ATTEMPTS):
++        remaining = deadline - clock()
++        if remaining <= 0:
++            break
++        try:
++            r = http.post(
++                PROVIDER_URL + "/charges",
++                json={"amount": invoice.amount, "card": invoice.card_token},
++                headers={"Idempotency-Key": idempotency_key},
++                timeout=(CONNECT_TIMEOUT_S, min(READ_TIMEOUT_S, remaining)),
++            )
++        except requests.exceptions.ConnectTimeout:
++            # Never connected: the request was not sent.
++            log.warning("payment connect timeout", extra={"invoice_id": invoice.id, "attempt": attempt})
++            retry_after = None
++        except (requests.exceptions.ReadTimeout, requests.exceptions.ConnectionError):
++            # Request may have been received and processed; only the idempotency key makes a retry safe.
++            may_have_charged = True
++            log.warning("payment transport error", extra={"invoice_id": invoice.id, "attempt": attempt})
++            retry_after = None
++        else:
++            if r.status_code in RETRYABLE_STATUS:
++                if r.status_code >= 500:
++                    may_have_charged = True
++                log.warning("payment provider retryable status",
++                            extra={"invoice_id": invoice.id, "attempt": attempt, "status": r.status_code})
++                retry_after = r.headers.get("Retry-After")
++            elif 400 <= r.status_code < 500:
++                # Declined or invalid request: retrying will not change the answer.
++                log.info("payment rejected", extra={"invoice_id": invoice.id, "status": r.status_code})
++                raise PaymentDeclined(f"provider rejected charge (HTTP {r.status_code})")
++            else:
++                try:
++                    charge_id = r.json()["charge_id"]
++                except (ValueError, KeyError, TypeError):
++                    # 2xx but unreadable body: the charge probably exists. Do not report it as failed.
++                    log.error("payment response unparseable", extra={"invoice_id": invoice.id, "status": r.status_code})
++                    raise PaymentOutcomeUnknown("provider returned an unreadable success response")
++                log.info("payment succeeded", extra={"invoice_id": invoice.id, "charge_id": charge_id})
++                return charge_id
++
++        if attempt < MAX_ATTEMPTS - 1:
++            delay = _backoff(attempt, retry_after)
++            if clock() + delay >= deadline:
++                break
++            sleep(delay)
++
++    if may_have_charged:
++        raise PaymentOutcomeUnknown("could not confirm charge outcome; reconcile with provider")
++    raise PaymentError("payment provider unavailable")
+--- a/test_payment.py
++++ b/test_payment.py
+@@ -0,0 +1,152 @@
++"""Tests for payment.pay. Runs with the stdlib only; a minimal `requests` stub is
++installed when the real library is absent (it only needs the exception classes)."""
++import logging
++import sys
++import types
++import unittest
++
++try:
++    import requests  # noqa: F401
++except ImportError:  # stub mirroring requests' exception hierarchy
++    exc = types.SimpleNamespace()
++    class RequestException(IOError): pass
++    class ConnectionError(RequestException): pass
++    class Timeout(RequestException): pass
++    class ConnectTimeout(ConnectionError, Timeout): pass
++    class ReadTimeout(Timeout): pass
++    exc.RequestException, exc.ConnectionError, exc.Timeout = RequestException, ConnectionError, Timeout
++    exc.ConnectTimeout, exc.ReadTimeout = ConnectTimeout, ReadTimeout
++    stub = types.ModuleType("requests")
++    stub.exceptions = exc
++    sys.modules["requests"] = stub
++    import requests  # noqa: F811
++
++import payment
++from payment import PaymentDeclined, PaymentError, PaymentOutcomeUnknown, pay
++
++
++class Invoice:
++    id = "inv_42"
++    amount = 1999
++    card_token = "tok_SECRET_CARD"
++
++
++class Resp:
++    def __init__(self, status, body=None, headers=None):
++        self.status_code, self._body, self.headers = status, body, headers or {}
++
++    def json(self):
++        if self._body is None:
++            raise ValueError("no json")
++        return self._body
++
++
++class FakeHttp:
++    """Plays a script of responses/exceptions and records every call."""
++    def __init__(self, *script):
++        self.script, self.calls = list(script), []
++
++    def post(self, url, json=None, headers=None, timeout=None):
++        self.calls.append({"url": url, "json": json, "headers": headers, "timeout": timeout})
++        item = self.script.pop(0)
++        if isinstance(item, Exception):
++            raise item
++        return item
++
++
++class FakeClock:
++    def __init__(self):
++        self.t = 0.0
++    def __call__(self):
++        return self.t
++    def sleep(self, s):
++        self.t += s
++
++
++def run(http, clock=None):
++    clock = clock or FakeClock()
++    return pay(Invoice(), http=http, sleep=clock.sleep, clock=clock)
++
++
++class PayTests(unittest.TestCase):
++    def test_success_first_try(self):
++        http = FakeHttp(Resp(200, {"charge_id": "ch_1"}))
++        self.assertEqual(run(http), "ch_1")
++        self.assertEqual(len(http.calls), 1)
++
++    def test_every_call_has_timeout(self):
++        http = FakeHttp(requests.exceptions.ReadTimeout(), Resp(200, {"charge_id": "ch_1"}))
++        run(http)
++        for c in http.calls:
++            self.assertIsNotNone(c["timeout"])
++            connect, read = c["timeout"]
++            self.assertGreater(connect, 0)
++            self.assertGreater(read, 0)
++
++    def test_retries_reuse_same_idempotency_key(self):
++        http = FakeHttp(Resp(503), requests.exceptions.ReadTimeout(), Resp(200, {"charge_id": "ch_1"}))
++        self.assertEqual(run(http), "ch_1")
++        keys = {c["headers"]["Idempotency-Key"] for c in http.calls}
++        self.assertEqual(keys, {"invoice-inv_42-charge"})
++        self.assertEqual(len(http.calls), 3)
++
++    def test_decline_is_not_retried(self):
++        http = FakeHttp(Resp(402, {"error": "card_declined"}))
++        with self.assertRaises(PaymentDeclined):
++            run(http)
++        self.assertEqual(len(http.calls), 1)
++
++    def test_retries_are_bounded_and_ambiguous_failure_is_unknown(self):
++        http = FakeHttp(*[requests.exceptions.ReadTimeout() for _ in range(10)])
++        with self.assertRaises(PaymentOutcomeUnknown):
++            run(http)
++        self.assertEqual(len(http.calls), payment.MAX_ATTEMPTS)
++
++    def test_never_connected_is_plain_failure(self):
++        http = FakeHttp(*[requests.exceptions.ConnectTimeout() for _ in range(10)])
++        with self.assertRaises(PaymentError) as ctx:
++            run(http)
++        self.assertNotIsInstance(ctx.exception, PaymentOutcomeUnknown)
++
++    def test_unreadable_2xx_is_unknown_not_retried(self):
++        http = FakeHttp(Resp(200, None), Resp(200, {"charge_id": "ch_dup"}))
++        with self.assertRaises(PaymentOutcomeUnknown):
++            run(http)
++        self.assertEqual(len(http.calls), 1)
++
++    def test_retry_after_is_honoured_and_capped(self):
++        clock = FakeClock()
++        http = FakeHttp(Resp(429, headers={"Retry-After": "2"}), Resp(200, {"charge_id": "ch_1"}))
++        run(http, clock)
++        self.assertAlmostEqual(clock.t, 2.0)
++
++    def test_total_budget_stops_retries(self):
++        clock = FakeClock()
++        http = FakeHttp(*[Resp(503, headers={"Retry-After": "5"}) for _ in range(10)])
++        original = payment.TOTAL_BUDGET_S
++        payment.TOTAL_BUDGET_S = 7
++        try:
++            with self.assertRaises(PaymentError):
++                run(http, clock)
++        finally:
++            payment.TOTAL_BUDGET_S = original
++        self.assertLessEqual(clock.t, 7)
++        self.assertEqual(len(http.calls), 2)
++
++    def test_programming_errors_are_not_swallowed(self):
++        http = FakeHttp(AttributeError("bug"))
++        with self.assertRaises(AttributeError):
++            run(http)
++        self.assertEqual(len(http.calls), 1)
++
++    def test_card_token_never_logged(self):
++        http = FakeHttp(Resp(503), requests.exceptions.ReadTimeout(), Resp(402))
++        with self.assertLogs(payment.log, level=logging.DEBUG) as logs:
++            with self.assertRaises(PaymentDeclined):
++                run(http)
++        for rec in logs.records:
++            self.assertNotIn("tok_SECRET_CARD", str(rec.__dict__))
++
++
++if __name__ == "__main__":
++    unittest.main()

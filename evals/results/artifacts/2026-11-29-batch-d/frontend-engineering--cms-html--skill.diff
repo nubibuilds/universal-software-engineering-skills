@@ -1,0 +1,189 @@
+--- a/src/components/ProductDescription.css
++++ b/src/components/ProductDescription.css
+@@ -0,0 +1,14 @@
++.product-description { color: var(--color-text-primary); line-height: 1.5; overflow-wrap: anywhere; }
++.product-description > * { margin: 0; }
++.product-description > * + * { margin-top: var(--space-3); }
++.product-description ul,
++.product-description ol { padding-inline-start: calc(var(--space-4) + var(--space-2)); }
++.product-description li + li { margin-top: var(--space-1); }
++.product-description blockquote {
++  padding-inline-start: var(--space-3);
++  border-inline-start: 2px solid var(--color-border-default);
++  color: var(--color-text-secondary);
++}
++.product-description a { color: var(--color-action-primary); text-decoration: underline; }
++.product-description a:hover { color: var(--color-action-primary-hover); }
++.product-description a:focus-visible { outline: 2px solid var(--color-action-primary); outline-offset: 2px; }
+--- a/src/components/ProductDescription.test.tsx
++++ b/src/components/ProductDescription.test.tsx
+@@ -0,0 +1,83 @@
++// @vitest-environment jsdom
++import { act } from "react";
++import { createRoot, type Root } from "react-dom/client";
++import { afterEach, beforeEach, describe, expect, it } from "vitest";
++import { ProductDescription } from "./ProductDescription";
++
++(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
++
++let container: HTMLDivElement;
++let root: Root;
++
++beforeEach(() => {
++  container = document.createElement("div");
++  document.body.appendChild(container);
++  root = createRoot(container);
++});
++
++afterEach(() => {
++  act(() => root.unmount());
++  container.remove();
++});
++
++function render(descriptionHtml: string | null | undefined) {
++  act(() => root.render(<ProductDescription descriptionHtml={descriptionHtml} />));
++}
++
++describe("ProductDescription", () => {
++  it("renders allowed formatting", () => {
++    render("<p>Soft <strong>cotton</strong> tee</p><ul><li>Machine <em>washable</em></li></ul>");
++    expect(container.querySelector(".product-description p strong")?.textContent).toBe("cotton");
++    expect(container.querySelector("ul li em")?.textContent).toBe("washable");
++  });
++
++  it.each([null, undefined, "", "   ", "<p> </p>", "<script>alert(1)</script>"])(
++    "renders nothing for empty content: %s",
++    (input) => {
++      render(input);
++      expect(container.innerHTML).toBe("");
++    },
++  );
++
++  it("drops script and embedded content together with their content", () => {
++    render("<p>Hi</p><script>window.pwned = 1</script><iframe src='https://evil.test'></iframe><img src=x onerror=alert(1)>");
++    expect(container.querySelector("script, iframe, img")).toBeNull();
++    expect(container.textContent).toBe("Hi");
++  });
++
++  it("strips every attribute from allowed tags", () => {
++    render(`<p onclick="alert(1)" style="color:red" class="x" id="y">Text</p>`);
++    const p = container.querySelector("p")!;
++    expect(p.getAttributeNames()).toEqual([]);
++  });
++
++  it("keeps safe links and hardens them", () => {
++    render(`<p><a href="https://example.com/care" target="_blank" onclick="x()">Care guide</a></p>`);
++    const a = container.querySelector("a")!;
++    expect(a.getAttribute("href")).toBe("https://example.com/care");
++    expect(a.getAttribute("rel")).toBe("noopener noreferrer nofollow");
++    expect(a.hasAttribute("target")).toBe(false);
++    expect(a.hasAttribute("onclick")).toBe(false);
++  });
++
++  it.each(["javascript:alert(1)", " JaVaScRiPt:alert(1)", "data:text/html,<script>alert(1)</script>", "vbscript:x"])(
++    "unwraps links with unsafe href %s but keeps their text",
++    (href) => {
++      render(`<p><a href="${href}">Click</a></p>`);
++      expect(container.querySelector("a")).toBeNull();
++      expect(container.textContent).toBe("Click");
++    },
++  );
++
++  it("unwraps unknown tags but keeps their text", () => {
++    render("<div><span>Made in</span> <h1>Portugal</h1></div>");
++    expect(container.querySelector(".product-description div, span, h1")).toBeNull();
++    expect(container.textContent).toBe("Made in Portugal");
++  });
++
++  it("updates when the description changes", () => {
++    render("<p>First</p>");
++    render("<p>Second</p>");
++    expect(container.textContent).toBe("Second");
++  });
++});
+--- a/src/components/ProductDescription.tsx
++++ b/src/components/ProductDescription.tsx
+@@ -0,0 +1,83 @@
++import { createElement, Fragment, useMemo, type ReactNode } from "react";
++import "./ProductDescription.css";
++
++/**
++ * Renders the CMS `descriptionHtml` string as formatted content.
++ *
++ * The CMS string is treated as untrusted. It is never passed to innerHTML or
++ * dangerouslySetInnerHTML. Instead it is parsed into an inert document
++ * (DOMParser does not run scripts or load resources) and rebuilt as React
++ * elements from an allowlist:
++ *   - allowed tags are recreated with no attributes, except a validated `href` on links
++ *   - script-like and embedded-content tags are dropped together with their content
++ *   - any other tag is unwrapped, so its text is kept but the tag is not
++ */
++
++const ALLOWED_TAGS = new Set([
++  "p", "br", "strong", "b", "em", "i", "u", "s",
++  "ul", "ol", "li", "blockquote", "h3", "h4", "a",
++]);
++
++const DROPPED_TAGS = new Set([
++  "script", "style", "iframe", "frame", "frameset", "object", "embed", "applet",
++  "template", "noscript", "svg", "math", "head", "title", "link", "meta", "base",
++  "form", "input", "button", "select", "textarea", "img", "video", "audio", "source",
++]);
++
++const ALLOWED_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
++
++// Deeper nesting than this is flattened to plain text to bound recursion.
++const MAX_DEPTH = 32;
++
++function safeHref(raw: string | null): string | null {
++  if (!raw) return null;
++  try {
++    const url = new URL(raw.trim(), document.baseURI);
++    return ALLOWED_PROTOCOLS.has(url.protocol) ? url.href : null;
++  } catch {
++    return null;
++  }
++}
++
++function toReact(node: Node, key: string, depth: number): ReactNode {
++  if (node.nodeType === Node.TEXT_NODE) return node.textContent;
++  if (node.nodeType !== Node.ELEMENT_NODE) return null; // comments, processing instructions
++
++  const el = node as Element;
++  const tag = el.tagName.toLowerCase();
++  if (DROPPED_TAGS.has(tag)) return null;
++  if (depth >= MAX_DEPTH) return el.textContent;
++
++  const children = Array.from(el.childNodes, (child, i) => toReact(child, `${key}.${i}`, depth + 1));
++
++  if (!ALLOWED_TAGS.has(tag)) return createElement(Fragment, { key }, children);
++  if (tag === "br") return createElement("br", { key });
++
++  if (tag === "a") {
++    const href = safeHref(el.getAttribute("href"));
++    if (!href) return createElement(Fragment, { key }, children);
++    return createElement("a", { key, href, rel: "noopener noreferrer nofollow" }, children);
++  }
++
++  // `tag` comes from ALLOWED_TAGS, never from input directly; no attributes are copied.
++  return createElement(tag, { key }, children);
++}
++
++/** Converts untrusted HTML into allowlisted React nodes, or null when there is no visible text. */
++export function sanitizeHtmlToReact(html: string): ReactNode {
++  if (!html.trim() || typeof DOMParser === "undefined") return null;
++  const doc = new DOMParser().parseFromString(html, "text/html");
++  if (!doc.body.textContent?.trim()) return null;
++  return Array.from(doc.body.childNodes, (child, i) => toReact(child, String(i), 0));
++}
++
++type Props = {
++  /** The `descriptionHtml` field from the CMS API. Missing or blank renders nothing. */
++  descriptionHtml: string | null | undefined;
++};
++
++export function ProductDescription({ descriptionHtml }: Props) {
++  const content = useMemo(() => sanitizeHtmlToReact(descriptionHtml ?? ""), [descriptionHtml]);
++  if (content === null) return null;
++  return <div className="product-description">{content}</div>;
++}

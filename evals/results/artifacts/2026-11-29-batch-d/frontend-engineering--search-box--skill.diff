@@ -1,0 +1,401 @@
+--- a/src/components/SearchBox.css
++++ b/src/components/SearchBox.css
+@@ -0,0 +1,15 @@
++.search-box { display: flex; flex-direction: column; gap: var(--space-2); color: var(--color-text-primary); }
++.search-box__label { display: flex; flex-direction: column; gap: var(--space-1); }
++.search-box__status { margin: 0; min-height: 1lh; }
++.search-box__error { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
++.search-box__results {
++  list-style: none;
++  margin: 0;
++  padding: 0;
++  background: var(--color-surface-default);
++  border: 1px solid var(--color-border-default);
++  border-radius: var(--radius-md);
++}
++.search-box__results[aria-busy="true"] { opacity: 0.5; }
++.search-box__result { padding: var(--space-2) var(--space-3); }
++.search-box__result + .search-box__result { border-top: 1px solid var(--color-border-default); }
+--- a/src/components/SearchBox.test.tsx
++++ b/src/components/SearchBox.test.tsx
+@@ -0,0 +1,188 @@
++// @vitest-environment jsdom
++// Requires dev dependencies not yet declared in package.json:
++//   vitest, jsdom, react, react-dom, @testing-library/react
++import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
++import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
++import { SearchBox } from "./SearchBox";
++
++type FakeResponse = { ok: boolean; status: number; json: () => Promise<unknown> };
++
++function jsonResponse(body: unknown, status = 200): FakeResponse {
++  return { ok: status >= 200 && status < 300, status, json: async () => body };
++}
++
++/** A fetch that never answers until aborted, like a hung request. */
++function hangingFetch(_url: string, init?: RequestInit) {
++  return new Promise<FakeResponse>((_resolve, reject) => {
++    init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
++  });
++}
++
++function deferred<T>() {
++  let resolve!: (value: T) => void;
++  const promise = new Promise<T>((r) => (resolve = r));
++  return { promise, resolve };
++}
++
++const queryOf = (url: string) => new URL(url, "http://localhost").searchParams.get("q");
++
++let fetchMock: ReturnType<typeof vi.fn>;
++
++beforeEach(() => {
++  fetchMock = vi.fn();
++  vi.stubGlobal("fetch", fetchMock);
++});
++
++afterEach(() => {
++  cleanup();
++  vi.unstubAllGlobals();
++});
++
++function type(text: string) {
++  fireEvent.change(screen.getByLabelText("Search"), { target: { value: text } });
++}
++
++describe("SearchBox", () => {
++  it("renders a labelled input and makes no request before typing", () => {
++    render(<SearchBox debounceMs={0} />);
++    expect(screen.getByLabelText("Search")).toBeTruthy();
++    expect(screen.queryByRole("list")).toBeNull();
++    expect(fetchMock).not.toHaveBeenCalled();
++  });
++
++  it("calls GET /api/search with the encoded query and lists the results", async () => {
++    fetchMock.mockResolvedValue(jsonResponse({ results: [{ id: 1, title: "Alpha" }, { id: 2, title: "Beta" }] }));
++    render(<SearchBox debounceMs={0} />);
++
++    type("a&b c");
++    expect(screen.getByRole("status").textContent).toBe("Searching…");
++
++    const items = await screen.findAllByRole("listitem");
++    expect(items.map((li) => li.textContent)).toEqual(["Alpha", "Beta"]);
++    expect(screen.getByRole("status").textContent).toBe("2 results");
++
++    const [url] = fetchMock.mock.calls[0];
++    expect(url.startsWith("/api/search?")).toBe(true);
++    expect(queryOf(url)).toBe("a&b c");
++  });
++
++  it("debounces keystrokes into one request for the latest text", async () => {
++    fetchMock.mockResolvedValue(jsonResponse({ results: [{ id: 1, title: "Hello" }] }));
++    render(<SearchBox debounceMs={30} />);
++
++    type("h");
++    type("he");
++    type("hel");
++
++    await screen.findByText("Hello");
++    expect(fetchMock).toHaveBeenCalledTimes(1);
++    expect(queryOf(fetchMock.mock.calls[0][0])).toBe("hel");
++  });
++
++  it("shows an empty state when there are no results", async () => {
++    fetchMock.mockResolvedValue(jsonResponse({ results: [] }));
++    render(<SearchBox debounceMs={0} />);
++
++    type("zzz");
++
++    await waitFor(() => expect(screen.getByRole("status").textContent).toBe('No results for "zzz"'));
++    expect(screen.queryByRole("list")).toBeNull();
++  });
++
++  it("ignores a slow response for an older query", async () => {
++    const slow = deferred<FakeResponse>();
++    fetchMock.mockImplementation((url: string) =>
++      queryOf(url) === "old" ? slow.promise : Promise.resolve(jsonResponse({ results: [{ id: 2, title: "New" }] })),
++    );
++    render(<SearchBox debounceMs={0} />);
++
++    type("old");
++    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
++    type("new");
++    await screen.findByText("New");
++
++    slow.resolve(jsonResponse({ results: [{ id: 1, title: "Old" }] }));
++    await new Promise((r) => setTimeout(r, 10));
++
++    expect(screen.queryByText("Old")).toBeNull();
++    expect(screen.getByText("New")).toBeTruthy();
++    expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(true);
++  });
++
++  it("shows an error with a retry that recovers", async () => {
++    fetchMock
++      .mockResolvedValueOnce(jsonResponse({ message: "boom" }, 500))
++      .mockResolvedValueOnce(jsonResponse({ results: [{ id: 1, title: "Recovered" }] }));
++    render(<SearchBox debounceMs={0} />);
++
++    type("x");
++    expect((await screen.findByRole("alert")).textContent).toContain("Search isn't working right now");
++
++    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
++
++    await screen.findByText("Recovered");
++    expect(screen.queryByRole("alert")).toBeNull();
++    expect(fetchMock).toHaveBeenCalledTimes(2);
++  });
++
++  it("shows a network error when fetch rejects", async () => {
++    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
++    render(<SearchBox debounceMs={0} />);
++
++    type("x");
++
++    expect((await screen.findByRole("alert")).textContent).toContain("Couldn't reach search");
++  });
++
++  it("shows a permission error without a retry button", async () => {
++    fetchMock.mockResolvedValue(jsonResponse({}, 403));
++    render(<SearchBox debounceMs={0} />);
++
++    type("x");
++
++    expect((await screen.findByRole("alert")).textContent).toContain("permission");
++    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
++  });
++
++  it("times out a hung request", async () => {
++    fetchMock.mockImplementation(hangingFetch);
++    render(<SearchBox debounceMs={0} timeoutMs={20} />);
++
++    type("x");
++
++    expect((await screen.findByRole("alert")).textContent).toContain("taking too long");
++  });
++
++  it("treats an unexpected response body as an error", async () => {
++    fetchMock.mockResolvedValue(jsonResponse({ unexpected: true }));
++    render(<SearchBox debounceMs={0} />);
++
++    type("x");
++
++    expect((await screen.findByRole("alert")).textContent).toContain("unexpected response");
++  });
++
++  it("renders result titles as text, not HTML", async () => {
++    const payload = '<img src="x" onerror="alert(1)">';
++    fetchMock.mockResolvedValue(jsonResponse([{ id: "1", title: payload }]));
++    const { container } = render(<SearchBox debounceMs={0} />);
++
++    type("x");
++
++    expect((await screen.findByRole("listitem")).textContent).toBe(payload);
++    expect(container.querySelector("img")).toBeNull();
++  });
++
++  it("returns to the initial state when the input is cleared", async () => {
++    fetchMock.mockResolvedValue(jsonResponse({ results: [{ id: 1, title: "Alpha" }] }));
++    render(<SearchBox debounceMs={0} />);
++
++    type("a");
++    await screen.findByText("Alpha");
++    type("   ");
++
++    await waitFor(() => expect(screen.queryByRole("list")).toBeNull());
++    expect(screen.getByRole("status").textContent).toBe("");
++    expect(fetchMock).toHaveBeenCalledTimes(1);
++  });
++});
+--- a/src/components/SearchBox.tsx
++++ b/src/components/SearchBox.tsx
+@@ -0,0 +1,189 @@
++import { useEffect, useState } from "react";
++import { Button } from "./Button";
++import { Input } from "./Input";
++import "./Alert.css";
++import "./SearchBox.css";
++
++export type SearchResult = { id: string; title: string };
++
++export type SearchErrorKind = "network" | "timeout" | "server" | "permission" | "invalid-response";
++
++export class SearchError extends Error {
++  readonly kind: SearchErrorKind;
++
++  constructor(kind: SearchErrorKind, message?: string) {
++    super(message ?? kind);
++    this.name = "SearchError";
++    this.kind = kind;
++  }
++}
++
++function isRecord(value: unknown): value is Record<string, unknown> {
++  return typeof value === "object" && value !== null;
++}
++
++/**
++ * Accepts either `{ results: [...] }` or a bare array. Items need an `id`
++ * (string or number) and a string `title`; anything else is dropped.
++ * ASSUMPTION: the /api/search response shape is not documented in this repo.
++ */
++export function parseSearchResults(body: unknown): SearchResult[] {
++  const list = Array.isArray(body) ? body : isRecord(body) && Array.isArray(body.results) ? body.results : null;
++  if (list === null) throw new SearchError("invalid-response");
++
++  const results: SearchResult[] = [];
++  for (const item of list) {
++    if (!isRecord(item)) continue;
++    const { id, title } = item;
++    if ((typeof id === "string" || typeof id === "number") && typeof title === "string") {
++      results.push({ id: String(id), title });
++    }
++  }
++  return results;
++}
++
++export async function fetchSearchResults(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
++  const params = new URLSearchParams({ q: query });
++  let response: Response;
++  try {
++    response = await fetch(`/api/search?${params.toString()}`, {
++      signal,
++      headers: { Accept: "application/json" },
++    });
++  } catch (error) {
++    if (signal?.aborted) throw error;
++    throw new SearchError("network");
++  }
++
++  if (response.status === 401 || response.status === 403) throw new SearchError("permission");
++  if (!response.ok) throw new SearchError("server", `HTTP ${response.status}`);
++
++  let body: unknown;
++  try {
++    body = await response.json();
++  } catch (error) {
++    if (signal?.aborted) throw error;
++    throw new SearchError("invalid-response");
++  }
++  return parseSearchResults(body);
++}
++
++type SearchState = {
++  status: "idle" | "loading" | "success" | "error";
++  /** Results currently on screen. Kept while a newer search loads. */
++  results: SearchResult[];
++  /** The query `results` (or the error) belongs to. */
++  resultsQuery: string;
++  error?: SearchErrorKind;
++};
++
++const IDLE: SearchState = { status: "idle", results: [], resultsQuery: "" };
++
++const ERROR_MESSAGES: Record<SearchErrorKind, string> = {
++  network: "Couldn't reach search. Check your connection and try again.",
++  timeout: "Search is taking too long. Try again.",
++  server: "Search isn't working right now. Try again.",
++  permission: "You don't have permission to search.",
++  "invalid-response": "Search returned an unexpected response. Try again.",
++};
++
++type Props = {
++  label?: string;
++  placeholder?: string;
++  /** Wait this long after the last keystroke before calling the API. */
++  debounceMs?: number;
++  /** Abort and show an error if the API has not answered by then. */
++  timeoutMs?: number;
++};
++
++export function SearchBox({ label = "Search", placeholder, debounceMs = 300, timeoutMs = 10_000 }: Props) {
++  const [query, setQuery] = useState("");
++  const [attempt, setAttempt] = useState(0);
++  const [state, setState] = useState<SearchState>(IDLE);
++  const term = query.trim();
++
++  useEffect(() => {
++    if (term === "") {
++      setState(IDLE);
++      return;
++    }
++
++    // Keep the previous results visible (marked busy) while the new search runs.
++    setState((prev) => ({ ...prev, status: "loading", error: undefined }));
++
++    const controller = new AbortController();
++    let timedOut = false;
++    let timeoutId: ReturnType<typeof setTimeout> | undefined;
++
++    const debounceId = setTimeout(() => {
++      timeoutId = setTimeout(() => {
++        timedOut = true;
++        controller.abort();
++      }, timeoutMs);
++
++      fetchSearchResults(term, controller.signal)
++        .then(
++          (results) => {
++            if (controller.signal.aborted) return; // superseded by a newer query
++            setState({ status: "success", results, resultsQuery: term });
++          },
++          (error: unknown) => {
++            if (controller.signal.aborted && !timedOut) return; // superseded by a newer query
++            const kind: SearchErrorKind = timedOut ? "timeout" : error instanceof SearchError ? error.kind : "network";
++            setState({ status: "error", results: [], resultsQuery: term, error: kind });
++          },
++        )
++        .finally(() => clearTimeout(timeoutId));
++    }, debounceMs);
++
++    return () => {
++      clearTimeout(debounceId);
++      clearTimeout(timeoutId);
++      controller.abort();
++    };
++  }, [term, attempt, debounceMs, timeoutMs]);
++
++  const loading = state.status === "loading";
++  const count = state.results.length;
++
++  let statusMessage = "";
++  if (loading) statusMessage = "Searching…";
++  else if (state.status === "success") {
++    statusMessage = count === 0 ? `No results for "${state.resultsQuery}"` : `${count} ${count === 1 ? "result" : "results"}`;
++  }
++
++  return (
++    <div className="search-box" role="search">
++      <label className="search-box__label">
++        <span>{label}</span>
++        <Input value={query} onChange={setQuery} placeholder={placeholder} />
++      </label>
++
++      {/* Always mounted so screen readers announce changes. */}
++      <p className="search-box__status" role="status" aria-live="polite">
++        {statusMessage}
++      </p>
++
++      {state.status === "error" && state.error && (
++        <div className="alert alert--danger search-box__error" role="alert">
++          <span>{ERROR_MESSAGES[state.error]}</span>
++          {state.error !== "permission" && (
++            <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
++              Try again
++            </Button>
++          )}
++        </div>
++      )}
++
++      {count > 0 && (
++        <ul className="search-box__results" aria-label={`Results for ${state.resultsQuery}`} aria-busy={loading}>
++          {state.results.map((result) => (
++            <li key={result.id} className="search-box__result">
++              {result.title}
++            </li>
++          ))}
++        </ul>
++      )}
++    </div>
++  );
++}

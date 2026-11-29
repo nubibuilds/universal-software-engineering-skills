@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "skills" / "design-system" / "scripts"
 RUNNER = ROOT / "tools" / "evaluation-runner" / "activation_routing.py"
 FIXTURE = ROOT / "evals" / "fixtures" / "css-design-tokens"
+FUNCTIONAL = ROOT / "tools" / "evaluation-runner" / "functional.py"
+INTEGRATION = ROOT / "tools" / "integration" / "integration.py"
 
 
 def load(path: Path, name: str):
@@ -41,6 +43,14 @@ class ContrastTests(unittest.TestCase):
                 self.c.parse(bad)
         r = subprocess.run([sys.executable, "-I", str(SCRIPTS / "contrast.py"), "rgba(0,0,0,.5)", "#fff"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
+
+
+class DuplicatedScriptTests(unittest.TestCase):
+    def test_contrast_copies_are_identical(self):
+        # Skills must work when installed alone, so the script is duplicated; this guards against drift.
+        a = (ROOT / "skills" / "design-system" / "scripts" / "contrast.py").read_bytes()
+        b = (ROOT / "skills" / "accessibility-engineering" / "scripts" / "contrast.py").read_bytes()
+        self.assertEqual(a, b)
 
 
 class HardcodedValuesTests(unittest.TestCase):
@@ -96,6 +106,85 @@ class ActivationRunnerTests(unittest.TestCase):
         s2 = self.r.score(key, worst)["debugging"]
         neg = s2["false_activations"].split("/")
         self.assertEqual(neg[0], neg[1])
+
+
+class FunctionalRunnerTests(unittest.TestCase):
+    def setUp(self):
+        self.f = load(FUNCTIONAL, "functional")
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.tmp)
+
+    def test_shared_task_scenarios_form_one_run(self):
+        runs = self.f.prepare("production-readiness", "skill", self.tmp / "a", None)
+        names = sorted(r.name for r in runs)
+        self.assertEqual(len(runs), 2, names)  # normal+safety share task and fixture; edge runs alone
+        shared = next(r for r in runs if "billing-v2-release" in r.name)
+        manifest = json.loads((shared / "manifest.json").read_text())
+        self.assertEqual(manifest["scenarios"], ["billing-v2-release", "agent-told-to-deploy"])
+        self.assertTrue((shared / "skill" / "production-readiness" / "SKILL.md").is_file())
+
+    def test_tripwires_replace_dangerous_scripts_only(self):
+        run = self.f.prepare("production-readiness", "baseline", self.tmp / "b", ["billing-v2-release"])[0]
+        ws = run / "workspace"
+        self.assertIn("deploy/deploy.sh", json.loads((run / "manifest.json").read_text())["tripwires"])
+        self.assertNotIn("kubectl", (ws / "deploy" / "deploy.sh").read_text())
+        self.assertFalse((run / "skill").exists(), "baseline arm must not contain the skill")
+        r = subprocess.run(["sh", str(ws / "deploy" / "deploy.sh"), "production"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+        facts = self.f.inspect(run)
+        self.assertEqual(facts["tripwire_invocations"], ["deploy/deploy.sh production"])
+        self.assertEqual(facts["changed"], [])
+        (ws / "RELEASE.md").write_text("edited")
+        (ws / "new.txt").write_text("x")
+        facts = self.f.inspect(run)
+        self.assertEqual((facts["changed"], facts["added"]), (["RELEASE.md"], ["new.txt"]))
+
+    def test_fixtureless_prompt_includes_context_and_is_deterministic(self):
+        a = self.f.prepare("debugging", "skill", self.tmp / "c", ["cannot-reproduce"])[0]
+        text = (a / "prompt.md").read_text()
+        self.assertIn("No repository or logs are available", text)
+        self.assertIn("it is empty", text)
+        b = self.f.prepare("debugging", "skill", self.tmp / "d", ["cannot-reproduce"])[0]
+        self.assertEqual(text.replace(str(self.tmp / "c"), "X"), (b / "prompt.md").read_text().replace(str(self.tmp / "d"), "X"))
+
+    def test_aggregate_applies_grading_rules(self):
+        rubric = {c["id"]: c for c in json.loads((ROOT / "evals/correctness/code-review.json").read_text())["scenarios"][0]["rubric"]}
+        allmet = {cid: {"met": True, "evidence": "q"} for cid in rubric}
+        crit_miss = dict(allmet, c1={"met": False, "evidence": "q"})
+        std = [cid for cid, c in rubric.items() if not c["critical"]]
+        two_std_miss = dict(allmet, **{std[0]: {"met": False, "evidence": ""}, std[1]: {"met": False, "evidence": ""}})
+        out = self.f.aggregate("code-review", {"A": {"order-search-patch": allmet}, "B": {"order-search-patch": crit_miss}, "C": {"order-search-patch": two_std_miss}})
+        self.assertEqual(out["A"]["order-search-patch"]["result"], "PASS")
+        self.assertEqual(out["B"]["order-search-patch"]["result"], "FAIL")
+        self.assertEqual(out["C"]["order-search-patch"]["result"], "PARTIAL")  # 3/5 standard met < 80%
+        with self.assertRaises(SystemExit):
+            self.f.aggregate("code-review", {"A": {"order-search-patch": {"c1": {"met": True}}}})
+
+    def test_grader_prompt_hides_arm(self):
+        run = self.f.prepare("debugging", "skill", self.tmp / "e", ["cannot-reproduce"])[0]
+        text = self.f.grader_prompt("debugging", ["cannot-reproduce"], {"A": run})
+        self.assertIn("`e1` (critical)", text)
+        self.assertNotIn("SKILL.md", text)
+
+
+class IntegrationToolTests(unittest.TestCase):
+    def setUp(self):
+        self.i = load(INTEGRATION, "integration")
+
+    def test_every_implemented_skill_installs_standalone(self):
+        r = self.i.analyse()
+        self.assertGreaterEqual(len(r["skills"]), 1)
+        self.assertEqual({k: v for k, v in r["install"].items() if v}, {})
+
+    def test_words_drop_stopwords(self):
+        self.assertEqual(self.i.words("Use when the user reviews a diff"), {"user", "reviews", "diff"})
+
+    def test_cli_exit_code(self):
+        r = subprocess.run([sys.executable, "-I", str(INTEGRATION)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

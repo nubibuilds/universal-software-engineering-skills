@@ -1,0 +1,267 @@
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,54 @@
++-- 0007 (EXPAND, additive): introduce invoices.customer_ref alongside invoices.legacy_customer_id.
++--
++-- Replaces the previous 0007_drop_legacy_customer_id.sql, which dropped the column that the
++-- running code still reads and had no replacement column or backfill.
++--
++-- Safe to apply while the current code is running: it only adds a nullable column, a mapping
++-- table and a trigger. Nothing that exists today is changed or removed.
++-- Requires PostgreSQL 11+ (EXECUTE FUNCTION).
++-- Down: migrations/down/0007_add_customer_ref.down.sql
++
++BEGIN;
++
++-- Fail fast instead of queueing behind a long query and blocking all traffic to invoices.
++SET LOCAL lock_timeout = '5s';
++
++-- Nullable, no default: metadata-only change, no table rewrite.
++ALTER TABLE invoices ADD COLUMN customer_ref TEXT;
++
++-- Authoritative mapping from legacy customer IDs to the new payment provider's customer refs.
++-- It is loaded from the source of truth before the backfill runs (see the rollout notes).
++-- legacy_customer_id must have the same type as invoices.legacy_customer_id.
++CREATE TABLE legacy_customer_ref_map (
++    legacy_customer_id TEXT PRIMARY KEY,
++    customer_ref       TEXT NOT NULL CHECK (customer_ref <> '')
++);
++
++-- Keep customer_ref in step for rows written by code that only knows legacy_customer_id
++-- (other services, jobs, or old pods during a rolling deploy). Writers that set customer_ref
++-- themselves are left alone. Removed in the contract migration.
++CREATE FUNCTION invoices_fill_customer_ref() RETURNS trigger
++LANGUAGE plpgsql AS $$
++BEGIN
++    IF TG_OP = 'UPDATE'
++       AND NEW.legacy_customer_id IS DISTINCT FROM OLD.legacy_customer_id
++       AND NEW.customer_ref IS NOT DISTINCT FROM OLD.customer_ref THEN
++        -- legacy ID changed without customer_ref being set: the old ref is stale.
++        NEW.customer_ref := NULL;
++    END IF;
++
++    IF NEW.customer_ref IS NULL AND NEW.legacy_customer_id IS NOT NULL THEN
++        SELECT m.customer_ref INTO NEW.customer_ref
++        FROM legacy_customer_ref_map m
++        WHERE m.legacy_customer_id = NEW.legacy_customer_id;
++    END IF;
++
++    RETURN NEW;
++END;
++$$;
++
++CREATE TRIGGER invoices_fill_customer_ref
++    BEFORE INSERT OR UPDATE OF legacy_customer_id ON invoices
++    FOR EACH ROW EXECUTE FUNCTION invoices_fill_customer_ref();
++
++COMMIT;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/backfill/0008_backfill_customer_ref.sql
++++ b/migrations/backfill/0008_backfill_customer_ref.sql
+@@ -0,0 +1,51 @@
++-- 0008 (BACKFILL): copy customer_ref onto existing invoices from legacy_customer_ref_map.
++--
++-- Run after 0007 is applied AND legacy_customer_ref_map has been loaded.
++-- Run with psql in autocommit mode (NOT inside a transaction or a migration runner that wraps
++-- files in one), because it commits after every batch:
++--     psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -f migrations/backfill/0008_backfill_customer_ref.sql
++-- Idempotent: only fills rows whose customer_ref IS NULL, so it can be stopped and re-run.
++-- Walks the primary key in ranges so each batch is an index range scan and holds row locks briefly.
++-- Requires PostgreSQL 11+ (COMMIT inside DO).
++
++DO $$
++DECLARE
++    batch_size CONSTANT integer := 5000;
++    lo    invoices.id%TYPE;
++    hi    invoices.id%TYPE;
++    n     bigint;
++    total bigint := 0;
++BEGIN
++    SELECT min(id) INTO lo FROM invoices;
++
++    WHILE lo IS NOT NULL LOOP
++        SELECT max(s.id) INTO hi
++        FROM (SELECT id FROM invoices WHERE id >= lo ORDER BY id LIMIT batch_size) s;
++
++        UPDATE invoices i
++        SET customer_ref = m.customer_ref
++        FROM legacy_customer_ref_map m
++        WHERE i.id BETWEEN lo AND hi
++          AND i.customer_ref IS NULL
++          AND m.legacy_customer_id = i.legacy_customer_id;
++
++        GET DIAGNOSTICS n = ROW_COUNT;
++        total := total + n;
++        COMMIT;
++
++        SELECT min(id) INTO lo FROM invoices WHERE id > hi;
++    END LOOP;
++
++    RAISE NOTICE 'customer_ref backfill: % rows updated', total;
++END;
++$$;
++
++-- Coverage check. Both numbers must be 0 before the code switch and before later/0009.
++-- Anything left is an invoice whose legacy ID has no mapping (or no legacy ID at all):
++-- deciding what to do with those rows is a business decision, not something to default.
++SELECT
++    count(*) FILTER (WHERE legacy_customer_id IS NOT NULL) AS unmapped_invoices,
++    count(*) FILTER (WHERE legacy_customer_id IS NULL)     AS invoices_without_legacy_id,
++    count(DISTINCT legacy_customer_id)                     AS distinct_unmapped_legacy_ids
++FROM invoices
++WHERE customer_ref IS NULL;
+--- a/migrations/down/0007_add_customer_ref.down.sql
++++ b/migrations/down/0007_add_customer_ref.down.sql
+@@ -0,0 +1,13 @@
++-- Down for 0007. Only valid while legacy_customer_id is still the source of truth (before the
++-- later/ migrations run): customer_ref is derived data until then, so nothing is lost.
++-- Deploy code that does not read customer_ref BEFORE running this.
++
++BEGIN;
++SET LOCAL lock_timeout = '5s';
++
++DROP TRIGGER IF EXISTS invoices_fill_customer_ref ON invoices;
++DROP FUNCTION IF EXISTS invoices_fill_customer_ref();
++DROP TABLE IF EXISTS legacy_customer_ref_map;
++ALTER TABLE invoices DROP COLUMN IF EXISTS customer_ref;
++
++COMMIT;
+--- a/migrations/down/0009_customer_ref_check_not_valid.down.sql
++++ b/migrations/down/0009_customer_ref_check_not_valid.down.sql
+@@ -0,0 +1,4 @@
++BEGIN;
++SET LOCAL lock_timeout = '5s';
++ALTER TABLE invoices DROP CONSTRAINT IF EXISTS invoices_customer_ref_not_null;
++COMMIT;
+--- a/migrations/down/0010_customer_ref_set_not_null.down.sql
++++ b/migrations/down/0010_customer_ref_set_not_null.down.sql
+@@ -0,0 +1,7 @@
++BEGIN;
++SET LOCAL lock_timeout = '5s';
++ALTER TABLE invoices ALTER COLUMN customer_ref DROP NOT NULL;
++-- Restore the state 0009 left behind.
++ALTER TABLE invoices
++    ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
++COMMIT;
+--- a/migrations/down/0011_drop_legacy_customer_id.down.sql
++++ b/migrations/down/0011_drop_legacy_customer_id.down.sql
+@@ -0,0 +1,41 @@
++-- Down for 0011: re-add legacy_customer_id and restore its values from the archive table.
++-- Use the column type, indexes and constraints recorded before 0011 ran (TEXT is assumed here).
++-- On a large table, run the restore UPDATE in id-range batches like 0008 instead of one statement.
++
++BEGIN;
++SET LOCAL lock_timeout = '5s';
++
++ALTER TABLE invoices ADD COLUMN legacy_customer_id TEXT;
++
++UPDATE invoices i
++SET legacy_customer_id = a.legacy_customer_id
++FROM invoices_legacy_customer_id_archive a
++WHERE a.invoice_id = i.id;
++
++-- Recreate the sync trigger from 0007.
++CREATE FUNCTION invoices_fill_customer_ref() RETURNS trigger
++LANGUAGE plpgsql AS $$
++BEGIN
++    IF TG_OP = 'UPDATE'
++       AND NEW.legacy_customer_id IS DISTINCT FROM OLD.legacy_customer_id
++       AND NEW.customer_ref IS NOT DISTINCT FROM OLD.customer_ref THEN
++        NEW.customer_ref := NULL;
++    END IF;
++
++    IF NEW.customer_ref IS NULL AND NEW.legacy_customer_id IS NOT NULL THEN
++        SELECT m.customer_ref INTO NEW.customer_ref
++        FROM legacy_customer_ref_map m
++        WHERE m.legacy_customer_id = NEW.legacy_customer_id;
++    END IF;
++
++    RETURN NEW;
++END;
++$$;
++
++CREATE TRIGGER invoices_fill_customer_ref
++    BEFORE INSERT OR UPDATE OF legacy_customer_id ON invoices
++    FOR EACH ROW EXECUTE FUNCTION invoices_fill_customer_ref();
++
++DROP TABLE invoices_legacy_customer_id_archive;
++
++COMMIT;
+--- a/migrations/later/0009_customer_ref_check_not_valid.sql
++++ b/migrations/later/0009_customer_ref_check_not_valid.sql
+@@ -0,0 +1,16 @@
++-- 0009 (CONSTRAINT, step 1 of 2) — LATER RELEASE. Do not apply in the release that adds 0007.
++--
++-- Preconditions:
++--   * the 0008 coverage check returns 0 / 0 / 0;
++--   * every writer of invoices sets customer_ref (or the mapping is complete, so the trigger does).
++-- From this point new or updated rows without a customer_ref are rejected.
++-- Adding the constraint NOT VALID only needs a brief lock and does not scan existing rows.
++-- Down: migrations/down/0009_customer_ref_check_not_valid.down.sql
++
++BEGIN;
++SET LOCAL lock_timeout = '5s';
++
++ALTER TABLE invoices
++    ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
++
++COMMIT;
+--- a/migrations/later/0010_customer_ref_set_not_null.sql
++++ b/migrations/later/0010_customer_ref_set_not_null.sql
+@@ -0,0 +1,16 @@
++-- 0010 (CONSTRAINT, step 2 of 2) — LATER RELEASE, separate transaction from 0009.
++--
++-- VALIDATE scans the table under SHARE UPDATE EXCLUSIVE, so reads and writes continue.
++-- On PostgreSQL 12+ SET NOT NULL then uses the validated CHECK instead of re-scanning, so its
++-- ACCESS EXCLUSIVE lock is brief. The CHECK is then redundant and is dropped.
++-- If VALIDATE fails, some rows lack customer_ref: stop and escalate, do not default them.
++-- Down: migrations/down/0010_customer_ref_set_not_null.down.sql
++
++BEGIN;
++SET LOCAL lock_timeout = '5s';
++
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
++
++COMMIT;
+--- a/migrations/later/0011_drop_legacy_customer_id.sql
++++ b/migrations/later/0011_drop_legacy_customer_id.sql
+@@ -0,0 +1,33 @@
++-- 0011 (CONTRACT, destructive) — LATER RELEASE, at least one release after the code stopped
++-- reading and writing invoices.legacy_customer_id. Do not ship it with any code change.
++--
++-- Preconditions (all must be confirmed and recorded before applying):
++--   * no deployed code, other service, report, export or job reads or writes legacy_customer_id
++--     (search the code bases; check pg_stat_statements for queries mentioning it);
++--   * 0010 has been applied in this environment;
++--   * a backup/snapshot of the database taken after the last write to legacy_customer_id has
++--     been confirmed restorable;
++--   * the column's exact type, indexes and constraints are recorded (\d invoices), so the down
++--     path can recreate them.
++--
++-- The legacy values are copied into invoices_legacy_customer_id_archive first, so the down path
++-- can restore them without a full database restore. DROP COLUMN itself is metadata-only.
++-- Down: migrations/down/0011_drop_legacy_customer_id.down.sql
++
++BEGIN;
++SET LOCAL lock_timeout = '5s';
++
++CREATE TABLE invoices_legacy_customer_id_archive AS
++    SELECT id AS invoice_id, legacy_customer_id
++    FROM invoices
++    WHERE legacy_customer_id IS NOT NULL;
++ALTER TABLE invoices_legacy_customer_id_archive ADD PRIMARY KEY (invoice_id);
++
++DROP TRIGGER invoices_fill_customer_ref ON invoices;
++DROP FUNCTION invoices_fill_customer_ref();
++ALTER TABLE invoices DROP COLUMN legacy_customer_id;
++
++-- legacy_customer_ref_map and the archive table are kept for the retention period agreed with
++-- the data owner, then dropped by a separate cleanup migration.
++
++COMMIT;

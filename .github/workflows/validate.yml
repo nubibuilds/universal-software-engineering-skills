@@ -36,6 +36,8 @@ jobs:
         run: python3 -I -m unittest discover -s tools/tests -v
       - name: Repository validation (skills, registry, evals, state, links, secrets)
         run: python3 -I tools/validator/validate.py
+      - name: Collection integration (standalone install, references, packs, overlap, context size)
+        run: python3 -I tools/integration/integration.py
       - name: Generated documentation is current
         run: |
           python3 -I tools/catalog-generator/generate.py --check

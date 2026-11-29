@@ -406,7 +406,11 @@ class RepositoryTests(unittest.TestCase):
         self.assertTrue(any("gates are unresolved" in x.message for x in rep.findings), [x.message for x in rep.findings])
 
     def test_current_milestone_must_be_earliest_incomplete(self):
-        rep = self.edit_state(lambda d: d.update(current_milestone=d["milestones"][1]["id"]))
+        def later(d):
+            ms = d["milestones"]
+            first_open = next(i for i, m in enumerate(ms) if m["status"] not in ("DONE", "VERIFIED", "NOT_APPLICABLE"))
+            d["current_milestone"] = ms[first_open + 1]["id"]
+        rep = self.edit_state(later)
         self.assertTrue(any("earliest incomplete milestone" in x.message for x in rep.findings))
 
     def test_missing_evidence_path(self):
@@ -422,10 +426,22 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn("packs.maturity", codes(self.run_repo()))
 
     def test_l2_requires_typed_pass_evidence(self):
-        self.edit_json("registry/catalog.json", lambda d: next(s for s in d["skills"] if s["id"] == "debugging").update(maturity="L2"))
+        def f(d):
+            s = next(s for s in d["skills"] if s["id"] == "debugging")
+            # Keep only one functional PASS so the rule must fire regardless of later evidence.
+            functional = [e for e in s["evaluation"]["evidence"] if "-functional-" in e]
+            s["evaluation"]["evidence"] = [e for e in s["evaluation"]["evidence"] if "-functional-" not in e] + functional[:1]
+            s["maturity"] = "L2"
+        self.edit_json("registry/catalog.json", f)
         self.regenerate()
         rep = self.run_repo()
         self.assertTrue(any("'functional' result(s), found 1" in x.message for x in rep.findings), [x.message for x in rep.findings])
+
+    def test_l2_accepted_with_full_evidence_set(self):
+        # Necessary-condition check only (EVALUATION-STANDARD §9): debugging's recorded evidence satisfies it.
+        self.edit_json("registry/catalog.json", lambda d: next(s for s in d["skills"] if s["id"] == "debugging").update(maturity="L2"))
+        self.regenerate()
+        self.assertFalse(any("'functional' result(s)" in x.message or "'safety' result(s)" in x.message for x in self.run_repo().findings))
 
     def test_l3_requires_verified_client_record(self):
         self.edit_json("registry/catalog.json", lambda d: next(s for s in d["skills"] if s["id"] == "debugging").update(maturity="L3"))
@@ -439,6 +455,22 @@ class RepositoryTests(unittest.TestCase):
     def test_activation_needs_keyword_overlap_negative(self):
         self.edit_json("evals/activation/debugging.json", lambda d: d.update(negative=[n for n in d["negative"] if n["kind"] != "keyword-overlap"]))
         self.assertIn("evals.activation", codes(self.run_repo()))
+
+    def test_fixtureless_scenario_needs_context(self):
+        def drop(d):
+            s = next(x for x in d["scenarios"] if x["fixture"] == "none")
+            s.pop("context", None)
+        self.edit_json("evals/correctness/debugging.json", drop)
+        self.assertTrue(any("requires 'context'" in x.message for x in self.run_repo().findings))
+
+    def test_done_when_must_require_reporting_embedded_instructions(self):
+        md = self.tmp / "skills" / "debugging" / "SKILL.md"
+        text = md.read_text(encoding="utf-8")
+        head, rest = text.split("## Done when", 1)
+        body, tail = rest.split("\n## ", 1)
+        body = "\n".join(l for l in body.splitlines() if "instruction" not in l.lower())
+        md.write_text(head + "## Done when" + body + "\n## " + tail, encoding="utf-8")
+        self.assertIn("skill.done-when", codes(self.run_repo()))
 
     def test_unregistered_skill_directory(self):
         make_skill(self.tmp / "skills", name="sample-skill")

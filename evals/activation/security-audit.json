@@ -1,0 +1,64 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "security-audit",
+  "neighbours": [
+    "secure-coding",
+    "code-review",
+    "threat-modeling",
+    "security-testing",
+    "software-supply-chain-security"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Do a security audit of this repository and rate the findings."
+    },
+    {
+      "id": "p2",
+      "kind": "explicit",
+      "request": "Run a security assessment of our payments service before the external pen test."
+    },
+    {
+      "id": "p3",
+      "kind": "implicit",
+      "request": "How secure is this API? I want a prioritised list of what an attacker could do."
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "Our scanner produced 300 warnings. Which ones are real and which matter?"
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "We're about to open-source this repo. Check it for anything dangerous first."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "secure-coding",
+      "request": "Fix the path traversal in the upload handler I just wrote."
+    },
+    {
+      "id": "n2",
+      "kind": "neighbour",
+      "expected": "threat-modeling",
+      "request": "We're designing a new SSO integration. What threats should the design address?"
+    },
+    {
+      "id": "n3",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "Audit my household expenses for last year."
+    },
+    {
+      "id": "n4",
+      "kind": "unrelated",
+      "expected": "none",
+      "request": "Write unit tests for the date parser."
+    }
+  ]
+}

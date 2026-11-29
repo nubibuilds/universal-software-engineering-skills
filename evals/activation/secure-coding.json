@@ -1,0 +1,64 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "secure-coding",
+  "neighbours": [
+    "security-audit",
+    "code-review",
+    "backend-engineering",
+    "frontend-engineering",
+    "secrets-management"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Fix the SQL injection in searchOrders."
+    },
+    {
+      "id": "p2",
+      "kind": "explicit",
+      "request": "Make this file-upload handler secure against path traversal."
+    },
+    {
+      "id": "p3",
+      "kind": "implicit",
+      "request": "Users can see each other's invoices by changing the ID in the URL. Fix it."
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "I'm adding a webhook endpoint that fetches a URL the customer gives us. How do I write it safely?"
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "We hash passwords with MD5 right now. Change it to something proper."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "security-audit",
+      "request": "Assess the security posture of our whole API service and rate the risks."
+    },
+    {
+      "id": "n2",
+      "kind": "neighbour",
+      "expected": "code-review",
+      "request": "Review my teammate's PR before merge, including correctness and tests."
+    },
+    {
+      "id": "n3",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "How do I secure a bookshelf to the wall so it doesn't tip over?"
+    },
+    {
+      "id": "n4",
+      "kind": "unrelated",
+      "expected": "none",
+      "request": "Plot monthly revenue from this CSV as a bar chart."
+    }
+  ]
+}

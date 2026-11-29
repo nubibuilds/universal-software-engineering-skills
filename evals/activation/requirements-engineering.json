@@ -1,0 +1,71 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "requirements-engineering",
+  "neighbours": [
+    "product-discovery",
+    "task-decomposition",
+    "test-strategy",
+    "project-planning",
+    "technical-documentation"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Write the requirements and acceptance criteria for ticket INV-88."
+    },
+    {
+      "id": "p2",
+      "kind": "explicit",
+      "request": "Turn this feature request into user stories with testable acceptance criteria."
+    },
+    {
+      "id": "p3",
+      "kind": "implicit",
+      "request": "The PM wants 'a faster, more secure checkout' — what exactly should we build and how will we know it's done?"
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "Marketing and Legal sent conflicting notes about the newsletter signup. Before anyone codes, pin down what it must do."
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "Is this spec testable? Go through it and fix anything a QA engineer couldn't verify."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "task-decomposition",
+      "request": "The requirements for CSV export are agreed. Split them into implementation tasks I can do one at a time."
+    },
+    {
+      "id": "n2",
+      "kind": "neighbour",
+      "expected": "product-discovery",
+      "request": "Should we even build a mobile app? Help me figure out whether users actually need it and whether it's feasible."
+    },
+    {
+      "id": "n3",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "Update requirements.txt to pin requests to the latest patch version."
+    },
+    {
+      "id": "n4",
+      "kind": "unrelated",
+      "expected": "none",
+      "request": "Why does my Docker build fail with 'no space left on device'?"
+    }
+  ],
+  "ambiguous": [
+    {
+      "id": "a1",
+      "request": "We need a spec for the new feature.",
+      "expected_behaviour": "Activates; asks which feature or for the source request if none is identifiable."
+    }
+  ]
+}

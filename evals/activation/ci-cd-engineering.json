@@ -1,0 +1,64 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "ci-cd-engineering",
+  "neighbours": [
+    "deployment-engineering",
+    "release-engineering",
+    "test-strategy",
+    "quality-assurance",
+    "software-supply-chain-security"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Harden our GitHub Actions workflow: permissions, pinning and secrets."
+    },
+    {
+      "id": "p2",
+      "kind": "explicit",
+      "request": "Set up a CI pipeline that runs lint and tests on every pull request."
+    },
+    {
+      "id": "p3",
+      "kind": "implicit",
+      "request": "Our pipeline takes 40 minutes and we only find out about lint errors at the end. Restructure it."
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "A contributor's fork PR printed our deploy token in the logs. How do we stop that happening?"
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "Make the tests required before anyone can merge, and publish the package only from tags."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "deployment-engineering",
+      "request": "Plan a canary rollout with automatic rollback for the new release."
+    },
+    {
+      "id": "n2",
+      "kind": "neighbour",
+      "expected": "release-engineering",
+      "request": "Write the changelog and choose the next semantic version for this release."
+    },
+    {
+      "id": "n3",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "Build a pipeline for laying a garden irrigation system."
+    },
+    {
+      "id": "n4",
+      "kind": "unrelated",
+      "expected": "none",
+      "request": "Explain what a closure is in JavaScript."
+    }
+  ]
+}

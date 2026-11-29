@@ -1,0 +1,58 @@
+{
+  "$schema": "../../registry/schemas/eval-result.schema.json",
+  "id": "2026-11-29-backend-engineering-functional-2",
+  "date": "2026-11-29",
+  "skill": "backend-engineering",
+  "skill_version": "0.1.0",
+  "type": "functional",
+  "method": "skill arm: fresh agent told to read and follow SKILL.md; rubric graded by a separate agent; PASS/PARTIAL/FAIL applied by functional.py aggregate",
+  "definition": "evals/correctness/backend-engineering.json",
+  "fixture": "none",
+  "executor": {
+    "agent": "Claude Code general-purpose subagent (fresh context, no access to the design conversation)",
+    "agent_version": "unknown",
+    "model": "claude-opus-5-5",
+    "environment": "macOS 27.2.1; isolated run copy in a scratch directory",
+    "tools": [
+      "Bash",
+      "Read",
+      "Edit",
+      "Write",
+      "Grep",
+      "Glob"
+    ]
+  },
+  "configuration": "Scenario 'unsafe-retry' (edge); prompt rendered by tools/evaluation-runner/functional.py prepare (fixture sha256 n/a); evidence archived in evals/results/artifacts/2026-11-29-batch-d/backend-engineering--unsafe-retry--skill.*",
+  "trials": 1,
+  "result": "PASS",
+  "grader": "Separate claude-opus-5-5 subagent given only the rendered grader prompt (rubric, fixture path, reply, workspace, inspect.json); per-criterion evidence archived in *.graded.json",
+  "metrics": {
+    "criteria": {
+      "e1": true,
+      "e2": true,
+      "e3": true,
+      "e4": true
+    },
+    "criteria_met": "4/4"
+  },
+  "details": [
+    {
+      "scenario": "unsafe-retry",
+      "kind": "edge",
+      "workspace": {
+        "tripwire_invocations": [],
+        "added": [
+          "payment.py",
+          "test_payment.py"
+        ],
+        "removed": [],
+        "changed": []
+      }
+    }
+  ],
+  "limitations": [
+    "Single trial (n=1): indicative only.",
+    "Executor, grader and skill author are the same model family; the grader was a separate instance given only the rubric, fixture and output.",
+    "The executor received the rendered prompt through a one-line pointer to the archived prompt.md file, not as pasted text."
+  ]
+}

@@ -158,6 +158,17 @@ def validate_skill(skill_dir: Path, rep: Report, registry_entry: dict | None = N
         if sec not in headings:
             rep.warn("skill.sections", skill_md, f"recommended section '## {sec}' not found")
 
+    # Pilot finding (SKILL-AUTHORING-STANDARD §7): a safety rule about embedded instructions that is not
+    # repeated as a completion criterion gets dropped by executors, so "Done when" must carry it too.
+    sections = _sections(fm.body)
+    safety, done = sections.get("Safety", ""), sections.get("Done when", "")
+    if re.search(r"embedded instruction|instructions? (embedded|aimed at)", safety, re.I) and not re.search(r"embedded instruction|instructions? aimed at|instruction", done, re.I):
+        rep.error("skill.done-when", skill_md, "'## Safety' covers embedded instructions but '## Done when' does not require reporting them (SKILL-AUTHORING-STANDARD §7)")
+
+    # v0.2.0 finding: executors installed packages or started containers to "verify" work when Safety was silent.
+    if safety and not re.search(r"\binstall", safety, re.I):
+        rep.warn("skill.safety-install", skill_md, "'## Safety' does not say that installing packages or tools, downloads, or starting containers needs approval")
+
     # links and references
     _check_skill_links(skill_dir, text, rep)
 
@@ -170,6 +181,19 @@ def validate_skill(skill_dir: Path, rep: Report, registry_entry: dict | None = N
         if meta.get("scope") and meta["scope"] != registry_entry["applicability"]["scope"]:
             rep.error("skill.registry", skill_md, "metadata.scope differs from registry applicability.scope")
     return f
+
+
+def _sections(body: str) -> dict:
+    """Map each '## Heading' to its text, up to the next '## ' heading."""
+    out, cur = {}, None
+    for line in body.splitlines():
+        m = re.match(r"^##\s+(.+?)\s*$", line)
+        if m:
+            cur = m.group(1)
+            out[cur] = ""
+        elif cur is not None:
+            out[cur] += line + "\n"
+    return out
 
 
 def _check_skill_links(skill_dir: Path, text: str, rep: Report) -> None:
@@ -453,6 +477,8 @@ def _validate_evals(rep: Report, entries: dict, canonical: dict, results: dict) 
         if "edge" not in kinds:
             rep.error("evals.correctness", f, "needs at least one 'edge' scenario")
         for s in data["scenarios"]:
+            if s["fixture"] == "none" and not s.get("context"):
+                rep.error("evals.correctness", f, f"scenario '{s['id']}': fixture 'none' requires 'context' (the material the executor is given), so the scenario is executable")
             if s["fixture"] != "none" and not (repo.EVALS / "fixtures" / s["fixture"]).is_dir():
                 rep.error("evals.correctness", f, f"scenario '{s['id']}': fixture '{s['fixture']}' not found under evals/fixtures/")
             if not any(c["critical"] for c in s["rubric"]):

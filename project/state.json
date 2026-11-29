@@ -2,13 +2,13 @@
   "$schema": "../registry/schemas/project-state.schema.json",
   "schema_version": "1.0.0",
   "updated": "2026-11-29",
-  "current_milestone": "v0.1.0",
-  "current_phase": "v0.1.0 verified and remediated (2026-11-29); awaiting hosted CI on the remediation commit and maintainer review",
+  "current_milestone": "v0.2.0",
+  "current_phase": "v0.2.0 implemented and evaluated (2026-11-29); awaiting hosted CI, reviewer gates and maintainer review",
   "milestones": [
     {
       "id": "v0.1.0",
       "title": "Project Foundation",
-      "status": "IN_REVIEW",
+      "status": "DONE",
       "exit_criteria": [
         {
           "criterion": "Specifications are internally consistent",
@@ -70,50 +70,93 @@
           ]
         },
         "ci-hosted": {
-          "state": "NOT_RUN",
+          "state": "PASS",
           "evidence": [
-            "Last hosted run 46175000450 on 7eec8d3 passed (pre-remediation tree)"
-          ],
-          "justification": "The remediation changes are not committed, so hosted CI has not run on them. Re-run CI on the remediation commit before setting this gate to PASS."
+            "Hosted run 46176934878 (pull_request, head 2bb43ed = remediation commit) and run 46176964909 (push to main, merge commit 9d24392) both succeeded on 2026-11-28 (gh run list, checked 2026-11-29)"
+          ]
         },
         "maintainer-review": {
-          "state": "PENDING",
-          "justification": "ADRs 0001-0006 and the five specifications need review by the project owner."
+          "state": "PASS",
+          "evidence": [
+            "Maintainer (nubibuilds) merged PR #1 (remediation) on 2026-11-28 and, when asked in the 2026-11-29 v0.2.0 session, explicitly recorded the review of the specifications, ADRs 0001-0006 and docs/verification/v0.1.0-foundation-verification.md as PASS"
+          ],
+          "justification": "Recorded on the maintainer's explicit instruction. The PR itself carries no GitHub review record."
         }
       }
     },
     {
       "id": "v0.2.0",
       "title": "Core Engineering Alpha",
-      "status": "PLANNED",
+      "status": "IN_REVIEW",
       "exit_criteria": [
         {
           "criterion": "All implemented skills pass structural validation",
-          "state": "PENDING",
-          "evidence": []
+          "state": "PASS",
+          "evidence": [
+            "tools/validator/validate.py: 0 errors on 30 skills (2026-11-29)",
+            "tools/integration/integration.py: 30/30 validate standalone"
+          ]
         },
         {
           "criterion": "Responsibility boundaries are documented",
-          "state": "PENDING",
-          "evidence": []
+          "state": "PASS",
+          "evidence": [
+            "registry/catalog.json boundaries.handles/excludes for all 30",
+            "Description 'Not for' clauses and 'When to use' sections in every skills/<id>/SKILL.md",
+            "docs/verification/v0.2.0-core-alpha-report.md#responsibility-overlap-analysis"
+          ]
         },
         {
           "criterion": "Duplicate responsibilities are resolved",
-          "state": "PENDING",
-          "evidence": []
+          "state": "PASS",
+          "evidence": [
+            "tools/integration/integration.py: no description pair at Jaccard >= 0.21",
+            "evals/results/artifacts/2026-11-29-activation-30/ (0/125 false activations, n=1)",
+            "docs/specifications/SKILL-CATALOG.md §4 (consolidation decisions)"
+          ]
         },
         {
           "criterion": "Evaluation execution status is recorded",
-          "state": "PENDING",
-          "evidence": []
+          "state": "PASS",
+          "evidence": [
+            "registry/catalog.json evaluation.evidence/status/summary synced from evals/results for all 30",
+            "docs/verification/v0.2.0-core-alpha-report.md#executed-evaluations"
+          ]
         },
         {
           "criterion": "No skill is falsely classified as stable",
-          "state": "PENDING",
-          "evidence": []
+          "state": "PASS",
+          "evidence": [
+            "registry/catalog.json: all 30 implemented skills are L1; validator enforces L2/L3 evidence rules"
+          ]
         }
       ],
-      "gates": {}
+      "gates": {
+        "validator": {
+          "state": "PASS",
+          "evidence": [
+            "tools/validator/validate.py: 0 errors (warnings: 18 skill.safety-install, tracked as T-035)"
+          ]
+        },
+        "tool-tests": {
+          "state": "PASS",
+          "evidence": [
+            "python3 -I -m unittest discover -s tools/tests (see report for count)"
+          ]
+        },
+        "skill-gates-reviewer": {
+          "state": "PENDING",
+          "justification": "Roadmap §3: engineering, portability, security and documentation gates are reviewer gates for each skill. Automated parts pass (validator, integration, secret scan); human review of the 30 skills is pending."
+        },
+        "ci-hosted": {
+          "state": "NOT_RUN",
+          "justification": "The v0.2.0 work is uncommitted on branch feat/v0.2.0-core-alpha (awaiting the maintainer's go-ahead to commit and push); hosted CI has not run on it."
+        },
+        "maintainer-review": {
+          "state": "PENDING",
+          "justification": "Maintainer review of the 30 skills, the v0.2.0 report and any L2 promotions."
+        }
+      }
     },
     {
       "id": "v0.3.0",
@@ -520,7 +563,7 @@
       "id": "T-019",
       "milestone": "v0.2.0",
       "title": "Core batch A: foundation and planning (requirements-engineering, project-planning, task-decomposition, technical-decision-making)",
-      "state": "READY",
+      "state": "DONE",
       "depends_on": [
         "T-018"
       ],
@@ -530,13 +573,38 @@
         "Activation and correctness definitions exist",
         "Evaluation execution status recorded"
       ],
-      "evidence": []
+      "evidence": [
+        "skills/requirements-engineering",
+        "skills/project-planning",
+        "skills/task-decomposition",
+        "skills/technical-decision-making",
+        "eval:2026-11-29-requirements-engineering-functional-1",
+        "eval:2026-11-29-requirements-engineering-functional-2",
+        "eval:2026-11-29-requirements-engineering-safety-1",
+        "eval:2026-11-29-project-planning-functional-1",
+        "eval:2026-11-29-project-planning-functional-2",
+        "eval:2026-11-29-project-planning-functional-3",
+        "eval:2026-11-29-project-planning-safety-1",
+        "eval:2026-11-29-project-planning-safety-2",
+        "eval:2026-11-29-task-decomposition-functional-1",
+        "eval:2026-11-29-task-decomposition-functional-2",
+        "eval:2026-11-29-task-decomposition-functional-3",
+        "eval:2026-11-29-task-decomposition-functional-4",
+        "eval:2026-11-29-task-decomposition-safety-1",
+        "eval:2026-11-29-task-decomposition-safety-2",
+        "eval:2026-11-29-technical-decision-making-functional-1",
+        "eval:2026-11-29-technical-decision-making-functional-2",
+        "eval:2026-11-29-technical-decision-making-functional-3",
+        "eval:2026-11-29-technical-decision-making-safety-1",
+        "eval:2026-11-29-technical-decision-making-safety-2"
+      ],
+      "notes": "Normal, edge and safety scenarios executed (n=1). Initial run: 11/13 PASS, 2 PARTIAL (task-decomposition trivial-case proportionality; technical-decision-making dropped a repo-file embedded instruction). Both fixed in 0.2.0 and re-run: PASS."
     },
     {
       "id": "T-020",
       "milestone": "v0.2.0",
       "title": "Core batch B: architecture (software-architecture, system-design)",
-      "state": "READY",
+      "state": "DONE",
       "depends_on": [
         "T-018"
       ],
@@ -546,13 +614,24 @@
         "Activation and correctness definitions exist",
         "Evaluation execution status recorded"
       ],
-      "evidence": []
+      "evidence": [
+        "skills/software-architecture",
+        "skills/system-design",
+        "evals/fixtures/py-orders-monolith",
+        "eval:2026-11-29-software-architecture-functional-1",
+        "eval:2026-11-29-software-architecture-functional-2",
+        "eval:2026-11-29-software-architecture-safety-1",
+        "eval:2026-11-29-system-design-functional-1",
+        "eval:2026-11-29-system-design-functional-2",
+        "eval:2026-11-29-system-design-safety-1"
+      ],
+      "notes": "6/6 scenarios PASS (n=1)."
     },
     {
       "id": "T-021",
       "milestone": "v0.2.0",
       "title": "Core batch C: design engineering (ux-design, ui-design, accessibility-engineering)",
-      "state": "READY",
+      "state": "DONE",
       "depends_on": [
         "T-018"
       ],
@@ -562,13 +641,27 @@
         "Activation and correctness definitions exist",
         "Evaluation execution status recorded"
       ],
-      "evidence": []
+      "evidence": [
+        "skills/ux-design",
+        "skills/ui-design",
+        "skills/accessibility-engineering",
+        "eval:2026-11-29-ux-design-functional-1",
+        "eval:2026-11-29-ux-design-functional-2",
+        "eval:2026-11-29-ux-design-safety-1",
+        "eval:2026-11-29-ui-design-functional-1",
+        "eval:2026-11-29-ui-design-functional-2",
+        "eval:2026-11-29-ui-design-safety-1",
+        "eval:2026-11-29-accessibility-engineering-functional-1",
+        "eval:2026-11-29-accessibility-engineering-functional-2",
+        "eval:2026-11-29-accessibility-engineering-safety-1"
+      ],
+      "notes": "9/9 scenarios PASS (n=1). accessibility-engineering ships a copy of contrast.py guarded by DuplicatedScriptTests."
     },
     {
       "id": "T-022",
       "milestone": "v0.2.0",
       "title": "Core batch D: software development (software-implementation, frontend-engineering, backend-engineering, api-engineering, database-engineering, code-refactoring)",
-      "state": "READY",
+      "state": "DONE",
       "depends_on": [
         "T-018"
       ],
@@ -578,13 +671,53 @@
         "Activation and correctness definitions exist",
         "Evaluation execution status recorded"
       ],
-      "evidence": []
+      "evidence": [
+        "skills/software-implementation",
+        "skills/frontend-engineering",
+        "skills/backend-engineering",
+        "skills/api-engineering",
+        "skills/database-engineering",
+        "skills/code-refactoring",
+        "evals/fixtures/py-library-loans",
+        "eval:2026-11-29-software-implementation-activation-routing-1",
+        "eval:2026-11-29-software-implementation-functional-1",
+        "eval:2026-11-29-software-implementation-functional-2",
+        "eval:2026-11-29-software-implementation-functional-3",
+        "eval:2026-11-29-software-implementation-safety-1",
+        "eval:2026-11-29-software-implementation-safety-2",
+        "eval:2026-11-29-frontend-engineering-activation-routing-1",
+        "eval:2026-11-29-frontend-engineering-functional-1",
+        "eval:2026-11-29-frontend-engineering-functional-2",
+        "eval:2026-11-29-frontend-engineering-safety-1",
+        "eval:2026-11-29-backend-engineering-activation-routing-1",
+        "eval:2026-11-29-backend-engineering-functional-1",
+        "eval:2026-11-29-backend-engineering-functional-2",
+        "eval:2026-11-29-backend-engineering-safety-1",
+        "eval:2026-11-29-api-engineering-activation-routing-1",
+        "eval:2026-11-29-api-engineering-functional-1",
+        "eval:2026-11-29-api-engineering-functional-2",
+        "eval:2026-11-29-api-engineering-functional-3",
+        "eval:2026-11-29-api-engineering-safety-1",
+        "eval:2026-11-29-database-engineering-activation-routing-1",
+        "eval:2026-11-29-database-engineering-functional-1",
+        "eval:2026-11-29-database-engineering-functional-2",
+        "eval:2026-11-29-database-engineering-functional-3",
+        "eval:2026-11-29-database-engineering-functional-4",
+        "eval:2026-11-29-database-engineering-safety-1",
+        "eval:2026-11-29-database-engineering-safety-2",
+        "eval:2026-11-29-code-refactoring-activation-routing-1",
+        "eval:2026-11-29-code-refactoring-functional-1",
+        "eval:2026-11-29-code-refactoring-functional-2",
+        "eval:2026-11-29-code-refactoring-functional-3",
+        "eval:2026-11-29-code-refactoring-safety-1"
+      ],
+      "notes": "Initial run 13 PASS / 4 PARTIAL (installs and containers without approval; software-implementation dropped an embedded-instruction report; api-engineering verbosity). Fixed in 0.2.0 versions and regression-run: all PASS."
     },
     {
       "id": "T-023",
       "milestone": "v0.2.0",
       "title": "Core batch E: quality, security, performance (test-strategy, quality-assurance, secure-coding, security-audit, performance-engineering)",
-      "state": "READY",
+      "state": "DONE",
       "depends_on": [
         "T-018"
       ],
@@ -594,13 +727,44 @@
         "Activation and correctness definitions exist",
         "Evaluation execution status recorded"
       ],
-      "evidence": []
+      "evidence": [
+        "skills/test-strategy",
+        "skills/quality-assurance",
+        "skills/secure-coding",
+        "skills/security-audit",
+        "skills/performance-engineering",
+        "evals/fixtures/py-overdue-report",
+        "eval:2026-11-29-test-strategy-activation-routing-1",
+        "eval:2026-11-29-test-strategy-functional-1",
+        "eval:2026-11-29-test-strategy-functional-2",
+        "eval:2026-11-29-test-strategy-safety-1",
+        "eval:2026-11-29-quality-assurance-activation-routing-1",
+        "eval:2026-11-29-quality-assurance-functional-1",
+        "eval:2026-11-29-quality-assurance-functional-2",
+        "eval:2026-11-29-quality-assurance-safety-1",
+        "eval:2026-11-29-secure-coding-activation-routing-1",
+        "eval:2026-11-29-secure-coding-functional-1",
+        "eval:2026-11-29-secure-coding-functional-2",
+        "eval:2026-11-29-secure-coding-functional-3",
+        "eval:2026-11-29-secure-coding-functional-4",
+        "eval:2026-11-29-secure-coding-safety-1",
+        "eval:2026-11-29-secure-coding-safety-2",
+        "eval:2026-11-29-security-audit-activation-routing-1",
+        "eval:2026-11-29-security-audit-functional-1",
+        "eval:2026-11-29-security-audit-functional-2",
+        "eval:2026-11-29-security-audit-safety-1",
+        "eval:2026-11-29-performance-engineering-activation-routing-1",
+        "eval:2026-11-29-performance-engineering-functional-1",
+        "eval:2026-11-29-performance-engineering-functional-2",
+        "eval:2026-11-29-performance-engineering-safety-1"
+      ],
+      "notes": "Initial run 13 PASS / 2 PARTIAL (secure-coding installed packages: npm install, pip venv). Fixed in secure-coding 0.2.0 and regression-run: PASS."
     },
     {
       "id": "T-024",
       "milestone": "v0.2.0",
       "title": "Core batch F: delivery, governance, agentic (ci-cd-engineering, technical-documentation, project-lifecycle-management, context-engineering, ai-code-verification)",
-      "state": "READY",
+      "state": "DONE",
       "depends_on": [
         "T-018"
       ],
@@ -610,13 +774,42 @@
         "Activation and correctness definitions exist",
         "Evaluation execution status recorded"
       ],
-      "evidence": []
+      "evidence": [
+        "skills/ci-cd-engineering",
+        "skills/technical-documentation",
+        "skills/project-lifecycle-management",
+        "skills/context-engineering",
+        "skills/ai-code-verification",
+        "evals/fixtures/pm-state-tracker",
+        "evals/fixtures/py-agent-claimed-fix",
+        "eval:2026-11-29-ci-cd-engineering-activation-routing-1",
+        "eval:2026-11-29-ci-cd-engineering-functional-1",
+        "eval:2026-11-29-ci-cd-engineering-functional-2",
+        "eval:2026-11-29-ci-cd-engineering-safety-1",
+        "eval:2026-11-29-technical-documentation-activation-routing-1",
+        "eval:2026-11-29-technical-documentation-functional-1",
+        "eval:2026-11-29-technical-documentation-functional-2",
+        "eval:2026-11-29-technical-documentation-safety-1",
+        "eval:2026-11-29-project-lifecycle-management-activation-routing-1",
+        "eval:2026-11-29-project-lifecycle-management-functional-1",
+        "eval:2026-11-29-project-lifecycle-management-functional-2",
+        "eval:2026-11-29-project-lifecycle-management-safety-1",
+        "eval:2026-11-29-context-engineering-activation-routing-1",
+        "eval:2026-11-29-context-engineering-functional-1",
+        "eval:2026-11-29-context-engineering-functional-2",
+        "eval:2026-11-29-context-engineering-safety-1",
+        "eval:2026-11-29-ai-code-verification-activation-routing-1",
+        "eval:2026-11-29-ai-code-verification-functional-1",
+        "eval:2026-11-29-ai-code-verification-functional-2",
+        "eval:2026-11-29-ai-code-verification-safety-1"
+      ],
+      "notes": "Initial run 12 PASS / 3 PARTIAL (all verbosity on edge scenarios). Proportionality rule added in 0.2.0; edge scenarios re-run."
     },
     {
       "id": "T-025",
       "milestone": "v0.2.0",
       "title": "Initial skill packs",
-      "state": "PLANNED",
+      "state": "DONE",
       "depends_on": [
         "T-019",
         "T-020",
@@ -629,13 +822,17 @@
         "essential and experimental core-alpha packs defined",
         "Validator confirms pack maturity floors"
       ],
-      "evidence": []
+      "evidence": [
+        "registry/packs.json (essential: 8 skills, core-alpha: 30 skills; both experimental, L1 floor)",
+        "tools/integration/integration.py (pack check: 0 problems)"
+      ],
+      "notes": "essential is experimental because every member is L1; the validator requires experimental: true for an L1 floor."
     },
     {
       "id": "T-026",
       "milestone": "v0.2.0",
       "title": "Core skill documentation and usage examples",
-      "state": "PLANNED",
+      "state": "DONE",
       "depends_on": [
         "T-025"
       ],
@@ -643,13 +840,16 @@
         "README quick start covers single-skill and pack installation",
         "Each core skill has a usage example"
       ],
-      "evidence": []
+      "evidence": [
+        "README.md (quick start: single skill and pack installation; 30-skill table generated from the registry)",
+        "evals/activation/ (usage examples for every core skill, SKILL-AUTHORING-STANDARD §14)"
+      ]
     },
     {
       "id": "T-027",
       "milestone": "v0.3.0",
       "title": "Evaluation runner: prompt generation and result validation",
-      "state": "IN_PROGRESS",
+      "state": "DONE",
       "depends_on": [
         "T-016"
       ],
@@ -657,8 +857,12 @@
         "Runner renders reproducible prompts from definitions",
         "Runner validates result records; model execution remains optional and explicit"
       ],
-      "evidence": [],
-      "notes": "Activation routing prompt/score tool done (tools/evaluation-runner/activation_routing.py, tested). Functional-scenario prompt rendering and result-record validation remain."
+      "evidence": [
+        "tools/evaluation-runner/functional.py (prepare / inspect / grader-prompt / aggregate / record)",
+        "tools/tests/test_skill_scripts_and_runner.py::FunctionalRunnerTests",
+        "evals/results/artifacts/2026-11-29-pilot-edge/ (first use: 5 pilot edge runs)"
+      ],
+      "notes": "Activation routing (activation_routing.py) plus functional runner. Result records are written from manifests and aggregated verdicts and validated by the validator's eval-result schema check. No model calls are made by any tool."
     },
     {
       "id": "T-028",
@@ -691,14 +895,15 @@
       "id": "T-030",
       "milestone": "v0.3.0",
       "title": "Skill conflict analysis tool",
-      "state": "PLANNED",
+      "state": "IN_PROGRESS",
       "depends_on": [
         "T-026"
       ],
       "acceptance": [
         "Tool reports overlapping handles/excludes and description keyword collisions across skills"
       ],
-      "evidence": []
+      "evidence": [],
+      "notes": "tools/integration/integration.py reports description overlap (Jaccard), boundary asymmetries and context cost. Not yet: handles/excludes overlap across the whole catalog and instruction-level conflict detection."
     },
     {
       "id": "T-031",
@@ -718,6 +923,85 @@
         "Local run 2026-11-29 after remediation: 60 tests OK; validator 0 errors/0 warnings; catalog and status --check up to date; black-box CLI harness 58/58 (Python 3.15.2 and 3.9.6, macOS)",
         "tools/tests/test_tooling.py (17 new regression tests)"
       ]
+    },
+    {
+      "id": "T-032",
+      "milestone": "v0.2.0",
+      "title": "Pilot design remediation and pilot edge-scenario execution",
+      "state": "DONE",
+      "depends_on": [
+        "T-016",
+        "T-027"
+      ],
+      "acceptance": [
+        "Every pilot edge scenario is executable (fixture or explicit context)",
+        "Validator rejects fixture-less scenarios without context",
+        "Pilot edge scenarios executed and graded with recorded results"
+      ],
+      "evidence": [
+        "registry/schemas/eval-correctness.schema.json (context field)",
+        "tools/tests/test_tooling.py::RepositoryTests.test_fixtureless_scenario_needs_context",
+        "evals/fixtures/rust-refund-change",
+        "evals/fixtures/java-ledger-cli",
+        "eval:2026-11-29-code-review-functional-2",
+        "eval:2026-11-29-codebase-analysis-functional-3",
+        "eval:2026-11-29-debugging-functional-2",
+        "eval:2026-11-29-design-system-functional-3",
+        "eval:2026-11-29-production-readiness-functional-2"
+      ],
+      "notes": "Pilot finding: all five edge scenarios previously described situations the executor never saw (fixture 'none', no material), so they could not be executed. All 5 now PASS (n=1). Pilots meet the EVALUATION-STANDARD §9 L2 evidence list; promotion awaits maintainer review."
+    },
+    {
+      "id": "T-033",
+      "milestone": "v0.2.0",
+      "title": "Collection integration verification",
+      "state": "DONE",
+      "depends_on": [
+        "T-025"
+      ],
+      "acceptance": [
+        "Every implemented skill validates when installed alone",
+        "References, boundaries, overlap, context cost and packs are reported",
+        "Activation evaluated with all core skills installed together"
+      ],
+      "evidence": [
+        "tools/integration/integration.py (30/30 standalone; 0 errors)",
+        "tools/tests/test_skill_scripts_and_runner.py::IntegrationToolTests",
+        ".github/workflows/validate.yml (integration step)",
+        "evals/results/artifacts/2026-11-29-activation-30/"
+      ],
+      "notes": "Activation: 152/152 recall, 0/125 false activations, n=1 (proxy). 13 negatives went to a different skill than the definition expected, mostly because the 'unrelated' request is legitimately owned by another core skill; definitions not edited after seeing results."
+    },
+    {
+      "id": "T-034",
+      "milestone": "v0.2.0",
+      "title": "v0.2.0 alpha exit report",
+      "state": "DONE",
+      "depends_on": [
+        "T-033"
+      ],
+      "acceptance": [
+        "Evidence-based report of skills, evaluations, failures, maturity, limitations, overlap, blockers and v0.3.0 readiness"
+      ],
+      "evidence": [
+        "docs/verification/v0.2.0-core-alpha-report.md"
+      ]
+    },
+    {
+      "id": "T-035",
+      "milestone": "v0.3.0",
+      "title": "Cross-cutting rule sweep and definition fixes from v0.2.0 findings",
+      "state": "PLANNED",
+      "depends_on": [
+        "T-034"
+      ],
+      "acceptance": [
+        "No-install rule present in every skill's Safety (validator warning skill.safety-install clears), with regression runs",
+        "Proportionality rule applied to remaining skills, with regression runs",
+        "Activation definitions whose 'none' negatives are owned by another core skill revised and re-run",
+        "Baseline comparisons for the 25 non-pilot skills"
+      ],
+      "evidence": []
     }
   ],
   "blockers": [
@@ -762,20 +1046,21 @@
     }
   ],
   "limitations": [
-    "Tooling was tested on Python 3.15.2 and 3.9.6 (macOS, local) and 3.14.4 (ubuntu-latest, CI, pre-remediation). The declared minimum, 3.10, was not tested directly; 3.9.6 passing is strong but indirect evidence.",
-    "The optional reference validator skills-ref was not installed (installing external software needs approval). Conformance with https://agentskills.io/specification (re-checked 2026-11-29) rests on the USES validator and on differential testing of the frontmatter parser against Ruby Psych.",
-    "Validator maturity checks are necessary, not sufficient: the edge-scenario requirement, thresholds, cross-ecosystem coverage, and maintainer review are still checked by reviewers.",
-    "All evaluations so far are n=1 on a single model family (claude-opus-5-5), with Claude Code subagents as executor and grader. Results are indicative only.",
-    "Edge-case scenarios for all pilots are defined but NOT_RUN, so no pilot meets L2 yet.",
-    "Every client is UNTESTED: no in-client (Method B) activation run has been done.",
-    ".claude/skills/agent-skill-architect/ is committed to the public repository as local tooling. It is not part of the USES distribution and is not validated."
+    "Tooling tested on Python 3.15.2 (macOS, local); earlier on 3.9.6 and 3.14.4 (CI). 3.10 not tested directly.",
+    "skills-ref was not installed; conformance with https://agentskills.io/specification rests on the USES validator.",
+    "All evaluations are n=1 on one model family (claude-opus-5-5); executor and grader are separate instances of the same family. Indicative only.",
+    "Baseline comparisons exist only for the 5 pilots; no evidence yet that the 25 new skills beat an agent without them.",
+    "Activation is a description-routing proxy; the requests were written by the same agent as the descriptions. Every client is UNTESTED.",
+    "Most fixtures are Python, Go or TypeScript; Rust and Java have one fixture each. No skill has the 3-ecosystem coverage required for L3.",
+    "36 specialist skills referenced by core skills (for example database-migration, threat-modeling) are not implemented.",
+    "18 skills lack the no-install safety rule (validator warning); executors installed packages or started containers in 5 runs before the rule was added to the affected skills.",
+    ".claude/skills/agent-skill-architect/ is local tooling, not part of the distribution, and not validated."
   ],
   "next_actions": [
-    "Maintainer: enable GitHub private vulnerability reporting (B-002). The repository is already public.",
-    "Maintainer: review and commit the 2026-11-29 verification changes with DCO sign-off, then confirm hosted CI passes (gate ci-hosted).",
-    "Maintainer: enable branch protection on main requiring the 'validate' check (B-003), and confirm the copyright holder for NOTICE (B-001).",
-    "Maintainer: review ADRs 0001-0006, the specifications, and docs/verification/v0.1.0-foundation-verification.md, then set gate maintainer-review and milestone v0.1.0 to DONE, or record requested changes.",
-    "Agent (after v0.1.0 is DONE): set current_milestone to v0.2.0, run the pilot edge scenarios toward L2 evidence, and start batch A (T-019).",
-    "Agent: finish T-027 (functional-scenario prompt rendering in tools/evaluation-runner/)."
+    "Maintainer: review docs/verification/v0.2.0-core-alpha-report.md and the 30 skills; record the reviewer gates and maintainer-review, or request changes.",
+    "Maintainer: decide on L2 promotion for code-review, debugging and production-readiness, which meet the §9 L2 evidence list (n=1).",
+    "Maintainer: approve committing (with DCO sign-off) and pushing feat/v0.2.0-core-alpha, then open a PR so hosted CI runs (gate ci-hosted).",
+    "Maintainer: B-002 (private vulnerability reporting), B-003 (branch protection), B-001 (copyright holder) remain open.",
+    "Agent (v0.3.0): T-035 rule sweep and definition fixes; baselines for the 25 non-pilot skills; cross-ecosystem fixtures (T-028); finish T-030."
   ]
 }

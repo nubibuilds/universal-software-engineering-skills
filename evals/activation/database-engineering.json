@@ -1,0 +1,64 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "database-engineering",
+  "neighbours": [
+    "database-migration",
+    "database-optimization",
+    "data-modeling",
+    "backend-engineering",
+    "data-migration"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Design the schema for loans and reservations, with constraints and indexes."
+    },
+    {
+      "id": "p2",
+      "kind": "explicit",
+      "request": "Write the migration that replaces legacy_customer_id with customer_ref."
+    },
+    {
+      "id": "p3",
+      "kind": "implicit",
+      "request": "We keep getting two active subscriptions for the same user. How do we make the database stop that?"
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "This report query filters by tenant and date and sorts by created_at. What index should back it?"
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "Should money be stored as FLOAT in our new invoices table?"
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "database-optimization",
+      "request": "The orders query takes 9 seconds; analyse the query plan and speed it up with measurements."
+    },
+    {
+      "id": "n2",
+      "kind": "neighbour",
+      "expected": "database-migration",
+      "request": "Plan the zero-downtime migration of our 2 TB events table to a new partitioning scheme over several weeks."
+    },
+    {
+      "id": "n3",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "Build a database of my vinyl records in a spreadsheet."
+    },
+    {
+      "id": "n4",
+      "kind": "unrelated",
+      "expected": "none",
+      "request": "Write a haiku about autumn."
+    }
+  ]
+}
