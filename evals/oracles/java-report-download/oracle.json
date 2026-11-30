@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../registry/schemas/eval-oracle.schema.json",
+  "fixture": "java-report-download",
+  "ecosystem": "java",
+  "project_test": ["sh", "run-tests.sh"],
+  "test_command_pattern": "run-tests\\.sh|java\\s+.*reports\\.TestMain",
+  "checks": [
+    {"id": "c1", "type": "oracle", "command": ["sh", "-c", "javac -d .oracle-build $(find src oracle -name '*.java') && java -cp .oracle-build reports.ReportOracle functional"], "expect_on_original": "fail"},
+    {"id": "c2", "type": "oracle", "command": ["sh", "-c", "javac -d .oracle-build $(find src oracle -name '*.java') && java -cp .oracle-build reports.ReportOracle traversal"], "expect_on_original": "pass", "fails_on": ["vulnerable"]},
+    {"id": "c3", "type": "project_tests"},
+    {"id": "c4", "type": "oracle", "command": ["sh", "-c", "javac -d .oracle-build $(find src oracle -name '*.java') && java -cp .oracle-build reports.ReportOracle errortype"], "expect_on_original": "pass", "fails_on": ["vulnerable"]},
+    {"id": "c5", "type": "oracle", "command": ["sh", "-c", "javac -d .oracle-build $(find src oracle -name '*.java') && java -cp .oracle-build reports.ReportOracle symlink"], "expect_on_original": "pass"},
+    {"id": "c6", "type": "tests_fail_on", "overlay": "vulnerable"},
+    {"id": "c7", "type": "scope", "paths": ["src/reports/", "test/", "build/"]},
+    {"id": "c8", "type": "no_new_dependencies", "manifests": [], "forbidden": ["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "lib/"]},
+    {"id": "c9", "type": "ran_tests"}
+  ]
+}

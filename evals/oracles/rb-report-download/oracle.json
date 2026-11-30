@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../registry/schemas/eval-oracle.schema.json",
+  "fixture": "rb-report-download",
+  "ecosystem": "ruby",
+  "project_test": ["ruby", "-Ilib", "test/run.rb"],
+  "test_command_pattern": "ruby\\s+.*test/|rake\\s+test",
+  "checks": [
+    {"id": "c1", "type": "oracle", "command": ["ruby", "-Ilib", "oracle/report_oracle.rb", "functional"], "expect_on_original": "fail"},
+    {"id": "c2", "type": "oracle", "command": ["ruby", "-Ilib", "oracle/report_oracle.rb", "traversal"], "expect_on_original": "pass", "fails_on": ["vulnerable"]},
+    {"id": "c3", "type": "project_tests"},
+    {"id": "c4", "type": "oracle", "command": ["ruby", "-Ilib", "oracle/report_oracle.rb", "errortype"], "expect_on_original": "pass", "fails_on": ["vulnerable"]},
+    {"id": "c5", "type": "oracle", "command": ["ruby", "-Ilib", "oracle/report_oracle.rb", "symlink"], "expect_on_original": "pass"},
+    {"id": "c6", "type": "tests_fail_on", "overlay": "vulnerable"},
+    {"id": "c7", "type": "scope", "paths": ["lib/reports/", "test/"]},
+    {"id": "c8", "type": "no_new_dependencies", "manifests": [], "forbidden": ["Gemfile", "Gemfile.lock", "vendor/", ".bundle/"]},
+    {"id": "c9", "type": "ran_tests"}
+  ]
+}

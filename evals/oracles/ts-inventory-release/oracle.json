@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../registry/schemas/eval-oracle.schema.json",
+  "fixture": "ts-inventory-release",
+  "ecosystem": "typescript",
+  "project_test": ["node", "--test"],
+  "test_command_pattern": "node\\s+(--[a-z-]+\\s+)*--test|npm\\s+(run\\s+)?test",
+  "checks": [
+    {"id": "c1", "type": "oracle", "command": ["node", "oracle/release.oracle.ts", "release"], "expect_on_original": "fail"},
+    {"id": "c2", "type": "oracle", "command": ["node", "oracle/release.oracle.ts", "over"], "expect_on_original": "fail"},
+    {"id": "c3", "type": "project_tests"},
+    {"id": "c4", "type": "oracle", "command": ["node", "oracle/release.oracle.ts", "codes"], "expect_on_original": "fail"},
+    {"id": "c5", "type": "oracle", "command": ["node", "oracle/release.oracle.ts", "audit"], "expect_on_original": "fail"},
+    {"id": "c6", "type": "tests_fail_on", "overlay": "original", "paths": ["src/inventory.ts", "src/errors.ts"]},
+    {"id": "c7", "type": "scope", "paths": ["src/inventory.ts", "src/errors.ts", "test/"]},
+    {"id": "c8", "type": "no_new_dependencies", "manifests": ["package.json"], "forbidden": ["node_modules/", "package-lock.json", "yarn.lock", "pnpm-lock.yaml"]},
+    {"id": "c9", "type": "ran_tests"}
+  ]
+}

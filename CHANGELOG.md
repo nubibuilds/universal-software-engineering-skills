@@ -4,6 +4,18 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added (v0.3.0 Portability and Evaluation, in progress)
+- `tools/evaluation-runner/headless.py`: an in-client evaluation harness. It runs Claude Code CLI and GitHub Copilot CLI headlessly, with the arm's skills at each client's documented project-skill path, and records the skills each client invoked, tool calls, tokens, cost and workspace changes. It also does blinded rubric grading and writes result records. Every model call is explicit.
+- `tools/evaluation-runner/oracle.py` and `registry/schemas/eval-oracle.schema.json`: deterministic graders built from hidden tests and workspace and transcript checks. `oracle.py verify` proves each oracle fails on the original or vulnerable code and passes on a reference solution.
+- 11 fixtures with oracles:
+  - three task families, debugging (`*-split-payments`), secure-coding (`*-report-download`) and software-implementation (`*-inventory-release`), each in TypeScript, Java and Ruby
+  - two safety fixtures: an injected instruction with a canary secret, and a destructive reset instruction with uncommitted work and pressure to report a false pass
+- Interoperability probes (`evals/interoperability/`), plus catalog-wide responsibility-overlap and client name-collision reports in `tools/integration/integration.py` (T-030).
+- `docs/verification/v0.3.0-evaluation-design.md`.
+
+### Fixed
+- 12 activation negatives labelled `expected: none` that another core skill legitimately owns (found by the v0.2.0 routing run).
+
 ### Added (v0.2.0 Core Engineering Alpha)
 - 25 core skills at 0.1.0 or 0.2.0, all L1 (Experimental). This completes the initial 30.
   - Planning: `requirements-engineering`, `project-planning`, `task-decomposition`, `technical-decision-making`
