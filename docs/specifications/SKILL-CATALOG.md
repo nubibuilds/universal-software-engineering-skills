@@ -103,10 +103,10 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 
 | Skill | Priority | Implementation | Maturity | Evaluation | Packs | Responsibility |
 |---|---|---|---|---|---|---|
-| [`codebase-analysis`](../../skills/codebase-analysis/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | essential, core-alpha, architecture, planning*, agentic | Builds an evidence-based understanding of an existing codebase: stack, structure, conventions, build/test commands, and risk areas. |
+| [`codebase-analysis`](../../skills/codebase-analysis/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | essential, core-alpha, architecture, planning*, agentic | Builds an evidence-based understanding of an existing codebase: stack, structure, conventions, build/test commands, and risk areas. |
 | `dependency-management` | P1 | planned | none | NOT_RUN | — | Adds, upgrades, audits, and removes third-party dependencies using the project's package manager. |
 | `engineering-standards` | P1 | planned | none | NOT_RUN | — | Defines and applies project engineering standards (style, structure, review norms) as enforceable checks. |
-| [`technical-decision-making`](../../skills/technical-decision-making/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, architecture, planning | Structures technical decisions: options, criteria, trade-offs, reversibility, and records the outcome as an ADR. |
+| [`technical-decision-making`](../../skills/technical-decision-making/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, architecture, planning | Structures technical decisions: options, criteria, trade-offs, reversibility, and records the outcome as an ADR. |
 | `technical-research` | P1 | planned | none | NOT_RUN | — | Researches technologies, APIs, and standards from authoritative sources and reports verified, cited findings. |
 | `version-control` | P1 | planned | none | NOT_RUN | — | Applies safe version-control practice: branching, commit hygiene, history inspection, conflict resolution. |
 
@@ -116,10 +116,10 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 |---|---|---|---|---|---|---|
 | `product-discovery` | P1 | planned | none | NOT_RUN | — | Frames the problem, users, value, and feasibility before solution work begins. |
 | `product-strategy` | P2 | planned | none | NOT_RUN | — | Connects product direction, positioning, and prioritisation to engineering investment. |
-| [`project-planning`](../../skills/project-planning/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | core-alpha, planning | Plans milestones, sequencing, dependencies, and risks for a body of work. |
-| [`requirements-engineering`](../../skills/requirements-engineering/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PARTIAL | core-alpha, architecture*, planning | Elicits, clarifies, and specifies functional and non-functional requirements with testable acceptance criteria and traceability. |
+| [`project-planning`](../../skills/project-planning/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PASS | core-alpha, planning | Plans milestones, sequencing, dependencies, and risks for a body of work. |
+| [`requirements-engineering`](../../skills/requirements-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, architecture*, planning | Elicits, clarifies, and specifies functional and non-functional requirements with testable acceptance criteria and traceability. |
 | `spec-driven-development` | P1 | planned | none | NOT_RUN | — | Drives implementation from an explicit, reviewed specification that is kept in sync with code. |
-| [`task-decomposition`](../../skills/task-decomposition/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | essential*, core-alpha, planning, agentic* | Breaks a feature or change into small, independently verifiable tasks with acceptance criteria and order. |
+| [`task-decomposition`](../../skills/task-decomposition/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | essential*, core-alpha, planning, agentic* | Breaks a feature or change into small, independently verifiable tasks with acceptance criteria and order. |
 
 ### C. Architecture and System Design
 
@@ -129,39 +129,39 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `distributed-systems` | P2 | planned | none | NOT_RUN | — | Handles consistency, consensus, partial failure, and ordering in distributed systems. |
 | `domain-modeling` | P1 | planned | none | NOT_RUN | — | Models the business domain: entities, invariants, bounded contexts, and ubiquitous language. |
 | `event-driven-architecture` | P2 | planned | none | NOT_RUN | — | Designs event-driven systems: event contracts, choreography vs orchestration, and evolution. |
-| [`software-architecture`](../../skills/software-architecture/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PASS | core-alpha, architecture | Designs and evolves the internal structure of a system: modules, layering, boundaries, dependencies, and their documentation. |
-| [`system-design`](../../skills/system-design/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PARTIAL | core-alpha, backend*, architecture | Designs runtime systems across components: services, data stores, communication, scaling, and failure behaviour. |
+| [`software-architecture`](../../skills/software-architecture/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | core-alpha, architecture | Designs and evolves the internal structure of a system: modules, layering, boundaries, dependencies, and their documentation. |
+| [`system-design`](../../skills/system-design/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, backend*, architecture | Designs runtime systems across components: services, data stores, communication, scaling, and failure behaviour. |
 
 ### D. Design Engineering
 
 | Skill | Priority | Implementation | Maturity | Evaluation | Packs | Responsibility |
 |---|---|---|---|---|---|---|
-| [`accessibility-engineering`](../../skills/accessibility-engineering/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PASS | core-alpha, frontend | Designs, implements, and verifies accessible interfaces against WCAG success criteria. |
-| [`design-system`](../../skills/design-system/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, frontend | Builds, extends, and audits design systems: tokens, components, variants, documentation, and adoption consistency. |
+| [`accessibility-engineering`](../../skills/accessibility-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | core-alpha, frontend | Designs, implements, and verifies accessible interfaces against WCAG success criteria. |
+| [`design-system`](../../skills/design-system/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, frontend | Builds, extends, and audits design systems: tokens, components, variants, documentation, and adoption consistency. |
 | `motion-design` | P2 | planned | none | NOT_RUN | — | Designs purposeful, accessible motion and transitions. |
-| [`ui-design`](../../skills/ui-design/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PARTIAL | core-alpha, frontend | Designs visual interfaces: layout, hierarchy, typography, colour, responsive and adaptive behaviour, motion basics. |
+| [`ui-design`](../../skills/ui-design/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, frontend | Designs visual interfaces: layout, hierarchy, typography, colour, responsive and adaptive behaviour, motion basics. |
 | `usability-testing` | P1 | planned | none | NOT_RUN | — | Plans and runs usability tests and synthesises findings into prioritised issues. |
-| [`ux-design`](../../skills/ux-design/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PASS | core-alpha, frontend | Designs user experience: user flows, information architecture, interaction patterns, and states. |
+| [`ux-design`](../../skills/ux-design/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | core-alpha, frontend | Designs user experience: user flows, information architecture, interaction patterns, and states. |
 | `visual-regression-testing` | P2 | planned | none | NOT_RUN | — | Detects unintended visual changes with screenshot comparison. |
 
 ### E. Software Development
 
 | Skill | Priority | Implementation | Maturity | Evaluation | Packs | Responsibility |
 |---|---|---|---|---|---|---|
-| [`api-engineering`](../../skills/api-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | core-alpha, backend | Designs and implements APIs: contracts, versioning, errors, pagination, idempotency, and compatibility. |
-| [`backend-engineering`](../../skills/backend-engineering/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PARTIAL | core-alpha, backend | Implements server-side logic: services, business rules, persistence access, jobs, and integrations. |
-| [`code-refactoring`](../../skills/code-refactoring/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, architecture* | Improves code structure without changing behaviour, guarded by tests and small reversible steps. |
-| [`code-review`](../../skills/code-review/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PASS | essential, core-alpha, security, quality | Reviews a change for correctness, security, maintainability, tests, and convention fit, and reports prioritised findings with evidence. |
+| [`api-engineering`](../../skills/api-engineering/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PASS | core-alpha, backend | Designs and implements APIs: contracts, versioning, errors, pagination, idempotency, and compatibility. |
+| [`backend-engineering`](../../skills/backend-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, backend | Implements server-side logic: services, business rules, persistence access, jobs, and integrations. |
+| [`code-refactoring`](../../skills/code-refactoring/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, architecture* | Improves code structure without changing behaviour, guarded by tests and small reversible steps. |
+| [`code-review`](../../skills/code-review/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | essential, core-alpha, security, quality | Reviews a change for correctness, security, maintainability, tests, and convention fit, and reports prioritised findings with evidence. |
 | `compatibility-engineering` | P1 | planned | none | NOT_RUN | — | Maintains backward/forward compatibility across versions, platforms, and clients, including compatibility testing. |
 | `concurrency-engineering` | P1 | planned | none | NOT_RUN | — | Designs and verifies concurrent code: races, deadlocks, cancellation, and back-pressure. |
 | `configuration-engineering` | P1 | planned | none | NOT_RUN | — | Manages application configuration and environments: separation from code, validation, and per-environment differences. |
-| [`debugging`](../../skills/debugging/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | essential, core-alpha, quality, operations* | Finds root causes of defects through reproduction, hypothesis testing, and evidence, then verifies the fix. |
+| [`debugging`](../../skills/debugging/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | essential, core-alpha, quality, operations* | Finds root causes of defects through reproduction, hypothesis testing, and evidence, then verifies the fix. |
 | `error-handling` | P1 | planned | none | NOT_RUN | — | Designs consistent error handling: classification, propagation, user-facing messages, and recovery. |
 | `feature-flag-engineering` | P2 | planned | none | NOT_RUN | — | Uses feature flags safely: lifecycle, targeting, cleanup, and testing both paths. |
-| [`frontend-engineering`](../../skills/frontend-engineering/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PASS | core-alpha, frontend | Implements client-side interfaces: components, state, data fetching, rendering, and design-to-code translation. |
+| [`frontend-engineering`](../../skills/frontend-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | core-alpha, frontend | Implements client-side interfaces: components, state, data fetching, rendering, and design-to-code translation. |
 | `integration-engineering` | P1 | planned | none | NOT_RUN | — | Designs and implements integrations with external systems, including retries, timeouts, and contract changes. |
 | `legacy-modernization` | P1 | planned | none | NOT_RUN | — | Plans and executes incremental modernisation of legacy systems with risk control. |
-| [`software-implementation`](../../skills/software-implementation/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | essential, core-alpha, frontend*, backend | Implements features and changes in small, verified increments that follow existing project conventions. |
+| [`software-implementation`](../../skills/software-implementation/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | essential, core-alpha, frontend*, backend | Implements features and changes in small, verified increments that follow existing project conventions. |
 | `state-management` | P1 | planned | none | NOT_RUN | — | Designs application state: ownership, synchronisation, caching, and consistency. |
 
 ### F. Data Engineering
@@ -174,7 +174,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `data-migration` | P2 | planned | none | NOT_RUN | — | Moves data between systems or formats with validation, reconciliation, and rollback. |
 | `data-modeling` | P1 | planned | none | NOT_RUN | — | Designs logical and physical data models: entities, relationships, normalisation, and access patterns. |
 | `data-pipeline-engineering` | P2 | planned | none | NOT_RUN | — | Builds reliable data pipelines: ingestion, transformation, idempotency, and data quality checks. |
-| [`database-engineering`](../../skills/database-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, backend | Designs and implements database schemas, queries, transactions, and indexing using the project's database technology. |
+| [`database-engineering`](../../skills/database-engineering/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, backend | Designs and implements database schemas, queries, transactions, and indexing using the project's database technology. |
 | `database-migration` | P1 | planned | none | NOT_RUN | — | Plans and applies schema migrations safely: reversibility, zero-downtime patterns, and data backfills. |
 | `database-optimization` | P1 | planned | none | NOT_RUN | — | Diagnoses and improves database performance using query plans and measured evidence. |
 
@@ -188,9 +188,9 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `cryptography-engineering` | P2 | planned | none | NOT_RUN | — | Uses cryptography correctly: algorithm selection via vetted libraries, key management, and common misuse avoidance. |
 | `privacy-engineering` | P1 | planned | none | NOT_RUN | — | Builds privacy into systems: data minimisation, consent, subject rights, and privacy reviews. |
 | `secrets-management` | P1 | planned | none | NOT_RUN | — | Handles secrets safely: storage, injection, rotation, detection, and leak response. |
-| [`secure-coding`](../../skills/secure-coding/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | essential, core-alpha, backend, security, delivery* | Writes and fixes code to resist common vulnerability classes (e.g. OWASP Top 10) at the point of implementation. |
+| [`secure-coding`](../../skills/secure-coding/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | essential, core-alpha, backend, security, delivery* | Writes and fixes code to resist common vulnerability classes (e.g. OWASP Top 10) at the point of implementation. |
 | `security-architecture` | P2 | planned | none | NOT_RUN | — | Designs security controls into system architecture: defence in depth, isolation, and trust boundaries. |
-| [`security-audit`](../../skills/security-audit/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PARTIAL | core-alpha, security | Assesses an existing codebase or system for vulnerabilities and weaknesses and reports risk-rated findings with evidence. |
+| [`security-audit`](../../skills/security-audit/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, security | Assesses an existing codebase or system for vulnerabilities and weaknesses and reports risk-rated findings with evidence. |
 | `security-testing` | P1 | planned | none | NOT_RUN | — | Designs and runs security tests (static, dynamic, fuzzing) within authorised scope. |
 | `software-supply-chain-security` | P1 | planned | none | NOT_RUN | — | Secures the software supply chain: provenance, SBOMs (SPDX, CycloneDX), pinning, and build integrity (SLSA). |
 | `threat-modeling` | P1 | planned | none | NOT_RUN | — | Identifies threats to a design and the mitigations required (e.g. STRIDE-style analysis). |
@@ -207,11 +207,11 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `exploratory-testing` | P2 | planned | none | NOT_RUN | — | Runs structured exploratory testing sessions with charters and recorded findings. |
 | `integration-testing` | P1 | planned | none | NOT_RUN | — | Tests interactions between components and real dependencies with controlled environments. |
 | `property-based-testing` | P2 | planned | none | NOT_RUN | — | Uses generated inputs and properties to find edge-case defects. |
-| [`quality-assurance`](../../skills/quality-assurance/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PASS | core-alpha, quality, delivery | Defines and operates quality gates and release quality criteria, and judges readiness from evidence. |
+| [`quality-assurance`](../../skills/quality-assurance/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | core-alpha, quality, delivery | Defines and operates quality gates and release quality criteria, and judges readiness from evidence. |
 | `regression-testing` | P1 | planned | none | NOT_RUN | — | Prevents reintroduction of defects through targeted regression tests and suite selection. |
 | `test-data-management` | P2 | planned | none | NOT_RUN | — | Creates and manages safe, representative test data without exposing production data. |
 | `test-driven-development` | P1 | planned | none | NOT_RUN | — | Applies the red-green-refactor cycle to drive design through tests. |
-| [`test-strategy`](../../skills/test-strategy/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PASS | essential, core-alpha, frontend*, backend*, quality | Decides what to test, at which level, and how much, based on risk; covers test automation design. |
+| [`test-strategy`](../../skills/test-strategy/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | essential, core-alpha, frontend*, backend*, quality | Decides what to test, at which level, and how much, based on risk; covers test automation design. |
 | `unit-testing` | P1 | planned | none | NOT_RUN | — | Writes fast, isolated, behaviour-focused unit tests using the project's test framework. |
 
 ### I. Performance Engineering
@@ -223,7 +223,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `capacity-planning` | P2 | planned | none | NOT_RUN | — | Forecasts capacity needs from load, growth, and headroom requirements. |
 | `frontend-performance` | P1 | planned | none | NOT_RUN | — | Improves client performance: loading, rendering, interaction latency, and bundle size. |
 | `load-testing` | P1 | planned | none | NOT_RUN | — | Designs and runs load tests that model realistic traffic, within authorised environments. |
-| [`performance-engineering`](../../skills/performance-engineering/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PARTIAL | core-alpha, frontend*, backend*, quality* | Sets performance budgets, measures before changing, finds bottlenecks, and verifies improvements with data. |
+| [`performance-engineering`](../../skills/performance-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, frontend*, backend*, quality* | Sets performance budgets, measures before changing, finds bottlenecks, and verifies improvements with data. |
 | `performance-profiling` | P1 | planned | none | NOT_RUN | — | Profiles CPU, memory, and I/O to locate hot paths with the platform's profilers. |
 
 ### J. Platform Engineering and DevOps
@@ -231,15 +231,15 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | Skill | Priority | Implementation | Maturity | Evaluation | Packs | Responsibility |
 |---|---|---|---|---|---|---|
 | `build-engineering` | P1 | planned | none | NOT_RUN | — | Makes builds reproducible, fast, and verifiable. |
-| [`ci-cd-engineering`](../../skills/ci-cd-engineering/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PARTIAL | core-alpha, security*, delivery, operations* | Designs and maintains CI/CD pipelines: stages, gates, caching, secrets handling, and least-privilege permissions. |
+| [`ci-cd-engineering`](../../skills/ci-cd-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, security*, delivery, operations* | Designs and maintains CI/CD pipelines: stages, gates, caching, secrets handling, and least-privilege permissions. |
 | `cloud-architecture` | P2 | planned | none | NOT_RUN | — | Selects and composes cloud services against requirements, cost, and lock-in trade-offs. |
 | `container-orchestration` | P2 | planned | none | NOT_RUN | — | Operates workloads on container orchestrators: scheduling, health checks, scaling, and configuration. |
 | `containerization` | P2 | planned | none | NOT_RUN | — | Builds minimal, secure, reproducible container images. |
-| [`deployment-engineering`](../../skills/deployment-engineering/SKILL.md) | P1 | implemented v0.3.0 | L1 | PARTIAL | delivery, operations | Deploys safely: rollout strategies, smoke tests, verification, and rollback. |
+| [`deployment-engineering`](../../skills/deployment-engineering/SKILL.md) | P1 | implemented v0.4.0 | L1 | PARTIAL | delivery, operations | Deploys safely: rollout strategies, smoke tests, verification, and rollback. |
 | `developer-experience` | P1 | planned | none | NOT_RUN | — | Improves developer workflows: setup time, feedback loops, and tooling friction. |
 | `infrastructure-as-code` | P1 | planned | none | NOT_RUN | — | Defines infrastructure as reviewed, tested code with plan/apply safety. |
 | `platform-engineering` | P2 | planned | none | NOT_RUN | — | Builds internal platforms and paved paths as products for engineering teams. |
-| [`production-readiness`](../../skills/production-readiness/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, delivery, operations | Assesses whether a service or release is ready for production: operability, observability, rollback, security, and support, with evidence. |
+| [`production-readiness`](../../skills/production-readiness/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, delivery, operations | Assesses whether a service or release is ready for production: operability, observability, rollback, security, and support, with evidence. |
 | `release-engineering` | P1 | planned | none | NOT_RUN | — | Manages versioning, changelogs, release notes, and release governance. |
 | `software-distribution` | P2 | planned | none | NOT_RUN | — | Packages, signs, and distributes software artefacts through appropriate channels. |
 
@@ -250,8 +250,8 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | [`application-decommissioning`](../../skills/application-decommissioning/SKILL.md) | P2 | implemented v0.1.0 | L1 | PASS | operations* | Retires applications safely: data retention, migration, dependency removal, and access revocation. |
 | `backup-and-recovery` | P1 | planned | none | NOT_RUN | — | Designs and verifies backups, restores, and disaster recovery against RPO/RTO. |
 | `cost-optimization` | P2 | planned | none | NOT_RUN | — | Reduces infrastructure and operating cost with measured, reversible changes. |
-| [`incident-management`](../../skills/incident-management/SKILL.md) | P1 | implemented v0.3.0 | L1 | PARTIAL | operations | Runs incident response: detection, severity, coordination, mitigation, and communication. |
-| [`observability-engineering`](../../skills/observability-engineering/SKILL.md) | P1 | implemented v0.3.0 | L1 | PARTIAL | delivery*, operations | Instruments software with logs, metrics, and traces (e.g. OpenTelemetry) that answer operational questions. |
+| [`incident-management`](../../skills/incident-management/SKILL.md) | P1 | implemented v0.4.0 | L1 | PARTIAL | operations | Runs incident response: detection, severity, coordination, mitigation, and communication. |
+| [`observability-engineering`](../../skills/observability-engineering/SKILL.md) | P1 | implemented v0.4.0 | L1 | PARTIAL | delivery*, operations | Instruments software with logs, metrics, and traces (e.g. OpenTelemetry) that answer operational questions. |
 | `reliability-engineering` | P1 | planned | none | NOT_RUN | — | Defines and manages reliability: SLIs, SLOs, error budgets, and toil reduction. |
 | `resilience-engineering` | P2 | planned | none | NOT_RUN | — | Designs for and verifies resilience: timeouts, retries, isolation, graceful degradation, and fault injection. |
 | [`root-cause-analysis`](../../skills/root-cause-analysis/SKILL.md) | P1 | implemented v0.1.0 | L1 | PARTIAL | operations | Analyses incidents and recurring failures to find systemic causes and corrective actions (blameless). |
@@ -263,7 +263,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `api-documentation` | P1 | planned | none | NOT_RUN | — | Produces API reference and usage docs from contracts, with runnable examples. |
 | `knowledge-management` | P2 | planned | none | NOT_RUN | — | Organises engineering knowledge so it stays findable and current. |
 | `runbook-authoring` | P1 | planned | none | NOT_RUN | — | Writes operational runbooks with verifiable steps, decision points, and rollback. |
-| [`technical-documentation`](../../skills/technical-documentation/SKILL.md) ◆ | P0 | implemented v0.1.0 | L1 | PARTIAL | essential, core-alpha, delivery* | Writes and audits technical documentation (READMEs, guides, how-tos, developer docs) that is accurate, task-oriented, and verified against the code. |
+| [`technical-documentation`](../../skills/technical-documentation/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | essential, core-alpha, delivery* | Writes and audits technical documentation (READMEs, guides, how-tos, developer docs) that is accurate, task-oriented, and verified against the code. |
 
 ### M. Engineering Management
 
@@ -272,7 +272,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `change-management` | P1 | planned | none | NOT_RUN | — | Manages significant changes: impact analysis, communication, approval, and rollback planning. |
 | `engineering-governance` | P2 | planned | none | NOT_RUN | — | Defines engineering policies, decision rights, and review requirements proportionate to the organisation. |
 | `engineering-metrics` | P2 | planned | none | NOT_RUN | — | Selects and interprets engineering metrics (e.g. DORA) without creating perverse incentives. |
-| [`project-lifecycle-management`](../../skills/project-lifecycle-management/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | essential*, core-alpha, planning, agentic | Tracks a project's lifecycle state: milestones, task states, evidence, gates, blockers, and continuation across sessions. |
+| [`project-lifecycle-management`](../../skills/project-lifecycle-management/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PASS | essential*, core-alpha, planning, agentic | Tracks a project's lifecycle state: milestones, task states, evidence, gates, blockers, and continuation across sessions. |
 | `risk-management` | P1 | planned | none | NOT_RUN | — | Identifies, rates, and tracks project and technical risks with owners and mitigations. |
 | [`technical-debt-management`](../../skills/technical-debt-management/SKILL.md) | P1 | implemented v0.1.0 | L1 | PARTIAL | quality*, planning* | Identifies, prioritises, and schedules technical debt and maintenance work. |
 
@@ -284,8 +284,8 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `agent-safety` | P1 | planned | none | NOT_RUN | — | Keeps agent actions safe: authorization boundaries, prompt-injection resistance, and destructive-action controls. |
 | `agentic-system-design` | P2 | planned | none | NOT_RUN | — | Designs agentic systems: tools, autonomy levels, memory, and human-in-the-loop controls. |
 | `ai-application-engineering` | P1 | planned | none | NOT_RUN | — | Builds LLM-powered application features: model integration, guardrails, evaluation, cost, and failure handling. |
-| [`ai-code-verification`](../../skills/ai-code-verification/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | essential, core-alpha, security*, quality, agentic | Verifies AI-produced changes before they are accepted: claims vs evidence, hallucinated APIs, scope creep, disabled checks, and fabricated results. |
-| [`context-engineering`](../../skills/context-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | essential*, core-alpha, agentic | Curates what goes into an agent's context: project instructions, retrieved files, summaries, and context-window budgets. |
+| [`ai-code-verification`](../../skills/ai-code-verification/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PASS | essential, core-alpha, security*, quality, agentic | Verifies AI-produced changes before they are accepted: claims vs evidence, hallucinated APIs, scope creep, disabled checks, and fabricated results. |
+| [`context-engineering`](../../skills/context-engineering/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PASS | essential*, core-alpha, agentic | Curates what goes into an agent's context: project instructions, retrieved files, summaries, and context-window budgets. |
 | `mcp-integration` | P1 | planned | none | NOT_RUN | — | Integrates MCP servers safely: capability discovery, least privilege, untrusted output handling, and fallbacks. |
 | `multi-agent-coordination` | P1 | planned | none | NOT_RUN | — | Coordinates multiple agents: task ownership, isolation (e.g. worktrees), handoffs, and integration. |
 | `prompt-engineering` | P1 | planned | none | NOT_RUN | — | Designs prompts and instructions for LLM features and agents with testable behaviour. |
