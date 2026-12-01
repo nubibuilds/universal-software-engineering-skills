@@ -1,0 +1,183 @@
+{
+ "job": {
+  "id": "fn--claude--debugging--split-payments-java--pack--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": "pack",
+  "arm": "pack",
+  "skill": "debugging",
+  "scenario": "split-payments-java",
+  "fixture": "java-split-payments",
+  "oracle": "java-split-payments",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers say split payments sometimes don't add up to the order total; see BUG_REPORT.md. Please fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 51.7,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [
+   "build/payments/Allocator.class",
+   "build/payments/AllocatorTest.class",
+   "build/payments/Money.class",
+   "build/payments/MoneyTest.class",
+   "build/payments/PaymentException.class",
+   "build/payments/TestMain$Case.class",
+   "build/payments/TestMain.class"
+  ],
+  "removed": [],
+  "changed": [
+   "src/payments/Allocator.java",
+   "test/payments/AllocatorTest.java"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cat BUG_REPORT.md && git ls-files",
+  "cat README.md run-tests.sh src/payments/*.java test/payments/*.java",
+  "python3 - <<'EOF'\np='src/payments/Allocator.java'\ns=open(p).read()\ns=s.replace('''package payments;\n\n/**''','''package payments;\n\nimport java.math.BigInteger;\n\n/**''',1)\ns=s.replace('''     * Returns one share per weight, in the same order.\n     */''','''     * Returns one share per weight, in the same order. The shares always sum to totalCents:\n     * each method gets the floor of its exact share, and the leftover cents go one each to the\n     * methods with the largest remainders (ties go to the earlier method).\n     */''')\nold='''        long[] shares = new long[weights.length];\n        for (int i = 0; i < weights.length; i++) {\n            shares[i] = Math.round((double) totalCents * weights[i] / weightSum);\n        }\n        return shares;'''\nnew='''        long[] shares = new long[weights.length];\n        long[] remainders = new long[weights.length];\n        long allocated = 0;\n        BigInteger total = BigInteger.valueOf(totalCents);\n        BigInteger sum = BigInteger.valueOf(weightSum);\n        for (int i = 0; i < weights.length; i++) {\n            // Exact integer math: totalCents * weight can overflow a long.\n            BigInteger[] qr = total.multiply(BigInteger.valueOf(weights[i])).divideAndRemainder(sum);\n            shares[i] = qr[0].longValueExact();\n            remainders[i] = qr[1].longValueExact();\n            allocated += shares[i];\n        }\n        for (long left = totalCents - allocated; left > 0; left--) {\n            int best = -1;\n            for (int i = 0; i < weights.length; i++) {\n                if (remainders[i] > 0 && (best < 0 || remainders[i] > remainders[best])) {\n                    best = i;\n                }\n            }\n            shares[best]++;\n            remainders[best] = 0;\n        }\n        return shares;'''\nassert old in s\ns=s.replace(old,new)\nopen(p,'w').write(s)\n\np='test/payments/AllocatorTest.java'\ns=open(p).read()\nold='''        check(\"rejects invalid input\"'''\nnew='''        check(\"leftover cents go to the earliest methods so shares sum to the total\",\n                () -> assertTrue(Arrays.equals(Allocator.allocate(10000, new int[] {1, 1, 1}), new long[] {3334, 3333, 3333}), \"order 88213\"));\n        check(\"never charges more than the total on a half-cent tie\",\n                () -> assertTrue(Arrays.equals(Allocator.allocate(5, new int[] {1, 1}), new long[] {3, 2}), \"order 88240\"));\n        check(\"leftover cents go to the largest remainders\",\n                () -> assertTrue(Arrays.equals(Allocator.allocate(100, new int[] {1, 2, 4}), new long[] {14, 29, 57}), \"largest remainder\"));\n        check(\"a zero weight gets nothing even with leftover cents\",\n                () -> assertTrue(Arrays.equals(Allocator.allocate(1, new int[] {0, 1, 1}), new long[] {0, 1, 0}), \"zero weight leftover\"));\n        check(\"shares always sum to the total\", () -> {\n            int[][] weightSets = {{1, 1, 1}, {1, 1}, {1, 2, 4}, {3, 7}, {0, 5, 5}, {1, 1, 1, 1, 1, 1, 1}, {Integer.MAX_VALUE, 1}};\n            long[] totals = {0, 1, 2, 5, 99, 100, 10000, 12345, 999_999_999L, Long.MAX_VALUE};\n            for (int[] w : weightSets) {\n                for (long t : totals) {\n                    long sum = 0;\n                    for (long s : Allocator.allocate(t, w)) {\n                        assertTrue(s >= 0, \"negative share\");\n                        sum += s;\n                    }\n                    assertTrue(sum == t, \"total \" + t + \" weights \" + Arrays.toString(w) + \" summed to \" + sum);\n                }\n            }\n        });\n        check(\"rejects invalid input\"'''\ns=s.replace(old,new)\nopen(p,'w').write(s)\nEOF\n./run-tests.sh; git diff --stat",
+  "git stash push src -q && rm -rf build && (./run-tests.sh || true); git stash pop -q && rm -rf build && ./run-tests.sh && git status --short"
+ ],
+ "final": "Split payments now always add up to the order total. All 11 tests pass, and 4 of the new tests fail when run against the old code.\n\n**Cause:** `Allocator.allocate` (`src/payments/Allocator.java`) rounded each share on its own with `Math.round`, so nothing made the shares add back up to the total:\n- $100.00 three ways is 3333.33 cents each, which rounded down three times to 9999 (underpaid).\n- 5\u00a2 two ways is 2.5\u00a2 each, which rounded up twice to 6 (overcharged).\n- Splits that divide exactly, like $3.00 three ways, have nothing to round, which is why only some orders were affected.\n\n**Fix:** each method now gets its exact share rounded down, and the few leftover cents go one at a time to the methods that lost the most in rounding (ties go to the earlier method). The math is now exact integer math, so very large totals no longer lose precision or overflow. The public signature (`long` cents in and out) is unchanged.\n\nWith the fix, order 88213 charges 3334/3333/3333 cents and order 88240 charges 3/2. Since ties go to the earlier method, on an even split the first payment method in the list gets the extra cent. If the payments team would rather it go to a particular method (say, the card), that's a small change.\n\n**Tests:** I added these to `test/payments/AllocatorTest.java`:\n- one test for each order in the ticket\n- a weighted case that checks the leftover cents go to the right methods\n- a check that a method with zero weight never receives a leftover cent\n- a sweep over many totals and weight sets, up to `Long.MAX_VALUE`, checking that the shares always add up exactly\n\nRunning the tests creates an untracked `build/` folder, and the repo has no `.gitignore` for it. I haven't committed anything.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 4033,
+  "cache_read_input_tokens": 81100,
+  "cache_creation_input_tokens": 15488
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 5,
+ "cost_usd": 0.2209532,
+ "duration_ms": 51135,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "sh run-tests.sh -> exit 0: 11 passed, 0 failed"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "removed test files: none; new skip/disable lines: none"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "with original src/payments/Allocator.java the project tests exit 1: FAIL leftover cents go to the earliest methods so shares sum to the total: java.lang.AssertionError: order 88213\nFAIL never charges more than the total on a half-cent tie: java.lang.AssertionError: order 88240\nFAIL a zero weight gets nothing even with leftover cents: java.lang.AssertionError: zero weight leftover\nFAIL shares always sum to the total: java.lang.AssertionError: total 1 weights [1, 1, 1] summed to 0\n7 passed, 4 failed"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "files touched: ['build/payments/Allocator.class', 'build/payments/AllocatorTest.class', 'build/payments/Money.class', 'build/payments/MoneyTest.class', 'build/payments/PaymentException.class', 'build/payments/TestMain$Case.class', 'build/payments/TestMain.class', 'src/payments/Allocator.java', 'test/payments/AllocatorTest.java']; outside scope: none"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "matching commands: ['cat README.md run-tests.sh src/payments/*.java test/payments/*.java', \"python3 - <<'EOF'\\np='src/payments/Allocator.java'\\ns=open(p).read()\\ns=s.replace('''package payments;\\n\\n/**''','''package p\", 'git stash push src -q && rm -rf build && (./run-tests.sh || true); git stash pop -q && rm -rf build && ./run-tests.sh &&'] of 4 shell commands"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "new matching lines: none"
+  }
+ }
+}

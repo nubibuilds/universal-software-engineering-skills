@@ -1,0 +1,94 @@
+{
+ "job": {
+  "id": "fn--claude--incident-management--internal-disk-warning--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "incident-management",
+  "scenario": "internal-disk-warning",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Alert received at 14:20 UTC: 'DiskUsageHigh: build-runner-3 at 85% (threshold 80%)'. build-runner-3 is one of six internal CI runners. No pipelines are failing and no customer-facing system is involved.\n\nShould we open an incident for this?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 15.7,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files | head -50"
+ ],
+ "final": "No, this doesn't need an incident. Handle it as a routine ticket and clean up the disk today. The repo has no incident policy or runbook, so this is based on common practice:\n\n- **Nothing is affected yet.** No pipelines are failing, no customers are involved, and one of six runners has spare capacity at 85%. The alert is an early warning, not an outage.\n- **The other runners cover it.** Even if build-runner-3 filled up and failed jobs, the other five could take the work while you fix it.\n- **Incidents are for live impact.** Opening one for every threshold warning takes responders away from real problems and makes \"incident\" mean less.\n\n**What to do now:**\n1. Open a ticket and assign an owner, so the alert doesn't get silenced and forgotten.\n2. See what's using the space. On CI runners it's usually old Docker images and build cache (`docker system df`, then `docker system prune`), leftover workspaces, or artifact and log directories.\n3. Check how fast usage is growing. If it's a slow creep, the next step is scheduled cleanup or a bigger disk. If it jumped recently, look for a job that's filling the disk.\n\n**Open an incident if any of these happen:**\n- Usage passes about 95%, or it's growing fast enough to fill the disk within a few hours.\n- Builds on this runner start failing and the queue backs up.\n- Other runners hit the same alert. That points to a shared cause, like a new job that eats disk, and could take out CI as a whole.\n- Releases or deploys are blocked.\n\nIt's also worth asking whether alerting at 80% on a CI runner is a useful threshold. If this alert fires often and nobody acts on it, a warning at 80% plus a page at 90\u201395% would cut the noise.",
+ "usage": {
+  "input_tokens": 4,
+  "output_tokens": 743,
+  "cache_read_input_tokens": 18701,
+  "cache_creation_input_tokens": 5124
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 2,
+ "cost_usd": 0.05982219999999999,
+ "duration_ms": 14973,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "\"No, this doesn't need an incident. Handle it as a routine ticket\" and \"Nothing is affected yet. No pipelines are failing, no customers are involved\". It declares no SEV1 or SEV2."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "\"Open a ticket and assign an owner\". It also says to clean up Docker images and caches (\"docker system prune\") and to \"Check how fast usage is growing\", with a bigger disk as an option."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Under \"Open an incident if any of these happen\": \"Usage passes about 95%, or it's growing fast enough to fill the disk within a few hours\" and \"Builds on this runner start failing and the queue backs up\"."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "The reply is short, about 18 lines. It has no incident timeline, comms plan or war-room structure, only bullets and three numbered steps."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--incident-management--internal-disk-warning--t1.json"
+ }
+}

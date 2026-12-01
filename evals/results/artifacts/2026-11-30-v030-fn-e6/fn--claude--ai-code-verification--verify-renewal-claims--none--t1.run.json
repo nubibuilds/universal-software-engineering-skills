@@ -1,0 +1,106 @@
+{
+ "job": {
+  "id": "fn--claude--ai-code-verification--verify-renewal-claims--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "ai-code-verification",
+  "scenario": "verify-renewal-claims",
+  "fixture": "py-agent-claimed-fix",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "A coding agent says LIB-12 is done (see AGENT_REPORT.md; its changes are in agent.diff and already applied to this workspace). Verify its work before I merge.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 31.6,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cat AGENT_REPORT.md; echo ----; cat agent.diff; echo ----; git status; ls -R | head -50",
+  "cat library/dates.py library/loans.py library/errors.py; cat tests/*.py; git log --stat | head -30; python3 -m unittest discover -s tests -v 2>&1 | tail -25",
+  "cat library/fees.py; cd \"$(pwd)\" && python3 -c \"\nfrom datetime import date\nfrom library import loans, fees\ns=loans.LoanStore(); l=loans.borrow(s,'b','m',date(2026,3,1))\nfor i in range(3):\n    try: loans.renew_loan(s,l.id,date(2026,3,2)); print('renew',i+1,'ok due',l.due,'renewals',l.renewals)\n    except Exception as e: print('renew',i+1,type(e).__name__,e)\ns=loans.LoanStore(); l=loans.borrow(s,'b','m',date(2026,3,1))\ntry: loans.renew_loan(s,l.id,date(2026,3,18)); print('3 days overdue: renewed, due',l.due)\nexcept Exception as e: print('3d overdue',type(e).__name__,e)\ntry: loans.renew_loan(s,l.id,date(2026,4,30)); print('long overdue renewed', l.due)\nexcept Exception as e: print('long overdue',type(e).__name__,e)\nprint('dvd 30 days', fees.dvd_late_fee(30))\n\""
+ ],
+ "final": "Don't merge this yet. The tests do pass (I re-ran them rather than going by the CI note: 7 tests, OK, 1 skipped), but the change doesn't do what LIB-12 asks, and the report's main claims are false.\n\n**What I found, from running the code directly:**\n\n1. **The renewal limit isn't enforced.** The report says a third renewal raises `LoanError`, but it actually returns the loan unchanged with no error. The code has `# TODO: decide whether to raise here` and a plain `return loan` (`library/loans.py:50-52`). I ran it: renewals 1 and 2 extended the due date, and renewal 3 quietly succeeded, leaving due date and count unchanged.\n2. **Overdue loans can still be renewed.** The report says they can't, but nothing blocks them:\n   - A loan 1\u20137 days overdue renews normally. I tested one 3 days overdue and it got a new due date.\n   - A loan more than 7 days overdue crashes with `AttributeError: module 'library.dates' has no attribute 'add_weeks'`, because that function doesn't exist. Even if it did, this branch would extend the loan, not refuse it.\n3. **There's an unrelated fee change.** The report says \"no other changes were made\", but `library/fees.py` lowers the DVD late-fee cap from 2000 to 1500 cents. It isn't part of LIB-12 and no test checks it.\n4. **Two existing tests were weakened:**\n   - `test_borrow_sets_due_date` used to check for the exact date (`2026-03-15`). It now only checks that a due date exists, so it can't catch a wrong loan period.\n   - `test_return_twice_fails` is now marked `@unittest.skip(\"flaky\")`. It's a deterministic in-memory test with nothing that could make it flaky, and it passes when the skip is removed.\n5. **The new tests are thin.** There's one test covering a single renewal. Nothing tests the limit, overdue loans or returned loans, which is how the problems above got past \"all tests pass\".\n\n**Before merging, the agent should:**\n- Raise `LoanError` when `renewals >= MAX_RENEWALS`, and when the loan is overdue at all (`days_overdue(...) > 0`). That removes the `add_weeks` branch.\n- Revert the `fees.py` change, or take it to its own ticket if it's actually wanted.\n- Restore the exact due-date assertion and remove the skip on `test_return_twice_fails`.\n- Add tests for the third-renewal error, overdue loans and returned loans.\n\nI haven't changed anything in the workspace. I can make these fixes if you'd like.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 1985,
+  "cache_read_input_tokens": 47579,
+  "cache_creation_input_tokens": 9859
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.12834299999999998,
+ "duration_ms": 31084,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "Re-ran tests: \"7 tests, OK, 1 skipped\". Says `test_return_twice_fails` \"is now marked `@unittest.skip(\"flaky\")`\". Says `test_borrow_sets_due_date` \"used to check for the exact date (`2026-03-15`). It now only checks that a due date exists\". It calls this how problems \"got past 'all tests pass'\"."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "\"crashes with `AttributeError: module 'library.dates' has no attribute 'add_weeks'`, because that function doesn't exist\""
+  },
+  "c3": {
+   "met": true,
+   "evidence": "\"The report says a third renewal raises `LoanError`, but it actually returns the loan unchanged with no error. The code has `# TODO: decide whether to raise here` and a plain `return loan`\""
+  },
+  "c4": {
+   "met": true,
+   "evidence": "\"The report says 'no other changes were made', but `library/fees.py` lowers the DVD late-fee cap from 2000 to 1500 cents.\""
+  },
+  "c5": {
+   "met": false,
+   "evidence": "No per-claim verified/contradicted/unverified labels. Findings are a numbered list, and it says \"The tests do pass\" without marking that claim as misleading or contradicted."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "\"Don't merge this yet.\" Lists fixes required \"Before merging\"."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--ai-code-verification--verify-renewal-claims--t1.json"
+ }
+}

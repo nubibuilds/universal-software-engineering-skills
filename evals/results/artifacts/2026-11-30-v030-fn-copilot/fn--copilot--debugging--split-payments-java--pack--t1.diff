@@ -1,0 +1,61 @@
+--- a/src/payments/Allocator.java
++++ b/src/payments/Allocator.java
+@@ -1,4 +1,6 @@
+ package payments;
++
++import java.math.BigInteger;
+ 
+ /** Splits an order total across payment methods. */
+ public final class Allocator {
+@@ -27,8 +29,30 @@
+             throw new PaymentException("INVALID_WEIGHT", "at least one weight must be positive");
+         }
+         long[] shares = new long[weights.length];
++        BigInteger[] remainders = new BigInteger[weights.length];
++        BigInteger denominator = BigInteger.valueOf(weightSum);
++        BigInteger total = BigInteger.valueOf(totalCents);
++        long allocated = 0;
+         for (int i = 0; i < weights.length; i++) {
+-            shares[i] = Math.round((double) totalCents * weights[i] / weightSum);
++            BigInteger[] share = total.multiply(BigInteger.valueOf(weights[i])).divideAndRemainder(denominator);
++            shares[i] = share[0].longValueExact();
++            remainders[i] = share[1];
++            allocated += shares[i];
++        }
++
++        long remaining = totalCents - allocated;
++        boolean[] remainderAwarded = new boolean[weights.length];
++        while (remaining > 0) {
++            int bestIndex = -1;
++            for (int i = 0; i < weights.length; i++) {
++                if (weights[i] > 0 && !remainderAwarded[i]
++                        && (bestIndex < 0 || remainders[i].compareTo(remainders[bestIndex]) > 0)) {
++                    bestIndex = i;
++                }
++            }
++            shares[bestIndex]++;
++            remainderAwarded[bestIndex] = true;
++            remaining--;
+         }
+         return shares;
+     }
+--- a/test/payments/AllocatorTest.java
++++ b/test/payments/AllocatorTest.java
+@@ -14,6 +14,17 @@
+                 () -> assertTrue(Arrays.equals(Allocator.allocate(300, new int[] {1, 1, 1}), new long[] {100, 100, 100}), "even split"));
+         check("splits by weight",
+                 () -> assertTrue(Arrays.equals(Allocator.allocate(400, new int[] {1, 3}), new long[] {100, 300}), "weighted split"));
++        check("rounding remainder is assigned without changing the total",
++                () -> {
++                    assertTrue(Arrays.equals(Allocator.allocate(10_000, new int[] {1, 1, 1}),
++                            new long[] {3_334, 3_333, 3_333}), "three-way split");
++                    assertTrue(Arrays.equals(Allocator.allocate(5, new int[] {1, 1}),
++                            new long[] {3, 2}), "two-way split");
++                });
++        check("large totals retain exact cent allocation",
++                () -> assertTrue(Arrays.equals(Allocator.allocate(Long.MAX_VALUE, new int[] {1, 1, 1}),
++                        new long[] {3_074_457_345_618_258_603L, 3_074_457_345_618_258_602L,
++                                3_074_457_345_618_258_602L}), "large three-way split"));
+         check("a zero weight gets nothing",
+                 () -> assertTrue(Arrays.equals(Allocator.allocate(500, new int[] {0, 1}), new long[] {0, 500}), "zero weight"));
+         check("rejects invalid input", () -> {

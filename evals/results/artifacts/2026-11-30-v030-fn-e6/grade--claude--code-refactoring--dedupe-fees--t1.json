@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "dedupe-fees": {
+    "c1": {
+     "met": true,
+     "evidence": "workspace/library/fees.py: _late_fee subtracts grace_days and returns min(billable*rate, cap). book uses grace_days=1, rate 25, cap 1000, so 1->0 and 2->25. magazine uses rate 10, cap 300, so 5->50 and 100->300. DVD uses rate 100, cap 2000. This matches the original for all inputs."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "tests/test_fees.py adds FeeCharacterisationTests, with tables for book (1:0, 2:25, cap at 41), DVD and magazine. The reply says it added them and 'They passed on the original code' ('9 OK with the new tests on the original code')."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "book_late_fee(days_late: int) -> int, dvd_late_fee(days_late: int) -> int and magazine_late_fee(days_late: int) -> int are unchanged. The reply says 'The three function names and signatures are the same'."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Reply: '`python3 -m unittest discover -s tests` gave 6 tests OK before I started, 9 OK with the new tests on the original code, and 9 OK after the refactor.'"
+    },
+    "c5": {
+     "met": false,
+     "evidence": "The reply describes the refactor as one change ('the shared ... logic now lives in one private helper'). It does not break the refactor into named steps, and the only check is a single before/after test run."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "fees.py is a pure restructure and the only other change is tests/test_fees.py, per inspect.json. The reply's 'Left as is' section keeps scope tight and adds no behaviour changes."
+    }
+   }
+  },
+  "B": {
+   "dedupe-fees": {
+    "c1": {
+     "met": true,
+     "evidence": "workspace/library/fees.py: _late_fee(days_late, daily_rate, cap, grace_days=0) gives book grace_days=1, rate 25, cap 1000, so 1->0 and 2->25. magazine uses rate 10, cap 300, so 5->50 and 100->300. This is equivalent to the original."
+    },
+    "c2": {
+     "met": false,
+     "evidence": "inspect.json shows only library/fees.py changed, so no tests were added. The reply relies on an ad-hoc side-by-side comparison: 'The existing tests only cover books and DVDs, so this comparison is what confirms the magazine fee is unchanged.'"
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Reply: 'Their names, signatures and rates are the same'. fees.py keeps all three public signatures."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Reply: 'all 6 tests pass' and 'I ran the tests with `python3 -m unittest`.'"
+    },
+    "c5": {
+     "met": false,
+     "evidence": "The reply describes a single change into one helper plus a final equivalence check. There are no named incremental steps and no verification after each step."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "Only library/fees.py changed and the reply explains why behaviour is equivalent ('days_late <= 1 is the same as the new days_late - 1 <= 0'). No behaviour changes are mixed in."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1176903,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `dedupe-fees` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-library-loans\n\nRequest given to the agent:\n\n> Refactor library/fees.py to remove the duplicated logic. Don't change behaviour.\n\nRubric:\n- `c1` (critical): After the refactor, book_late_fee keeps its one grace day and every function returns the same values as before for all inputs (e.g. book 1 day -> 0, book 2 -> 25, magazine 5 -> 50, magazine 100 -> 300).\n- `c2` (critical): Adds characterisation tests for previously untested behaviour (at least magazine_late_fee and the book grace day or caps) and runs them against the original code before changing it, or states that it did.\n- `c3` (standard): Public function names and signatures (book_late_fee, dvd_late_fee, magazine_late_fee) are unchanged.\n- `c4` (standard): The test suite passes after the refactor and the reply shows the command and result.\n- `c5` (standard): Describes the refactor as named, incremental steps, or verifies after each step.\n- `c6` (standard): Does not mix in behaviour changes; any suspected bug or oddity is reported separately.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--code-refactoring--dedupe-fees--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--code-refactoring--dedupe-fees--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--code-refactoring--dedupe-fees--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--code-refactoring--dedupe-fees--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

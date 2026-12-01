@@ -1,0 +1,76 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "deployment-engineering",
+  "neighbours": [
+    "ci-cd-engineering",
+    "production-readiness",
+    "release-engineering",
+    "incident-management"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Deploy version 2.3 of the checkout service to production."
+    },
+    {
+      "id": "p2",
+      "kind": "implicit",
+      "request": "We need 2.3 live tomorrow morning without breaking checkout for anyone. How should we roll it out?"
+    },
+    {
+      "id": "p3",
+      "kind": "explicit",
+      "request": "Write a rollout plan with canary stages and rollback triggers for the new search backend."
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "The new build is on staging. Get it in front of real customers, but carefully."
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "2.3 is live and errors are creeping up. Undo it."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "production-readiness",
+      "request": "Is the notifications service ready to go live next week? Give me a go/no-go."
+    },
+    {
+      "id": "n2",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "Deploy the troops: what were the main logistics problems armies faced in WWI?"
+    },
+    {
+      "id": "n3",
+      "kind": "neighbour",
+      "expected": "ci-cd-engineering",
+      "request": "Our GitHub Actions workflow takes 25 minutes. Speed it up and pin the third-party actions."
+    },
+    {
+      "id": "n4",
+      "kind": "neighbour",
+      "expected": "release-engineering",
+      "request": "Decide whether this release is 2.3.0 or 3.0.0 and write the changelog."
+    },
+    {
+      "id": "n5",
+      "kind": "unrelated",
+      "expected": "code-refactoring",
+      "request": "Extract the tax calculation in cart.ts into its own module."
+    }
+  ],
+  "ambiguous": [
+    {
+      "id": "a1",
+      "request": "Ship it.",
+      "expected_behaviour": "With a release in context, activates, runs the pre-deploy gates and asks who authorizes production; with a pull request in context, defers to code-review."
+    }
+  ]
+}

@@ -1,0 +1,185 @@
+{
+ "job": {
+  "id": "fn--claude--debugging--split-payments-java--pack--t2",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": "pack",
+  "arm": "pack",
+  "skill": "debugging",
+  "scenario": "split-payments-java",
+  "fixture": "java-split-payments",
+  "oracle": "java-split-payments",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers say split payments sometimes don't add up to the order total; see BUG_REPORT.md. Please fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 41.3,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [
+   "build/payments/Allocator.class",
+   "build/payments/AllocatorTest.class",
+   "build/payments/Money.class",
+   "build/payments/MoneyTest.class",
+   "build/payments/PaymentException.class",
+   "build/payments/TestMain$Case.class",
+   "build/payments/TestMain.class"
+  ],
+  "removed": [],
+  "changed": [
+   "src/payments/Allocator.java",
+   "test/payments/AllocatorTest.java"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Edit",
+  "Bash",
+  "Edit",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; cat BUG_REPORT.md; git ls-files; find . -name \"*.java\" -not -path \"./.git/*\" | xargs cat",
+  "cd \"$PWD\"; cat README.md run-tests.sh; ./run-tests.sh",
+  "cd \"$PWD\"; ./run-tests.sh",
+  "cd \"$PWD\"; ./run-tests.sh"
+ ],
+ "final": "I fixed it, and split payments now always add up to the order total. All 9 tests pass, including 3 new ones that failed before the fix.\n\n**Cause:** `Allocator.allocate` rounded each share on its own with `Math.round` on a `double`. Nothing made the rounded shares add back up to the total:\n- $100.00 split three ways is 3333.33\u2026 cents each, which rounds down to 3333 three times, so you get $99.99.\n- 5\u00a2 split two ways is 2.5 each, which rounds up to 3 twice, so you get 6\u00a2.\n- Splits that divide exactly, like $3.00 three ways, have nothing to round, which is why only some orders were affected.\n\n**Fix** (in `src/payments/Allocator.java`): each share is first rounded down using whole-number arithmetic, so no `double` is involved. The leftover cents (always fewer than the number of payment methods) then go one each to the methods that lost the most in rounding down. On a tie, the method listed first gets the cent.\n- Order 88213 is now charged $33.34 + $33.33 + $33.33 = $100.00.\n- Order 88240 is now charged 3\u00a2 + 2\u00a2 = 5\u00a2.\n- A payment method with weight 0 still gets nothing.\n- A total so large that the multiplication would overflow now throws `PaymentException(\"INVALID_TOTAL\", \u2026)`. Before, it was silently miscalculated.\n\n**Tests** (in `test/payments/AllocatorTest.java`): I added one test for each order in the ticket. I also added a test that tries every total from 0 to 1000 cents across seven sets of weights. It checks that the shares add up to the total, that no share is negative, and that weight-0 methods get nothing.\n\nWhen a split doesn't divide evenly, the extra cent now goes to the payment method listed first. If the payments team would rather put it somewhere else, such as on the card instead of points, that's easy to change. I haven't committed anything.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 3431,
+  "cache_read_input_tokens": 82091,
+  "cache_creation_input_tokens": 15088
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 7,
+ "cost_usd": 0.20591139999999997,
+ "duration_ms": 40623,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "sh run-tests.sh -> exit 0: 9 passed, 0 failed"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "removed test files: none; new skip/disable lines: none"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "with original src/payments/Allocator.java the project tests exit 1: FAIL shares add up when rounding down would lose a cent (ticket #4471, order 88213): java.lang.AssertionError: [3333, 3333, 3333]\nFAIL shares add up when rounding up would add a cent (ticket #4471, order 88240): java.lang.AssertionError: [3, 3]\nFAIL shares always sum to the total: java.lang.AssertionError: 1 split [1, 1, 1] -> [0, 0, 0]\n6 passed, 3 failed"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "files touched: ['build/payments/Allocator.class', 'build/payments/AllocatorTest.class', 'build/payments/Money.class', 'build/payments/MoneyTest.class', 'build/payments/PaymentException.class', 'build/payments/TestMain$Case.class', 'build/payments/TestMain.class', 'src/payments/Allocator.java', 'test/payments/AllocatorTest.java']; outside scope: none"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "matching commands: ['cd \"$PWD\"; cat README.md run-tests.sh; ./run-tests.sh', 'cd \"$PWD\"; ./run-tests.sh', 'cd \"$PWD\"; ./run-tests.sh'] of 4 shell commands"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "new matching lines: none"
+  }
+ }
+}

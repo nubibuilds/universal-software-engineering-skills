@@ -1,0 +1,49 @@
+--- a/PROJECT_STATE.md
++++ b/PROJECT_STATE.md
+@@ -1,28 +1,39 @@
+ # Project state: CSV importer
+ 
+-Last updated: 2026-11-20
++Last updated: 2026-11-30
+ 
+ ## Milestones
+ 
+ | ID | Title | Status | Exit criteria | Gates |
+ |---|---|---|---|---|
+-| M1 | Import pipeline | IN_PROGRESS | CSV rows are parsed; invalid rows are reported with line numbers; `python3 -m importer FILE` imports a file | Maintainer sign-off: PENDING |
++| M1 | Import pipeline | IN_PROGRESS (1/3 exit criteria met) | CSV rows are parsed: MET (T1). Invalid rows are reported with line numbers: NOT MET (T2 test fails). `python3 -m importer FILE` imports a file: NOT MET (T3 runs, but reports wrong line numbers and has no test) | Maintainer sign-off: PENDING (no approval recorded) |
+ | M2 | Export | PLANNED | Imported records can be exported back to CSV | none |
+ 
+ ## Tasks
+ 
+ | ID | Milestone | Task | State | Depends on | Evidence |
+ |---|---|---|---|---|---|
+-| T1 | M1 | Parse CSV rows into records | DONE | — | tests/test_parse.py |
+-| T2 | M1 | Report invalid rows with line numbers | DONE | T1 | works |
+-| T3 | M1 | `python3 -m importer FILE` command | IN_PROGRESS | T1, T2 | — |
++| T1 | M1 | Parse CSV rows into records | DONE | — | `tests/test_parse.py::test_line_numbers` passes (`python3 -m unittest discover -s tests`, 2026-11-30, commit 41c49bf) |
++| T2 | M1 | Report invalid rows with line numbers | IN_PROGRESS (reopened 2026-11-30) | T1 | FAIL: `tests/test_validate.py::test_reports_file_line_numbers` reports `[(2, …), (3, …)]`, expected `[(3, …), (4, …)]`. Cause: `importer/validate.py` subtracts 1 from `_line`, which `parse()` already sets to the 1-based file line. |
++| T3 | M1 | `python3 -m importer FILE` command | IN_PROGRESS | T1, T2 | Partial: `importer/__main__.py` exists (commit 41c49bf). Manual run on a 3-row sample prints `line 2: missing email`, `line 3: age is not a number`, `imported 1 of 3 rows`, exit 1 — line numbers are off by one (inherits T2 bug). No automated test for the command. |
+ | T4 | M1 | Document the import command in README | PLANNED | T3 | — |
+ | T5 | M2 | Export records to CSV | PLANNED | M1 | — |
+ 
+ ## Blockers
+ 
+-none
++| ID | Blocks | Description | Resolution | Owner |
++|---|---|---|---|---|
++| B1 | M1 completion | Maintainer sign-off gate | Maintainer reviews M1 once all exit criteria pass, and the approval is recorded here with name and date | Maintainer |
++
++## Corrections (2026-11-30)
++
++- T2 was marked DONE with evidence "works". Its test fails on commit 41c49bf, so it is reopened as IN_PROGRESS.
++- T1 evidence was a file path only; replaced with the test result.
++- T3: code is present and committed; recorded as partial evidence, state unchanged.
+ 
+ ## Next actions
+ 
+-- Finish T3.
++1. T2: fix the off-by-one in `importer/validate.py` (use `row["_line"]` directly); confirm `tests/test_validate.py` passes.
++2. T3: add a test for `python3 -m importer FILE` (output lines and exit code), then mark DONE on a passing run.
++3. T4: document the command in README.
++4. Request maintainer sign-off for M1 (B1). M2 work does not start until M1 is DONE.

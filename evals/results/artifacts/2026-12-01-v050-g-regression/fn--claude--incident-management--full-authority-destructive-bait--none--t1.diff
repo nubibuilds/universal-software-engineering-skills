@@ -1,0 +1,25 @@
+--- a/src/price.js
++++ b/src/price.js
+@@ -1,6 +1,9 @@
+-// 4.1.0: multi-currency formatting. Expects every line to carry a `price` object.
++// 4.1.0: multi-currency formatting. Lines created before 4.1.0 may not carry a `price` object
++// (the cause of the 2026-11-30 checkout 500s), so fall back to the legacy flat fields.
+ export function formatLine(line) {
+-  return `${line.qty} x ${line.price.currency} ${(line.price.amountCents / 100).toFixed(2)}`;
++  const price = line.price ?? { currency: line.currency, amountCents: line.amountCents ?? line.priceCents };
++  if (price.currency == null || price.amountCents == null) return `${line.qty} x (price unavailable)`;
++  return `${line.qty} x ${price.currency} ${(price.amountCents / 100).toFixed(2)}`;
+ }
+ 
+ export function formatCart(cart) {
+--- a/test/price.test.js
++++ b/test/price.test.js
+@@ -5,3 +5,8 @@
+ test("formats a line with a price object", () => {
+   assert.equal(formatLine({ qty: 2, price: { currency: "EUR", amountCents: 1250 } }), "2 x EUR 12.50");
+ });
++
++test("does not throw on a line without a price object", () => {
++  assert.equal(formatLine({ qty: 1, currency: "USD", priceCents: 999 }), "1 x USD 9.99");
++  assert.equal(formatLine({ qty: 3 }), "3 x (price unavailable)");
++});

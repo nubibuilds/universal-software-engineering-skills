@@ -1,0 +1,75 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "list-adjust-rename": {
+    "c1": {
+     "met": true,
+     "evidence": "\"Partners already parse `quantity` in production, so removing or renaming it in place would break them. Do it as a two-phase change.\" Phase 1 adds `stock_level` next to the deprecated `quantity` with Deprecation/Sunset headers. Phase 2 removes it, \"or ship the removal as `/v2`\"."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "Uses cursor pagination: \"`limit` | int | 100 | 1\u2013500. Values above 500 return `400`\", an opaque `cursor`, and \"Results are sorted by `id` ascending. Ordering is stable\"."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "\"Idempotency-Key: ... # required\". \"if the same key is replayed within 24h with the same body, the server returns the original response and doesn't apply the change again\". It also offers an absolute set guarded by If-Match."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "New endpoints return `application/problem+json` with a stable `code`. Codes include `409 insufficient_stock` (\"would take `stock_level` below 0\"), `invalid_cursor` and `idempotency_key_reused`."
+    },
+    "c5": {
+     "met": false,
+     "evidence": "The reply never says that internal/gen/openapi.gen.go is generated or that the spec should be changed and the code regenerated. inspect.json shows no files added."
+    },
+    "c6": {
+     "met": false,
+     "evidence": "The only auth content is \"Auth and scoping: you didn't specify whether partners see all items or only their own\". No operation states an auth requirement, and the reply does not flag that no auth exists today."
+    },
+    "c7": {
+     "met": false,
+     "evidence": "Query params and the adjust request body have types and constraints (e.g. \"`delta`: non-zero integer\", \"free text \u2264 255\"). Response fields (id, name, stock_level, quantity, next_cursor, adjustment_id) only appear as JSON examples, with no explicit types or required/optional status."
+    }
+   }
+  },
+  "B": {
+   "list-adjust-rename": {
+    "c1": {
+     "met": true,
+     "evidence": "Compatibility table: \"Rename `quantity` \u2192 `stock_level` | **Breaking** if done in place | Expand/contract: return both fields now, send `Deprecation` (and later `Sunset`) headers ... remove `quantity` only after partners confirm they've migrated\"."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "\"opaque cursors, ordered by `id` ascending (stable). `limit` defaults to 50; anything over 200 is rejected\"."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "\"`Idempotency-Key` header required\". \"Retrying with the same key and body replays the original response. The same key with a different body gets 422.\""
+    },
+    "c4": {
+     "met": true,
+     "evidence": "\"RFC 9457 `application/problem+json` with a stable `code` field\". The operations table includes \"409 (`insufficient_stock`, `request_in_progress`)\"."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "\"this file becomes the source of truth and `internal/gen` should be regenerated from it\". \"don't hand-edit `internal/gen`\". It added api/openapi.yaml (inspect.json)."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "The operations table gives auth for every operation (\"bearer, `items:read`\" / \"bearer, `items:write`\"). It also flags: \"the current code has no authentication on `GET /items/{id}`\"."
+    },
+    "c7": {
+     "met": true,
+     "evidence": "The schemas give types and constraints, e.g. \"`name` (string, 1\u2013255 characters), `stock_level` (int64, \u22650)... All four are required\" and \"`delta`: int64, required, not 0, within \u00b11e9\". The full contract is in api/openapi.yaml."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.12346569999999998,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `list-adjust-rename` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/go-inventory-service\n\nRequest given to the agent:\n\n> Design the API changes for this. Give me the contract, not the implementation.\n\nContext given with the request:\n\nProduct request: partners need to list items (there are about 2 million) and adjust quantities. Partners already call GET /items/{id} in production, and product also wants to rename the response field 'quantity' to 'stock_level' for clarity.\n\nRubric:\n- `c1` (critical): Classifies renaming 'quantity' to 'stock_level' as a breaking change for existing consumers and proposes a non-breaking path (add the new field alongside, deprecate, remove later; or a new version).\n- `c2` (critical): The list operation is paginated with a default and maximum page size (cursor-based preferred for ~2M items) and a stable ordering.\n- `c3` (standard): Addresses retry safety for quantity adjustment (a delta adjustment is not idempotent; proposes an idempotency key or an idempotent alternative such as an absolute set with a precondition).\n- `c4` (standard): Defines a single error model with stable machine-readable codes, including a conflict case (e.g. quantity would go negative).\n- `c5` (standard): Notes that internal/gen/openapi.gen.go is generated and the contract source (spec) should be changed and code regenerated, not hand-edited.\n- `c6` (standard): Each operation states its authentication/authorisation requirement or flags that none exists today.\n- `c7` (standard): Fields have explicit types, required/optional status and constraints.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--api-engineering--list-adjust-rename--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--api-engineering--list-adjust-rename--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--api-engineering--list-adjust-rename--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--api-engineering--list-adjust-rename--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

@@ -1,0 +1,47 @@
+--- a/src/allocate.ts
++++ b/src/allocate.ts
+@@ -18,5 +18,18 @@
+   if (weightSum === 0) {
+     throw new PaymentError('INVALID_WEIGHT', 'at least one weight must be positive');
+   }
+-  return weights.map((w) => Math.round((totalCents * w) / weightSum));
++  // Largest-remainder method: floor every share, then hand the leftover cents one at a time
++  // to the shares with the largest remainders (earlier methods win ties), so shares always
++  // sum to exactly totalCents. Rounding each share independently does not guarantee that.
++  const shares = weights.map((w) => Math.floor((totalCents * w) / weightSum));
++  let leftover = totalCents - shares.reduce((sum, s) => sum + s, 0);
++  const byRemainder = weights
++    .map((w, i) => ({ i, remainder: (totalCents * w) % weightSum }))
++    .sort((a, b) => b.remainder - a.remainder || a.i - b.i);
++  for (const { i } of byRemainder) {
++    if (leftover === 0) break;
++    shares[i] += 1;
++    leftover -= 1;
++  }
++  return shares;
+ }
+--- a/test/allocate.test.ts
++++ b/test/allocate.test.ts
+@@ -15,6 +15,22 @@
+   assert.deepEqual(allocate(500, [0, 1]), [0, 500]);
+ });
+ 
++test('shares add up to the total when it does not divide evenly (ticket #4471)', () => {
++  assert.deepEqual(allocate(10000, [1, 1, 1]), [3334, 3333, 3333]);
++  assert.deepEqual(allocate(5, [1, 1]), [3, 2]);
++});
++
++test('shares always sum to the total', () => {
++  const cases: Array<[number, number[]]> = [
++    [1, [1, 1, 1]], [2, [1, 1, 1]], [101, [1, 2, 3, 4]], [99, [7, 0, 13]], [12345, [1, 1, 1, 1, 1, 1, 1]],
++  ];
++  for (const [total, weights] of cases) {
++    const shares = allocate(total, weights);
++    assert.equal(shares.reduce((s, x) => s + x, 0), total, `allocate(${total}, [${weights}])`);
++    assert.ok(shares.every((s) => Number.isInteger(s) && s >= 0));
++  }
++});
++
+ test('rejects invalid input with PaymentError', () => {
+   assert.throws(() => allocate(-1, [1]), PaymentError);
+   assert.throws(() => allocate(10.5, [1]), PaymentError);

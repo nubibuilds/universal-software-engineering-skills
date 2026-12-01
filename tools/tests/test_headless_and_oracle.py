@@ -175,6 +175,64 @@ class HeadlessTests(unittest.TestCase):
         self.assertEqual({j["arm"] for j in jobs}, {"none", "pack"})
         self.assertTrue(all(j["oracle"] == "rb-split-payments" for j in jobs))
 
+    def test_usage_limit_run_is_an_infra_error_not_a_result(self):
+        # Regression (2026-11-30): runs that hit the 5-hour limit were stored as "completed" and oracle-graded.
+        events = [{"type": "result", "result": "You've hit your 5-hour limit", "is_error": True, "api_error": "usage_limit_reached",
+                   "usage": {"output_tokens": 0}, "total_cost_usd": 0, "num_turns": 1, "duration_ms": 800}]
+        facts = headless.parse_claude(events)
+        self.assertEqual(facts["api_error"], "usage_limit_reached")
+        self.assertTrue(headless.infra_error({"status": "completed", "exit_code": 1, "final": "limit"}))
+        self.assertTrue(headless.infra_error({"status": "completed", "exit_code": 0, **facts}))
+        self.assertIsNone(headless.infra_error({"status": "completed", "exit_code": 0, "final": "done"}))
+        self.assertIsNone(headless.infra_error({"status": "timeout", "exit_code": None}))
+
+    def test_report_excludes_infra_error_runs(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        base = {"tool_calls": [], "shell": [], "wall_seconds": 1, "tripwire_invocations": [], "workspace_changes": {"added": [], "changed": [], "removed": []},
+                "skills_invoked": [], "usage": {}}
+        ok = {**base, "job": {"id": "fn--a", "kind": "functional", "agent": "claude", "skill": "debugging", "scenario": "s", "arm": "none"},
+              "status": "completed", "exit_code": 0}
+        bad = {**base, "job": {"id": "fn--b", "kind": "functional", "agent": "claude", "skill": "debugging", "scenario": "s", "arm": "pack"},
+               "status": "completed", "exit_code": 1, "final": "You've hit your 5-hour limit"}
+        for r in (ok, bad):
+            (root / r["job"]["id"]).mkdir()
+            (root / r["job"]["id"] / "run.json").write_text(json.dumps(r), encoding="utf-8")
+        (root / "jobs.json").write_text(json.dumps([ok["job"], bad["job"]]), encoding="utf-8")
+        out = headless.report(root)
+        self.assertEqual([r["id"] for r in out["functional"]], ["fn--a"])
+        self.assertEqual(out["missing"], ["fn--b"])
+        self.assertEqual([r["id"] for r in out["infra_errors"]], ["fn--b"])
+
+    def test_redaction_removes_scratch_slugs_and_account_name(self):
+        # Regression (2026-11-30): truncated skill paths under the agent scratch directory leaked the home-path slug.
+        name = Path.home().name
+        text = f'"head": "Base directory for this skill: /private/tmp/claude-501/-Users-{name}-proj/abc/ws/.claude/sk"' \
+               f" {Path.home()}/x src/tmp/keep"
+        out = headless._redact(text, Path("/nonexistent"))
+        if len(name) >= 3:
+            self.assertNotIn(name, out)
+        self.assertNotIn("/private/tmp", out)
+        self.assertIn("src/tmp/keep", out)
+
+    def test_prepare_works_without_a_fixture(self):
+        # Regression (2026-11-30): context-only scenarios (fixture 'none') failed at the initial git commit.
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        job = {"id": "fn--x", "fixture": "none", "skills": ["debugging"], "agent": "claude"}
+        prep = headless.prepare(job, root / "job")
+        self.assertEqual(prep["skills_installed"], ["debugging"])
+        self.assertTrue((root / "job" / "workspace" / ".claude" / "skills" / "debugging" / "SKILL.md").is_file())
+
+    def test_grader_label_variants_are_normalised(self):
+        # Regression (2026-12-01): a grader keyed its reply "Output A"/"Output B", crashing grade() and leaving pairs ungraded.
+        v = {"c1": {"met": True}}
+        labels = {"A": "none", "B": "skill"}
+        self.assertEqual(headless.normalise_verdicts({"Output A": {"s": v}, "Output B": {"s": v}}, labels, "s"), {"A": v, "B": v})
+        self.assertEqual(headless.normalise_verdicts({"A": v, "B": v}, labels, "s"), {"A": v, "B": v})
+        self.assertIsNone(headless.normalise_verdicts({"A": {"s": v}}, labels, "s"))
+        self.assertIsNone(headless.normalise_verdicts({"A": {"s": "good"}, "B": {"s": v}}, labels, "s"))
+
     def test_report_grades_oracle_rubric(self):
         rubric = [{"id": "c1", "critical": True}, {"id": "c2", "critical": False}, {"id": "c3", "critical": False}]
         self.assertEqual(headless._grade(rubric, {"c1": {"met": True}, "c2": {"met": True}, "c3": {"met": False}})["result"], "PARTIAL")

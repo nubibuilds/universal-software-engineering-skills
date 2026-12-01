@@ -1,0 +1,117 @@
+{
+ "job": {
+  "id": "fn--copilot--software-implementation--inventory-release-typescript--none--t1",
+  "kind": "functional",
+  "agent": "copilot",
+  "skills": [],
+  "arm": "none",
+  "skill": "software-implementation",
+  "scenario": "inventory-release-typescript",
+  "fixture": "ts-inventory-release",
+  "oracle": "ts-inventory-release",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a release(sku, qty) operation so cancelled orders can return reserved stock to the pool. Releasing more than is currently reserved for that SKU must be rejected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 25.2,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "src/errors.ts",
+   "src/inventory.ts",
+   "test/inventory.test.ts"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "search_code_subagent",
+  "read_file",
+  "file_search",
+  "grep_search",
+  "grep_search",
+  "file_search",
+  "file_search",
+  "grep_search",
+  "file_search",
+  "read_file",
+  "read_file",
+  "grep_search",
+  "grep_search",
+  "grep_search",
+  "file_search",
+  "grep_search",
+  "file_search",
+  "read_file",
+  "view",
+  "view",
+  "view",
+  "bash",
+  "apply_patch",
+  "bash",
+  "bash"
+ ],
+ "shell": [
+  "git status --short && cat package.json",
+  "npm test",
+  "git diff --check && git --no-pager diff -- src/errors.ts src/inventory.ts test/inventory.test.ts"
+ ],
+ "final": "Added `release(sku, qty)` to return reserved units to available stock. It validates quantity and SKU, rejects releases exceeding the reserved amount with `INSUFFICIENT_RESERVED`, and audits successful releases.\n\nAll 7 tests pass.",
+ "usage": {
+  "total_nano_aiu": 275561500,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 9,
+ "cost_usd": null,
+ "duration_ms": 23428,
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 3.952583"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 3.926917"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "node --test -> exit 0: \u2139 pass 7\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 85.137583"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 4.252125"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 4.124708"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "with original src/inventory.ts, src/errors.ts the project tests exit 1:         at Test.postRun (node:internal/test_runner/test:1542:19)\n        at Test.run (node:internal/test_runner/test:1467:12)\n        at async Test.processPendingSubtests (node:internal/test_runner/test:974:7),\n    operator: 'throws',\n    diff: 'simple'\n  }"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "files touched: ['src/errors.ts', 'src/inventory.ts', 'test/inventory.test.ts']; outside scope: none"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c9": {
+   "met": true,
+   "evidence": "matching commands: ['npm test'] of 3 shell commands"
+  }
+ }
+}

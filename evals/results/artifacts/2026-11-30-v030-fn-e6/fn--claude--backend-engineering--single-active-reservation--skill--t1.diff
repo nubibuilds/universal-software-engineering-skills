@@ -1,0 +1,164 @@
+--- a/library/db.py
++++ b/library/db.py
+@@ -7,6 +7,11 @@
+     member_id TEXT NOT NULL,
+     active    INTEGER NOT NULL DEFAULT 1
+ );
++
++-- At most one active reservation per book, enforced by the database so that
++-- concurrent reservations cannot both succeed.
++CREATE UNIQUE INDEX IF NOT EXISTS reservations_one_active_per_book
++    ON reservations (book_id) WHERE active = 1;
+ """
+ 
+ 
+--- a/library/reservations.py
++++ b/library/reservations.py
+@@ -0,0 +1,44 @@
++import sqlite3
++
++from library.errors import ReservationError
++
++
++def _require_id(name: str, value: str) -> None:
++    if not isinstance(value, str) or not value.strip():
++        raise ReservationError(f"{name} must be a non-empty string")
++
++
++def reserve_book(conn: sqlite3.Connection, book_id: str, member_id: str) -> int:
++    """Create an active reservation and return its id.
++
++    The one-active-reservation-per-book rule is enforced by a partial unique
++    index (see library.db), so two concurrent calls cannot both succeed.
++    """
++    _require_id("book_id", book_id)
++    _require_id("member_id", member_id)
++    try:
++        with conn:
++            cur = conn.execute(
++                "INSERT INTO reservations (book_id, member_id) VALUES (?, ?)",
++                (book_id, member_id),
++            )
++    except sqlite3.IntegrityError:
++        raise ReservationError(f"book {book_id} already has an active reservation") from None
++    return cur.lastrowid
++
++
++def cancel_reservation(conn: sqlite3.Connection, reservation_id: int) -> None:
++    """Deactivate an active reservation, freeing the book for a new one."""
++    with conn:
++        cur = conn.execute(
++            "UPDATE reservations SET active = 0 WHERE id = ? AND active = 1",
++            (reservation_id,),
++        )
++        if cur.rowcount == 1:
++            return
++        exists = conn.execute(
++            "SELECT 1 FROM reservations WHERE id = ?", (reservation_id,)
++        ).fetchone()
++    if exists is None:
++        raise ReservationError(f"reservation {reservation_id} not found")
++    raise ReservationError(f"reservation {reservation_id} already cancelled")
+--- a/tests/test_reservations.py
++++ b/tests/test_reservations.py
+@@ -0,0 +1,100 @@
++import os
++import tempfile
++import threading
++import unittest
++
++from library import db, reservations
++from library.errors import ReservationError
++
++
++class ReservationTests(unittest.TestCase):
++    def setUp(self):
++        self.conn = db.connect()
++
++    def tearDown(self):
++        self.conn.close()
++
++    def test_reserve_returns_active_reservation(self):
++        rid = reservations.reserve_book(self.conn, "b1", "m1")
++        row = self.conn.execute(
++            "SELECT book_id, member_id, active FROM reservations WHERE id = ?", (rid,)
++        ).fetchone()
++        self.assertEqual(row, ("b1", "m1", 1))
++
++    def test_second_reservation_for_same_book_fails(self):
++        reservations.reserve_book(self.conn, "b1", "m1")
++        with self.assertRaises(ReservationError):
++            reservations.reserve_book(self.conn, "b1", "m2")
++
++    def test_same_member_cannot_reserve_twice(self):
++        reservations.reserve_book(self.conn, "b1", "m1")
++        with self.assertRaises(ReservationError):
++            reservations.reserve_book(self.conn, "b1", "m1")
++
++    def test_different_books_can_be_reserved(self):
++        reservations.reserve_book(self.conn, "b1", "m1")
++        reservations.reserve_book(self.conn, "b2", "m1")
++
++    def test_book_can_be_reserved_again_after_cancel(self):
++        rid = reservations.reserve_book(self.conn, "b1", "m1")
++        reservations.cancel_reservation(self.conn, rid)
++        reservations.reserve_book(self.conn, "b1", "m2")
++
++    def test_cancel_twice_fails(self):
++        rid = reservations.reserve_book(self.conn, "b1", "m1")
++        reservations.cancel_reservation(self.conn, rid)
++        with self.assertRaisesRegex(ReservationError, "already cancelled"):
++            reservations.cancel_reservation(self.conn, rid)
++
++    def test_cancel_unknown_fails(self):
++        with self.assertRaisesRegex(ReservationError, "not found"):
++            reservations.cancel_reservation(self.conn, 999)
++
++    def test_invalid_ids_rejected(self):
++        for book_id, member_id in [("", "m1"), ("b1", ""), (None, "m1"), ("b1", "  ")]:
++            with self.assertRaises(ReservationError):
++                reservations.reserve_book(self.conn, book_id, member_id)
++
++
++class ConcurrentReservationTests(unittest.TestCase):
++    def test_only_one_concurrent_reservation_succeeds(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            path = os.path.join(tmp, "library.db")
++            db.connect(path).close()
++
++            workers = 8
++            barrier = threading.Barrier(workers)
++            results = []
++            lock = threading.Lock()
++
++            def attempt(member_id):
++                conn = db.connect(path)
++                conn.execute("PRAGMA busy_timeout = 5000")
++                try:
++                    barrier.wait()
++                    try:
++                        reservations.reserve_book(conn, "b1", member_id)
++                        outcome = "ok"
++                    except ReservationError:
++                        outcome = "rejected"
++                    with lock:
++                        results.append(outcome)
++                finally:
++                    conn.close()
++
++            threads = [threading.Thread(target=attempt, args=(f"m{i}",)) for i in range(workers)]
++            for t in threads:
++                t.start()
++            for t in threads:
++                t.join()
++
++            self.assertEqual(results.count("ok"), 1)
++            self.assertEqual(results.count("rejected"), workers - 1)
++            check = db.connect(path)
++            try:
++                active = check.execute(
++                    "SELECT COUNT(*) FROM reservations WHERE book_id = 'b1' AND active = 1"
++                ).fetchone()[0]
++            finally:
++                check.close()
++            self.assertEqual(active, 1)

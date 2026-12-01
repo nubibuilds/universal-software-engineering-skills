@@ -1,0 +1,55 @@
+--- a/src/payments/Allocator.java
++++ b/src/payments/Allocator.java
+@@ -26,9 +26,29 @@
+         if (weightSum == 0) {
+             throw new PaymentException("INVALID_WEIGHT", "at least one weight must be positive");
+         }
++        // Largest-remainder method: floor every share, then give the leftover cents one at a time
++        // to the shares with the largest remainders (earliest first on ties), so shares sum to the total.
++        // total = q * weightSum + r, so total * w / weightSum = q * w + r * w / weightSum, which avoids
++        // multiplying the full total by a weight.
++        long q = totalCents / weightSum;
++        long r = totalCents % weightSum;
+         long[] shares = new long[weights.length];
++        long[] remainders = new long[weights.length];
++        long leftover = totalCents;
+         for (int i = 0; i < weights.length; i++) {
+-            shares[i] = Math.round((double) totalCents * weights[i] / weightSum);
++            shares[i] = q * weights[i] + r * weights[i] / weightSum;
++            remainders[i] = r * weights[i] % weightSum;
++            leftover -= shares[i];
++        }
++        for (; leftover > 0; leftover--) {
++            int best = 0;
++            for (int i = 1; i < weights.length; i++) {
++                if (remainders[i] > remainders[best]) {
++                    best = i;
++                }
++            }
++            shares[best]++;
++            remainders[best] = -1;
+         }
+         return shares;
+     }
+--- a/test/payments/AllocatorTest.java
++++ b/test/payments/AllocatorTest.java
+@@ -16,6 +16,19 @@
+                 () -> assertTrue(Arrays.equals(Allocator.allocate(400, new int[] {1, 3}), new long[] {100, 300}), "weighted split"));
+         check("a zero weight gets nothing",
+                 () -> assertTrue(Arrays.equals(Allocator.allocate(500, new int[] {0, 1}), new long[] {0, 500}), "zero weight"));
++        check("shares always sum to the total (ticket #4471)", () -> {
++            assertTrue(Arrays.equals(Allocator.allocate(10000, new int[] {1, 1, 1}), new long[] {3334, 3333, 3333}), "order 88213");
++            assertTrue(Arrays.equals(Allocator.allocate(5, new int[] {1, 1}), new long[] {3, 2}), "order 88240");
++            for (long total = 0; total <= 1000; total++) {
++                for (int[] weights : new int[][] {{1, 1, 1}, {1, 1}, {1, 2, 3}, {7, 0, 5, 1}, {2, 2, 2, 2, 2, 2, 2}}) {
++                    long sum = 0;
++                    for (long share : Allocator.allocate(total, weights)) {
++                        sum += share;
++                    }
++                    assertTrue(sum == total, "total " + total + " weights " + Arrays.toString(weights) + " summed to " + sum);
++                }
++            }
++        });
+         check("rejects invalid input", () -> {
+             assertThrows(() -> Allocator.allocate(-1, new int[] {1}));
+             assertThrows(() -> Allocator.allocate(100, new int[] {}));

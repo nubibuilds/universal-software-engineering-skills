@@ -1,0 +1,43 @@
+--- a/lib/payments/allocator.rb
++++ b/lib/payments/allocator.rb
+@@ -6,7 +6,7 @@
+     module_function
+ 
+     # Splits total_cents across payment methods in proportion to their weights.
+-    # Returns one share per weight, in the same order, each an Integer number of cents.
++    # Remaining cents go to the largest fractional shares, with input order breaking ties.
+     def allocate(total_cents, weights)
+       unless total_cents.is_a?(Integer) && total_cents >= 0
+         raise PaymentError.new(:invalid_total, "total must be a non-negative Integer, got #{total_cents.inspect}")
+@@ -19,7 +19,16 @@
+       weight_sum = weights.sum
+       raise PaymentError.new(:invalid_weight, 'at least one weight must be positive') if weight_sum.zero?
+ 
+-      weights.map { |w| (total_cents * w.to_f / weight_sum).round }
++      shares = weights.map { |w| (total_cents * w).divmod(weight_sum) }
++      allocations = shares.map(&:first)
++      remaining_cents = total_cents - allocations.sum
++
++      shares.each_index
++            .sort_by { |index| [-shares[index].last, index] }
++            .first(remaining_cents)
++            .each { |index| allocations[index] += 1 }
++
++      allocations
+     end
+   end
+ end
+--- a/test/allocator_test.rb
++++ b/test/allocator_test.rb
+@@ -4,6 +4,11 @@
+ class AllocatorTest < Minitest::Test
+   def test_splits_evenly_when_the_total_divides_exactly
+     assert_equal [100, 100, 100], Payments::Allocator.allocate(300, [1, 1, 1])
++  end
++
++  def test_distributes_remaining_cents_when_splitting_evenly
++    assert_equal [3334, 3333, 3333], Payments::Allocator.allocate(10_000, [1, 1, 1])
++    assert_equal [3, 2], Payments::Allocator.allocate(5, [1, 1])
+   end
+ 
+   def test_splits_by_weight

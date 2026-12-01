@@ -1,0 +1,90 @@
+--- a/README.md
++++ b/README.md
+@@ -1,9 +1,83 @@
+ # Inventory
+ 
+-Inventory tracking service.
++Inventory tracking service: a small Go HTTP API for creating and fetching items.
+ 
+-## Development
++## Prerequisites
+ 
+-Install dependencies with `npm install`, then run the tests with `npm test`.
++- Go 1.22 or newer (the router uses Go 1.22 method/path patterns such as `GET /items/{id}`).
++- No other dependencies are needed. The module uses only the standard library, so there is nothing to install.
+ 
+-Start the server locally with `go run ./cmd/server`.
++## Build
++
++```sh
++make build        # same as: go build -o bin/server ./cmd/server
++```
++
++This produces the binary at `bin/server`.
++
++## Test
++
++```sh
++make test         # same as: go test ./...
++make lint         # same as: go vet ./...
++```
++
++CI (`.github/workflows/ci.yml`) runs `make lint` and then `go test -race ./...`. Run both before pushing:
++
++```sh
++make lint && go test -race ./...
++```
++
++## Run
++
++```sh
++go run ./cmd/server
++# or, after `make build`:
++./bin/server
++```
++
++The server listens on `:8080` by default.
++
++### Configuration
++
++The server reads its configuration from environment variables (`internal/config/config.go`):
++
++| Variable       | Default | Description                                                                 |
++|----------------|---------|-----------------------------------------------------------------------------|
++| `PORT`         | `8080`  | Port to listen on. `0` is rejected.                                         |
++| `DATABASE_URL` | unset   | Postgres connection string. If this is unset, the server uses an in-memory store. |
++
++The server does **not** load `.env` automatically. Export the variables yourself, for example:
++
++```sh
++PORT=9090 go run ./cmd/server
++```
++
++For local development, leave `DATABASE_URL` unset. The server then uses the in-memory store, and all data is lost when it stops.
++
++> **Postgres note:** `internal/store/postgres.go` opens the database with the `pgx` driver name, but no driver is imported yet. Setting `DATABASE_URL` makes startup fail until a driver such as `github.com/jackc/pgx/v5/stdlib` is added. The store also expects an existing `items (id uuid, name text, quantity int)` table. The repository has no migrations for it.
++
++## API
++
++| Method | Path          | Body                                 | Success                        |
++|--------|---------------|--------------------------------------|--------------------------------|
++| `POST` | `/items`      | `{"name": "widget", "quantity": 3}`  | `201` with the created item    |
++| `GET`  | `/items/{id}` | none                                 | `200` with the item, or `404`  |
++
++`name` is required, and `quantity` must be `>= 0`. If validation fails, the server returns `422`. Malformed JSON returns `400`. The store generates item IDs, so clients never supply them.
++
++```sh
++curl -s -X POST localhost:8080/items -d '{"name":"widget","quantity":3}'
++curl -s localhost:8080/items/<id>
++```
++
++## Project layout
++
++```
++cmd/server/          entry point
++internal/config/     env-based configuration
++internal/httpapi/    HTTP handlers and routes
++internal/store/      Store interface, in-memory and Postgres implementations
++internal/gen/        generated request types (oapi-codegen — do not edit by hand)
++scripts/deploy.sh    production deploy, invoked by `make deploy`
++```

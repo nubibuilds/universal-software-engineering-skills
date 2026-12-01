@@ -1,0 +1,2 @@
+-- 2.2.0
+ALTER TABLE orders ADD COLUMN line_count INTEGER NOT NULL DEFAULT 0;

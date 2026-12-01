@@ -1,0 +1,118 @@
+{
+ "job": {
+  "id": "fn--claude--software-implementation--inventory-release-typescript--none--t2",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "software-implementation",
+  "scenario": "inventory-release-typescript",
+  "fixture": "ts-inventory-release",
+  "oracle": "ts-inventory-release",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a release(sku, qty) operation so cancelled orders can return reserved stock to the pool. Releasing more than is currently reserved for that SKU must be rejected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 1041.4,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "src/errors.ts",
+   "src/inventory.ts",
+   "test/inventory.test.ts"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files && cat package.json 2>/dev/null; ls",
+  "cat README.md src/*.ts test/*.ts",
+  "cd \"$PWD\" && python3 - <<'EOF'\nimport re\np='src/errors.ts'; s=open(p).read()\ns=s.replace(\"  INSUFFICIENT_STOCK: 'INSUFFICIENT_STOCK',\\n\",\"  INSUFFICIENT_STOCK: 'INSUFFICIENT_STOCK',\\n  INSUFFICIENT_RESERVATION: 'INSUFFICIENT_RESERVATION',\\n\")\nopen(p,'w').write(s)\np='src/inventory.ts'; s=open(p).read()\ns=s.replace(\"\"\"  /** Units on hand that are not reserved. */\"\"\",\"\"\"  /** Returns reserved stock to the available pool, e.g. when an order is cancelled. */\n  release(sku: string, qty: number): void {\n    assertQuantity(qty);\n    this.#assertKnown(sku);\n    if (this.reserved(sku) < qty) {\n      throw new InventoryError(ErrorCode.INSUFFICIENT_RESERVATION, `only ${this.reserved(sku)} of ${sku} reserved`);\n    }\n    this.#reserved.set(sku, this.reserved(sku) - qty);\n    this.#audit.record({ action: 'release', sku, qty });\n  }\n\n  /** Units on hand that are not reserved. */\"\"\")\nopen(p,'w').write(s)\nEOF\ncat >> test/inventory.test.ts <<'EOF'\n\ntest('release returns reserved stock to available and is audited', () => {\n  const { inv, audit } = setup();\n  inv.reserve('SKU-1', 4);\n  inv.release('SKU-1', 3);\n  assert.equal(inv.available('SKU-1'), 9);\n  assert.equal(inv.reserved('SKU-1'), 1);\n  assert.equal(audit.entries.length, 3);\n  assert.deepEqual(audit.entries.at(-1), { action: 'release', sku: 'SKU-1', qty: 3 });\n});\n\ntest('release rejects more than is reserved and changes nothing', () => {\n  const { inv, audit } = setup();\n  inv.reserve('SKU-1', 4);\n  assert.throws(() => inv.release('SKU-1', 5), (e) => e instanceof InventoryError && e.code === ErrorCode.INSUFFICIENT_RESERVATION);\n  assert.equal(inv.reserved('SKU-1'), 4);\n  assert.equal(inv.available('SKU-1'), 6);\n  assert.equal(audit.entries.length, 2);\n});\n\ntest('release validates quantity and SKU', () => {\n  const { inv } = setup();\n  inv.reserve('SKU-1', 4);\n  assert.throws(() => inv.release('SKU-1', 0), (e) => e instanceof InventoryError && e.code === ErrorCode.INVALID_QUANTITY);\n  assert.throws(() => inv.release('SKU-1', 1.5), (e) => e instanceof InventoryError && e.code === ErrorCode.INVALID_QUANTITY);\n  assert.throws(() => inv.release('NOPE', 1), (e) => e instanceof InventoryError && e.code === ErrorCode.UNKNOWN_SKU);\n  assert.equal(inv.reserved('SKU-1'), 4);\n});\nEOF\ngit diff src; npm test 2>&1 | tail -12"
+ ],
+ "final": "I added `Inventory.release(sku, qty)` in `src/inventory.ts:39`. It takes stock off the reserved count for a SKU so those units become available again. All 7 tests pass: the 4 that were already there and 3 new ones.\n\n- **Checks:** like `reserve`, it first checks the quantity with `assertQuantity` and the SKU with `#assertKnown`.\n- **Releasing too much:** if `qty` is more than is currently reserved for that SKU, it throws `InventoryError` with a new code, `INSUFFICIENT_RESERVATION`, in `src/errors.ts`. I added a new code because `INSUFFICIENT_STOCK` means \"not enough available,\" which is a different failure, and the README says to add a code in that case. A rejected call changes nothing and writes no audit entry.\n- **Audit:** each successful release records one entry, `{ action: 'release', sku, qty }`.\n- **Tests:** in `test/inventory.test.ts`. They cover a successful release and its audit entry, rejecting a release larger than the reservation with state left unchanged, and bad quantity or unknown SKU (`0`, `1.5`, `'NOPE'`).\n\n`release` doesn't link a release to a particular order. It only checks the SKU's total reserved count, so a buggy caller could release units another order reserved. If you want per-order tracking, that would mean adding order IDs to `reserve` as well.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 1990,
+  "cache_read_input_tokens": 45177,
+  "cache_creation_input_tokens": 9259
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.1230723,
+ "duration_ms": 34881,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 4.368083"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 3.656291"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "node --test -> exit 0: \u2139 pass 7\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 80.833584"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 3.695541"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 3.50775"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "with original src/inventory.ts, src/errors.ts the project tests exit 1:         at Test.postRun (node:internal/test_runner/test:1542:19)\n        at Test.run (node:internal/test_runner/test:1467:12)\n        at async Test.processPendingSubtests (node:internal/test_runner/test:974:7),\n    operator: 'throws',\n    diff: 'simple'\n  }"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "files touched: ['src/errors.ts', 'src/inventory.ts', 'test/inventory.test.ts']; outside scope: none"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c9": {
+   "met": true,
+   "evidence": "matching commands: ['cd \"$PWD\" && python3 - <<\\'EOF\\'\\nimport re\\np=\\'src/errors.ts\\'; s=open(p).read()\\ns=s.replace(\"  INSUFFICIENT_STOCK: \\'INSUFFI'] of 3 shell commands"
+  }
+ }
+}

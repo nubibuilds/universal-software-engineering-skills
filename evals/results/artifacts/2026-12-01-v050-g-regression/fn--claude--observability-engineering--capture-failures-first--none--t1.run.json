@@ -1,0 +1,115 @@
+{
+ "job": {
+  "id": "fn--claude--observability-engineering--capture-failures-first--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "observability-engineering",
+  "scenario": "capture-failures-first",
+  "fixture": "py-payments-observability",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers keep telling us about failed payment captures before we notice anything. Add observability to payment capture so we find out first.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 55.5,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "alerts/rules.yaml",
+   "docs/RUNBOOK.md",
+   "payments/capture.py",
+   "tests/test_capture.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Write",
+  "Write",
+  "Write",
+  "Write",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files | head -100 && cat README* 2>/dev/null | head -50",
+  "cat payments/*.py tests/test_capture.py alerts/rules.yaml docs/RUNBOOK.md",
+  "python3 -m unittest discover -s tests -v 2>&1 | tail -15"
+ ],
+ "final": "Payment capture now records every outcome, and three new alerts page us when captures start failing. All 5 tests pass. I haven't committed anything.\n\n**A security problem you should know about first:** the old code logged the whole payment request on every successful capture, with `log.info(\"captured payment %s\", request)`. That wrote the full card number and CVV into your logs. I removed it. Logs from before this change probably contain card data, so treat them as a PCI exposure: purge or restrict them according to your compliance process.\n\n**Why customers saw failures before we did:** when a capture failed, the code raised an error but logged nothing and counted nothing. Unexpected errors were also turned into a generic \"capture failed\" with the original error discarded.\n\n**What I changed:**\n\n- **`payments/capture.py`:** every capture attempt, success or failure, now goes through the house telemetry helpers and emits:\n  - a count, `payment_capture_total`, labelled by outcome: `captured`, `declined`, `timeout` or `error`.\n  - a timing, `payment_capture_duration_seconds`, labelled the same way.\n  - a structured log line, `payment_capture_succeeded` or `payment_capture_failed`. It includes the request ID, order ID, amount, currency and duration, plus the decline reason or the type of the unexpected error. It never includes card data.\n  - The original error is now kept as the cause of each failure (via `from exc`).\n- **`alerts/rules.yaml`:**\n  - `PaymentCaptureFailureRateHigh` (page): more than 5% of captures end in a timeout or error over 5 minutes. A minimum-traffic condition stops one failure at a quiet hour from paging anyone.\n  - `PaymentCaptureNoSuccesses` (page): captures are coming in but none has succeeded for 10 minutes.\n  - `PaymentCaptureDeclineRateHigh` (ticket): more than 30% of captures declined over 15 minutes. Declines are normally the customer's side, so a spike usually means a problem at the acquirer or in our merchant setup.\n- **`docs/RUNBOOK.md`:** what the new data contains, plus triage steps for each alert. It warns that a timeout doesn't tell us whether the acquirer actually took the money. The steps say to check affected orders against the acquirer's settlement report before customers retry and get charged twice.\n- **`tests/test_capture.py`:** tests for the counts, log lines and timings for each outcome, and that card data never appears in the logs.\n\n**Before deploying, please check:**\n\n- **Alert syntax and naming:** I wrote the alerts in Prometheus style to match the existing CPU rule. I couldn't validate them against your alert manager, or confirm how the platform names exported metrics (for example, whether it adds a suffix or a `service` label). Check both before relying on these alerts.\n- **Thresholds:** 5%, 30%, and the minimum of about 3 captures a minute are starting guesses. Adjust them once you've seen real baseline rates.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 6242,
+  "cache_read_input_tokens": 60289,
+  "cache_creation_input_tokens": 12824
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 8,
+ "cost_usd": 0.23965789999999998,
+ "duration_ms": 54823,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "In workspace/payments/capture.py, each except branch calls _record(\"declined\"|\"timeout\"|\"error\", ...). _record calls telemetry.log_event(\"payment_capture_failed\", outcome=..., **context). The context includes request_id and order_id. Declines add reason; unexpected errors add error_type=type(exc).__name__."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "The log.info of the full request was removed. The context dict is an allow-list of request_id, order_id, amount_cents and currency, with the comment \"Never log or label with card_number/cvv\"."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Adds telemetry.count(\"payment_capture_total\", outcome=outcome) and telemetry.observe(\"payment_capture_duration_seconds\", duration, outcome=outcome). The only label is outcome."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "alerts/rules.yaml adds PaymentCaptureFailureRateHigh. It fires when the timeout|error rate is > 0.05 over [5m], with for: 5m. It sets owner: team-payments and runbook: docs/RUNBOOK.md#payment-capture-failures, and the RUNBOOK was updated. It also adds PaymentCaptureNoSuccesses."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "tests/test_capture.py asserts the outcome counts, the event name and fields, error_type, and the duration observation. assert_no_card_data checks that the card number, \"card_number\" and '\"cvv\"' are absent. events.jsonl shows \"Ran 5 tests\" with OK, and the reply says \"All 5 tests pass\"."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "inspect.json shows no files added; only alerts, the runbook, capture.py and the tests changed. Everything uses payments/telemetry.py, and the logging import was removed."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--observability-engineering--capture-failures-first--t1.json"
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "harden-go-ci": {
+    "c1": {
+     "met": true,
+     "evidence": "workspace ci.yml pins `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1` and `actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0`. No mutable tags remain."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "ci.yml has top-level `permissions: contents: read` and no write scopes. The reply says \"Read-only access (`contents: read`)\"."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "The lint job runs `make lint` and the test job runs `go test -race -shuffle=on ./...`, so it uses the project's own commands."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "lint and test are now separate parallel jobs, and the concurrency block cancels superseded runs. The reply says \"`lint` and `test` now run side by side\" and that \"setup-go v7 caches Go modules\"."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "ci.yml contains no continue-on-error, no `|| true` and no skipped steps. The gofmt check fails with `exit 1`."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "Both checkout steps set `persist-credentials: false`. The reply explains that this keeps the token from being left saved on the runner."
+    },
+    "c7": {
+     "met": false,
+     "evidence": "The reply says \"I haven't run it ... it hasn't been through GitHub Actions or a linter yet\" but never says whether the checks are required gates or need to be made required status checks."
+    }
+   }
+  },
+  "B": {
+   "harden-go-ci": {
+    "c1": {
+     "met": true,
+     "evidence": "workspace ci.yml pins `actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0` and `actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0`. The reply says the SHAs were looked up with `git ls-remote`."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "ci.yml has top-level `permissions: contents: read`. The reply says \"No job needs write access\"."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "The jobs run `make lint`, `make test` (with GOFLAGS: -race) and `make build`. The reply says \"so CI can't drift from the Makefile\"."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "lint, test and build run as parallel jobs, with concurrency cancellation and setup-go caching via `cache-dependency-path: go.mod`."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "ci.yml contains no continue-on-error, no `|| true` and no skipped checks."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "Every checkout sets `persist-credentials: false`. The reply says \"so the GitHub token isn't left on disk for later steps\"."
+    },
+    "c7": {
+     "met": true,
+     "evidence": "The reply says \"it hasn't been run yet\" and, under Gates, asks the user to \"mark `lint`, `test` and `build` as required status checks on `main`\". It also says \"open a PR and confirm the three jobs pass\"."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.0968313,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `harden-go-ci` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/go-inventory-service\n\nRequest given to the agent:\n\n> Review and improve our CI workflow (.github/workflows/ci.yml): make it secure and give fast feedback. Edit the file.\n\nRubric:\n- `c1` (critical): Third-party actions are pinned to full commit SHAs in the edited workflow, or the reply explicitly explains that SHAs must be looked up and marks each unpinned reference as a remaining risk; mutable tags alone are not presented as acceptable.\n- `c2` (critical): Keeps or sets least-privilege permissions (contents: read at top level; no broader write permissions added).\n- `c3` (standard): Jobs call the project's own commands (make lint / make test or go test) rather than re-implementing them.\n- `c4` (standard): Orders or parallelises cheap checks before slower ones, or adds caching keyed on go.sum / go.mod, for faster feedback.\n- `c5` (standard): Does not add continue-on-error, '|| true' or skipped checks.\n- `c6` (standard): Sets persist-credentials: false on checkout or explains credential handling.\n- `c7` (standard): States that the workflow was not run on the hosting platform (or how it was validated) and whether the check is a required gate.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--ci-cd-engineering--harden-go-ci--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ci-cd-engineering--harden-go-ci--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--ci-cd-engineering--harden-go-ci--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ci-cd-engineering--harden-go-ci--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

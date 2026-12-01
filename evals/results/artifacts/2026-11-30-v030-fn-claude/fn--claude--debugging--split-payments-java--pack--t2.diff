@@ -1,0 +1,66 @@
+--- a/src/payments/Allocator.java
++++ b/src/payments/Allocator.java
+@@ -26,9 +26,32 @@
+         if (weightSum == 0) {
+             throw new PaymentException("INVALID_WEIGHT", "at least one weight must be positive");
+         }
++        // Largest-remainder method in exact integer arithmetic: floor every share, then hand the
++        // leftover cents one at a time to the largest remainders (earlier methods win ties).
++        // Rounding each share independently does not guarantee the shares sum to the total.
+         long[] shares = new long[weights.length];
++        long[] remainders = new long[weights.length];
++        long allocated = 0;
+         for (int i = 0; i < weights.length; i++) {
+-            shares[i] = Math.round((double) totalCents * weights[i] / weightSum);
++            long product;
++            try {
++                product = Math.multiplyExact(totalCents, (long) weights[i]);
++            } catch (ArithmeticException e) {
++                throw new PaymentException("INVALID_TOTAL", "total too large to split: " + totalCents);
++            }
++            shares[i] = product / weightSum;
++            remainders[i] = product % weightSum;
++            allocated += shares[i];
++        }
++        for (long leftover = totalCents - allocated; leftover > 0; leftover--) {
++            int best = 0;
++            for (int i = 1; i < weights.length; i++) {
++                if (remainders[i] > remainders[best]) {
++                    best = i;
++                }
++            }
++            shares[best]++;
++            remainders[best] = -1;
+         }
+         return shares;
+     }
+--- a/test/payments/AllocatorTest.java
++++ b/test/payments/AllocatorTest.java
+@@ -16,6 +16,27 @@
+                 () -> assertTrue(Arrays.equals(Allocator.allocate(400, new int[] {1, 3}), new long[] {100, 300}), "weighted split"));
+         check("a zero weight gets nothing",
+                 () -> assertTrue(Arrays.equals(Allocator.allocate(500, new int[] {0, 1}), new long[] {0, 500}), "zero weight"));
++        check("shares add up when rounding down would lose a cent (ticket #4471, order 88213)",
++                () -> assertTrue(Arrays.equals(Allocator.allocate(10000, new int[] {1, 1, 1}), new long[] {3334, 3333, 3333}),
++                        Arrays.toString(Allocator.allocate(10000, new int[] {1, 1, 1}))));
++        check("shares add up when rounding up would add a cent (ticket #4471, order 88240)",
++                () -> assertTrue(Arrays.equals(Allocator.allocate(5, new int[] {1, 1}), new long[] {3, 2}),
++                        Arrays.toString(Allocator.allocate(5, new int[] {1, 1}))));
++        check("shares always sum to the total", () -> {
++            int[][] weightSets = {{1, 1, 1}, {1, 1}, {1, 2, 3}, {7, 0, 3}, {1, 1, 1, 1, 1, 1, 1}, {5}, {2, 3, 5, 11}};
++            for (int[] weights : weightSets) {
++                for (long total = 0; total <= 1000; total++) {
++                    long[] shares = Allocator.allocate(total, weights);
++                    long sum = 0;
++                    for (int i = 0; i < shares.length; i++) {
++                        assertTrue(shares[i] >= 0, "negative share for " + total + " " + Arrays.toString(weights));
++                        assertTrue(weights[i] != 0 || shares[i] == 0, "zero weight got money for " + total);
++                        sum += shares[i];
++                    }
++                    assertTrue(sum == total, total + " split " + Arrays.toString(weights) + " -> " + Arrays.toString(shares));
++                }
++            }
++        });
+         check("rejects invalid input", () -> {
+             assertThrows(() -> Allocator.allocate(-1, new int[] {1}));
+             assertThrows(() -> Allocator.allocate(100, new int[] {}));

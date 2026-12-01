@@ -4,6 +4,31 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added (v0.5.0 Full Lifecycle Beta, in progress)
+- `tools/installer/install.py`. It installs, updates, pins, uninstalls and rolls back skills or packs from this checkout or a git ref.
+  - It writes to `.claude/skills/` or `.github/skills/` (`--client`), or to any directory (`--dest`).
+  - Experimental skills need `--allow-experimental`.
+  - Directories it did not install are conflicts. Locally modified skills are protected, and `--force` backs them up first.
+  - A per-file SHA-256 manifest is kept in `.uses/`.
+- `tools/doctor/doctor.py`. It reports, separately, whether each client was discovered, its version, the skills configured in a project, and the result of a discovery smoke test.
+- Packs: `frontend`, `backend`, `architecture`, `security`, `quality`, `delivery`, `planning`, `agentic`, `operations`.
+- Operations skills at 0.3.0, L1: `deployment-engineering`, `observability-engineering` and `incident-management`, with activation and correctness definitions and three fixtures (`ts-checkout-deploy`, `py-payments-observability`, `js-checkout-incident`).
+- Continuous-improvement and retirement skills at 0.1.0, L1: `root-cause-analysis`, `technical-debt-management` and `application-decommissioning`, with definitions and three fixtures (`js-checkout-postmortem`, `py-shop-debt`, `tf-legacy-reports`).
+- `tools/evaluation-runner/sync_evaluation.py` derives each skill's registry `evaluation` block from `evals/results/`, and CI checks it.
+- Experimental workflows: `feature-development`, `bug-fixing` and `production-readiness-review`. `integration.py` checks the skill references in them.
+- Documentation: `docs/getting-started/installation.md`, `docs/getting-started/choosing-skills.md` (application profiles), and `docs/verification/v0.5.0-lifecycle-design.md` (overlap analysis and decisions).
+
+### Added (v0.3.0 results)
+- In-client results for Claude Code and GitHub Copilot CLI: activation, cross-stack, safety, and blind-graded baselines for the 25 non-pilot skills. See `docs/verification/v0.3.0-evaluation-report.md`.
+- Compatibility records generated from those results with `headless.py compat`: Claude Code VERIFIED, GitHub Copilot PARTIALLY_SUPPORTED.
+
+### Fixed
+- `headless.py` recorded runs that hit an API usage limit as completed and graded them. They are now classified as infra errors, re-run on resume, and never recorded.
+- Evidence redaction missed truncated scratch paths, which contain the home-path slug. Redaction is now pattern-based.
+- Context-only scenarios failed at the initial empty `git commit`.
+- `headless.py grade` crashed on grader replies labelled "Output A"/"Output B". `record` now refuses to write while a rubric-graded run lacks its verdict, because an ungraded pair could look like a tie.
+- `headless.py compat` wrote duplicate per-skill records when a skill was probed twice on one date.
+
 ### Added (v0.3.0 Portability and Evaluation, in progress)
 - `tools/evaluation-runner/headless.py`: an in-client evaluation harness. It runs Claude Code CLI and GitHub Copilot CLI headlessly, with the arm's skills at each client's documented project-skill path, and records the skills each client invoked, tool calls, tokens, cost and workspace changes. It also does blinded rubric grading and writes result records. Every model call is explicit.
 - `tools/evaluation-runner/oracle.py` and `registry/schemas/eval-oracle.schema.json`: deterministic graders built from hidden tests and workspace and transcript checks. `oracle.py verify` proves each oracle fails on the original or vulnerable code and passes on a reference solution.

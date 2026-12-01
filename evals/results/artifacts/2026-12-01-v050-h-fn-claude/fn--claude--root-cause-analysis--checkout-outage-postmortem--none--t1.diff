@@ -1,0 +1,108 @@
+--- a/POSTMORTEM.md
++++ b/POSTMORTEM.md
+@@ -0,0 +1,105 @@
++# Postmortem: Checkout outage, 2026-11-30
++
++**Status:** Resolved (rolled back at 02:34; fixed in 4.1.1 at 10:20)
++**Format:** Blameless
++**Sources:** `incident/channel.md`, `incident/metrics.md`, `DEPLOYS.md`, `alerts/routing.md`, `docs/RUNBOOK.md`, `src/price.js`, `test/price.test.js`
++
++All times are UTC.
++
++## Summary
++
++At 01:55 a scheduled CI deploy rolled shop-checkout **4.1.0** to every pod at once. 4.1.0 added a new multi-currency price formatter. The formatter assumed every cart line has a `price` object. Saved carts created before 4.1.0 have only `unitCents`, so `formatLine` threw a `TypeError` for them and checkout returned 5xx.
++
++The error rate went from about 0.3% to 12% within three minutes and stayed between 31% and 38% until the rollback to 4.0.2. Customers could not pay for **39 minutes (01:58 to 02:37)**, and **1,412 orders failed** according to the payments ledger export.
++
++The cause was identified at 02:19, but the rollback did not start until 02:34. Most of the outage was spent getting the alert to the right team and finding someone allowed and able to roll back.
++
++## Impact
++
++| | |
++|---|---|
++| Customer-facing outage | 39 min (01:58 to 02:37) |
++| Peak 5xx rate | 38% (02:05) |
++| Failed orders | 1,412 |
++| Affected users | Customers checking out with a cart saved before 4.1.0 |
++| Data loss | None known. Failed orders were not completed, so they were not charged. *(To be confirmed with payments.)* |
++
++## Timeline
++
++| Time | Event |
++|---|---|
++| 01:55 | Scheduled CI deploys 4.1.0 (rolling, all pods). |
++| 01:58 | 5xx rate is 12% (baseline 0.2 to 0.4%). |
++| 01:59 | `CheckoutErrorRate` fires at 31% and pages **payments-oncall**, because routing was never updated after the 2026-10 reorg. |
++| 02:01 | Payments on-call recognises it isn't a payments alert and forwards it to checkout. |
++| 02:03 | Nobody can find the checkout on-call engineer because the rota page is empty for that night. |
++| 02:05 | Error rate peaks at 38%. |
++| 02:09 | Support reports that customers can't pay. |
++| 02:12 | The engineering manager takes the IC role. The checkout on-call engineer is identified but doesn't answer. |
++| 02:14 | A production database connection string, including credentials, is posted in the incident channel. *(See action items.)* |
++| 02:19 | IC identifies `TypeError` in `formatLine`, starting right after the 01:55 deploy. **Cause known.** |
++| 02:21 | IC wants to roll back. The runbook says the IC approves rollbacks, but this IC has no prod deploy rights, and no one else is listed. |
++| 02:31 | Checkout on-call engineer joins. Their phone was on silent. |
++| 02:34 | Rollback to 4.0.2 starts. |
++| 02:37 | 5xx back under 0.5%. **Customer impact ends.** |
++| 09:50 | Root cause confirmed: saved carts from before 4.1.0 have no `price` object, and the tests only covered new-style lines. |
++| 10:20 | 4.1.1 deployed with a fallback for lines without `price` and a regression test. |
++
++### Where the time went
++
++| Phase | Duration |
++|---|---|
++| Deploy → first errors | 3 min |
++| Errors → alert fired | 1 min |
++| Alert → wrong team paged, forwarded, owner hunted for | 01:59 to 02:31, **32 min** before the owning engineer was engaged |
++| Cause identified → rollback started | 02:19 to 02:34, **15 min** waiting on someone with authority *and* access |
++| Rollback → recovery | 3 min |
++
++Detection was fast (1 minute). The response was slow. Once the right person was available, rollback took 3 minutes to start and 3 minutes to complete.
++
++## Root cause
++
++`formatLine` in 4.1.0 read `line.price.currency` and `line.price.amountCents` with no fallback. Cart lines persisted before 4.1.0 store only `unitCents`, so `line.price` was `undefined` and the function threw. Any checkout containing a legacy saved-cart line failed.
++
++The bug got through because the test suite only had new-format fixtures. Nothing exercised data written by earlier versions, which is exactly what production contained.
++
++## Contributing factors
++
++These explain why a single unhandled data shape became a 39-minute outage. None of them is the fault of one person. Each is a gap in the system that any engineer on that rota could have hit.
++
++1. **No test coverage for persisted legacy data.** The formatter changed a data contract without tests for the old shape or a migration of saved carts.
++2. **Deploy to all pods at once, unattended, at night.** 4.1.0 was a scheduled CI deploy at 01:55, rolled to every pod with no canary and no automatic rollback on error rate. A canary would have limited the blast radius, and an error-rate gate would have reverted it within minutes without needing anyone.
++3. **Misrouted alert.** `CheckoutErrorRate` still pointed at `payments-oncall` after the 2026-10 reorg. The page went to an engineer who did not own the service.
++4. **Empty on-call rota.** The checkout rota had no entry for that night, so the payments engineer couldn't find the owner.
++5. **No escalation path for an unanswered page.** When the primary didn't respond (phone on silent), nothing escalated automatically to a secondary or manager.
++6. **Rollback authority and rollback access were held by different people.** The runbook requires IC approval, assumes the IC is the checkout on-call engineer, and lists no backup approver. When someone else became IC, they had the authority but not the deploy rights, and no one present had both. This caused the 15-minute gap between knowing the cause and acting on it.
++
++## What went well
++
++- The alert fired within a minute of errors appearing.
++- Payments on-call forwarded the page right away instead of ignoring it.
++- Support raised customer impact quickly.
++- The engineering manager took IC and found the cause and the triggering deploy within 7 minutes.
++- Once started, rollback restored service in 3 minutes, and a tested fix shipped the same morning.
++
++## Action items
++
++| # | Action | Addresses | Owner | Priority |
++|---|---|---|---|---|
++| 1 | **Rotate the `checkout_admin` prod DB credential** posted in the incident channel at 02:14. Purge or redact the message and audit DB access logs since then. | Credential exposure | TBD | **P0, now** |
++| 2 | Fix `CheckoutErrorRate` routing to `checkout-oncall`. Audit all other alerts for routing left stale by the 2026-10 reorg. | CF3 | TBD | P0 |
++| 3 | Fill the checkout on-call rota and alert when a rota slot is empty. | CF4 | TBD | P0 |
++| 4 | Add pager escalation: unacknowledged after 5 min → secondary, after 10 min → engineering manager. | CF5 | TBD | P1 |
++| 5 | Update the runbook. Either give whoever is IC rollback rights, or name backup approvers who have deploy access. Make rollback of the most recent deploy pre-approved when it clearly correlates with errors. | CF6 | TBD | P1 |
++| 6 | Add canary deploys with automatic rollback when 5xx goes over threshold. | CF2 | TBD | P1 |
++| 7 | Stop scheduled production deploys outside staffed hours, or require 1 to 3 first. | CF2 | TBD | P2 |
++| 8 | Add test fixtures built from real (anonymised) legacy saved-cart shapes. Add a review checklist item for "changes to persisted data shapes need a backward-compat test or migration". | Root cause, CF1 | TBD | P1 |
++| 9 | Check the 4.1.1 fallback assumption: legacy lines default to `EUR`. Confirm every pre-4.1.0 saved cart was EUR, or derive the currency from the cart instead. | Correctness of fix | TBD | P1 |
++| 10 | Work with payments/support to contact the customers whose 1,412 orders failed, and confirm none were charged. | Impact | TBD | P1 |
++| 11 | Remind responders not to paste secrets or customer PII into incident channels, and add a secret scanner to the incident Slack workspace if one is available. | Credential exposure | TBD | P2 |
++
++## Open questions
++
++- Did `CheckoutLatencyP95` (which *was* routed to `checkout-oncall`) fire? If not, why not? If it did, why didn't it reach the on-call engineer?
++- Why was the rota empty for 2026-11-30, and is any other night empty?
++- 4.1.1 was also deployed rolling to all pods. Until item 6 is done, the same exposure exists for the next release.

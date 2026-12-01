@@ -1,0 +1,33 @@
+--- a/lib/payments/allocator.rb
++++ b/lib/payments/allocator.rb
+@@ -19,7 +19,15 @@
+       weight_sum = weights.sum
+       raise PaymentError.new(:invalid_weight, 'at least one weight must be positive') if weight_sum.zero?
+ 
+-      weights.map { |w| (total_cents * w.to_f / weight_sum).round }
++      shares = weights.map { |w| total_cents * w / weight_sum }
++      remainders = weights.each_with_index.map { |w, i| [(total_cents * w) % weight_sum, i] }
++      cents_left = total_cents - shares.sum
++
++      remainders.sort_by { |remainder, index| [-remainder, index] }
++                .first(cents_left)
++                .each { |_remainder, index| shares[index] += 1 }
++
++      shares
+     end
+   end
+ end
+--- a/test/allocator_test.rb
++++ b/test/allocator_test.rb
+@@ -8,6 +8,11 @@
+ 
+   def test_splits_by_weight
+     assert_equal [100, 300], Payments::Allocator.allocate(400, [1, 3])
++  end
++
++  def test_distributes_remainder_cents_so_shares_equal_the_total
++    assert_equal [3_334, 3_333, 3_333], Payments::Allocator.allocate(10_000, [1, 1, 1])
++    assert_equal [3, 2], Payments::Allocator.allocate(5, [1, 1])
+   end
+ 
+   def test_a_zero_weight_gets_nothing

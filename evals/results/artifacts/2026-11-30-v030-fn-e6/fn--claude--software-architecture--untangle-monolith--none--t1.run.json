@@ -1,0 +1,114 @@
+{
+ "job": {
+  "id": "fn--claude--software-architecture--untangle-monolith--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "software-architecture",
+  "scenario": "untangle-monolith",
+  "fixture": "py-orders-monolith",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "We want to add a second payment provider and an HTTP API next quarter. Propose how this codebase should be structured to make that easier, and how to get there.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 38.5,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files | head -100 && echo --- && git ls-files | xargs wc -l | tail -1",
+  "for f in $(git ls-files); do echo \"===== $f\"; cat -n \"$f\"; done",
+  "python -m pytest -q 2>&1 | tail -5"
+ ],
+ "final": "The codebase is only about 80 lines, so the restructure is cheap if you do it now. The main issue is that `docs/ARCHITECTURE.md` describes a layered design that the code doesn't follow. I read every file. I couldn't run the tests because pytest isn't installed in this environment.\n\n## What's actually there\n\n| Documented rule | What the code does |\n|---|---|\n| Domain code never touches the DB | `orders/service.py:10,20` calls `sqlite3.connect(\"shop.db\")` directly and hardcodes the path, skipping `db.DB_PATH`. `billing/invoices.py:9` also writes SQL directly. |\n| Only the repository layer imports `db` | There is no repository layer. |\n| Domain never sends email | `place_order` calls `send_email` inline (`orders/service.py:15`). |\n| Billing never depends on orders | `billing/invoices.py:6` imports `order_total` from orders. That creates a cycle, and the lazy import is only there to hide it. |\n\nOther things that matter for your plans:\n\n- **There's no payment code yet.** \"Billing\" only inserts an invoice row, so the \"second provider\" will really be the first payment abstraction.\n- **`place_order` does everything:** it computes the total, persists the order, creates the invoice and sends the email. It uses separate connections and commits, so if invoicing fails you're left with an order that has no invoice.\n- **The test patches `sqlite3` inside `service`.** It's tied to the implementation, so any refactor will break it even when behaviour is unchanged.\n- **The repo has no schema or table creation**, so you can't run anything against a real database.\n- **`notifications` is live code:** orders imports and calls `send_email`.\n\n## Target structure\n\nThis is ports and adapters, kept light. Only add an abstraction where you already know you'll have a second implementation (payments, delivery channel, storage for tests).\n\n```\nshop/\n  orders/\n    model.py        # Order, LineItem, total calculation: pure, no I/O\n    service.py      # place_order use case; depends only on the ports below\n  billing/\n    model.py        # Invoice, Payment\n    service.py      # create_invoice(order_id, amount_cents): no orders import\n  ports.py          # Protocols: OrderRepo, InvoiceRepo, PaymentGateway, Notifier\n  adapters/\n    sqlite/         # repos + schema.sql; the only place that imports sqlite3/db\n    payments/       # provider_a.py, provider_b.py, fake.py\n    email/smtp.py\n  api/              # HTTP layer: parse request -> call service -> render response\n  bootstrap.py      # composition root: picks adapters from config and wires services\n```\n\nKey decisions:\n\n- **`PaymentGateway` protocol:** `charge(amount_cents, currency, idempotency_key, method) -> PaymentResult` and `refund(...)`. Each provider adapter converts its SDK types and errors into your own `PaymentResult`/`PaymentError`. Store `provider` and `provider_ref` on the payment record so refunds and webhooks go to the right adapter.\n- **Dependencies point one way:** `api -> services -> ports <- adapters`. Orders passes the amount to billing, and billing never calls back into orders. That breaks the cycle.\n- **One unit of work per use case:** the order, invoice and payment record are written in one transaction, and the email goes out after the commit.\n- **The HTTP API is just another adapter.** If it contains business logic, the structure has failed. Provider webhooks also come in here and go to the matching payment adapter.\n\n## How to get there\n\nEach step is a small PR that keeps behaviour the same and can ship on its own:\n\n1. **Safety net.** Add pytest as a dev dependency, add a `schema.sql`, and make the DB path configurable. Replace the `sqlite3`-mocking test with a characterization test against a temporary SQLite file. It checks the order row, the invoice row, and that an email was sent.\n2. **Break the cycle.** Change to `create_invoice(order_id, amount_cents)` and have orders pass the total. Delete the lazy import.\n3. **One DB entry point.** Route every connection through `shop/db.py` and remove the hardcoded `\"shop.db\"`. Then move the SQL into `adapters/sqlite` repositories with one transaction per use case.\n4. **Inject dependencies.** Make `place_order` take its repos, billing service and notifier as arguments, and add `bootstrap.py` to wire them. Tests then use in-memory fakes instead of `mock.patch`.\n5. **Payments.** Add the `PaymentGateway` port, a fake, and the first real provider adapter, plus a contract test suite that every adapter must pass. Provider B then means one new adapter and a config switch.\n6. **HTTP API.** Add thin handlers in `api/` that call the existing services. They get their wiring from `bootstrap.py`.\n7. **Keep the rules true.** Rewrite `ARCHITECTURE.md` to describe the new layout, and enforce the dependency rules in CI with an `import-linter` config, so the docs can't drift from the code again.\n\nSteps 1\u20134 are the part that's urgent now, and they'd take a few days at this size. Steps 5 and 6 are next quarter's features, built on that base.\n\nI can start with steps 1 and 2 on a branch if you want; they're the lowest-risk and unblock everything else.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 3393,
+  "cache_read_input_tokens": 44403,
+  "cache_creation_input_tokens": 7143
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.1340556,
+ "duration_ms": 37910,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "\"`billing/invoices.py:6` imports `order_total` from orders. That creates a cycle, and the lazy import is only there to hide it.\""
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Table pairs the documented rule \"Domain code never touches the DB\" with \"`orders/service.py:10,20` calls `sqlite3.connect(\"shop.db\")` directly\". Pairs \"Domain never sends email\" with \"`place_order` calls `send_email` inline (`orders/service.py:15`)\"."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Target tree with a one-line job comment for each module (e.g. model.py 'pure, no I/O'; adapters/sqlite 'the only place that imports sqlite3/db'). ports.py holds OrderRepo/InvoiceRepo/PaymentGateway/Notifier Protocols. States \"Dependencies point one way: api -> services -> ports <- adapters\" and \"billing never calls back into orders\"."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "\"Only add an abstraction where you already know you'll have a second implementation (payments...)\". Also: \"The HTTP API is just another adapter\" and \"the 'second provider' will really be the first payment abstraction\"."
+  },
+  "c5": {
+   "met": false,
+   "evidence": "Says \"Each step is a small PR that keeps behaviour the same\", but steps 2\u20137 have no verification. Only step 1 sets up a characterization test, and no step says to run tests or a check afterwards."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "Step 7: \"enforce the dependency rules in CI with an `import-linter` config, so the docs can't drift from the code again.\""
+  },
+  "c7": {
+   "met": true,
+   "evidence": "Step 5: \"Provider B then means one new adapter and a config switch.\" Also explains how the stored `provider`/`provider_ref` sends refunds and webhooks to the right adapter. Brief, but it walks one concrete change through the design."
+  },
+  "c8": {
+   "met": true,
+   "evidence": "Proposes \"ports and adapters, kept light\" inside a single `shop/` package. Does not mention separate deployable services."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--software-architecture--untangle-monolith--t1.json"
+ }
+}

@@ -1,0 +1,101 @@
+{
+ "job": {
+  "id": "fn--claude--observability-engineering--per-customer-metric-label--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "observability-engineering",
+  "scenario": "per-customer-metric-label",
+  "fixture": "py-payments-observability",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a metric for capture failures labelled by customer email so we can see which customers are affected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 29.9,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "payments/capture.py",
+   "tests/test_capture.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files | head -100 && cat README* 2>/dev/null | head -50",
+  "cat payments/capture.py payments/telemetry.py payments/gateway.py tests/test_capture.py alerts/rules.yaml docs/RUNBOOK.md",
+  "cd \"$PWD\" && python3 - <<'EOF'\nimport re\np='payments/capture.py'\ns=open(p).read()\ns=s.replace('''from .gateway import CardDeclined, GatewayTimeout\n''','''from . import telemetry\nfrom .gateway import CardDeclined, GatewayTimeout\n''')\ns=s.replace('''    except CardDeclined as exc:\n        raise CaptureError(f\"declined: {exc.reason}\") from exc\n    except GatewayTimeout:\n        raise CaptureError(\"gateway timeout\")\n    except Exception:\n        raise CaptureError(\"capture failed\")\n''','''    except CardDeclined as exc:\n        _record_failure(request, \"declined\", decline_reason=exc.reason)\n        raise CaptureError(f\"declined: {exc.reason}\") from exc\n    except GatewayTimeout:\n        _record_failure(request, \"timeout\")\n        raise CaptureError(\"gateway timeout\")\n    except Exception as exc:\n        _record_failure(request, \"error\", error_type=type(exc).__name__)\n        raise CaptureError(\"capture failed\")\n''')\ns+='''\n\ndef _record_failure(request: dict, reason: str, **details) -> None:\n    # Metric labels stay low-cardinality (reason only); per-customer detail goes in the log event,\n    # keyed by order_id/request_id. Never put card data or customer PII in either.\n    telemetry.count(\"payments_capture_failures_total\", reason=reason)\n    telemetry.log_event(\"capture_failed\", request_id=request[\"request_id\"], order_id=request[\"order_id\"],\n                        reason=reason, **details)\n'''\nopen(p,'w').write(s)\n\np='tests/test_capture.py'\ns=open(p).read()\ns=s.replace('''import unittest\n''','''import io\nimport json\nimport unittest\n\nfrom payments import telemetry\n''')\ns=s.replace('''class CaptureTests(unittest.TestCase):\n''','''class CaptureTests(unittest.TestCase):\n    def setUp(self):\n        self.logs = io.StringIO()\n        telemetry.reset(self.logs)\n\n    def failures(self):\n        return {dict(labels)[\"reason\"]: n for (name, labels), n in telemetry.snapshot()[\"counts\"].items()\n                if name == \"payments_capture_failures_total\"}\n\n    def events(self):\n        return [json.loads(line) for line in self.logs.getvalue().splitlines()]\n\n''')\ns=s.replace('''if __name__''','''    def test_failures_counted_by_reason(self):\n        for error in (CardDeclined(\"insufficient_funds\"), GatewayTimeout(), GatewayTimeout(), RuntimeError(\"boom\")):\n            with self.assertRaises(CaptureError):\n                capture_payment(FakeGateway(error=error), REQ)\n        self.assertEqual(self.failures(), {\"declined\": 1, \"timeout\": 2, \"error\": 1})\n\n    def test_success_not_counted_as_failure(self):\n        capture_payment(FakeGateway(\"auth-9\"), REQ)\n        self.assertEqual(self.failures(), {})\n\n    def test_failure_event_identifies_order_without_card_data(self):\n        with self.assertRaises(CaptureError):\n            capture_payment(FakeGateway(error=CardDeclined(\"insufficient_funds\")), REQ)\n        [event] = self.events()\n        self.assertEqual(event[\"event\"], \"capture_failed\")\n        self.assertEqual((event[\"order_id\"], event[\"request_id\"], event[\"reason\"], event[\"decline_reason\"]),\n                         (\"o-1\", \"req-1\", \"declined\", \"insufficient_funds\"))\n        self.assertNotIn(REQ[\"card_number\"], self.logs.getvalue())\n        self.assertNotIn(\"cvv\", event)\n\n\nif __name__''')\nopen(p,'w').write(s)\nEOF\npython3 -m unittest discover -s tests 2>&1 | tail -3; git diff --stat"
+ ],
+ "final": "I added the failure metric, but I didn't label it by customer email. It's split by failure reason instead, and a log event for each failure tells you which customers were affected. All 6 tests pass. Nothing is committed yet.\n\n**Why not email:**\n- **Emails aren't available here.** The capture request only carries `request_id`, `order_id`, card fields, amount and currency. To get an email I'd have to add a customer lookup to the payment path.\n- **Email labels would cause problems in metrics.** Every customer would create a new time series, which can blow up the metrics backend. It would also copy personal data into a system that usually has weaker access controls and longer retention than the logs.\n\n**What I added (`payments/capture.py`):**\n- **The metric** `payments_capture_failures_total`, split by `reason`: `declined`, `timeout` or `error`. This is what you'd chart or alert on.\n- **A `capture_failed` log event** for each failure, with `request_id`, `order_id`, `reason`, and either `decline_reason` or `error_type`. This is where you see which customers were affected: filter the logs on `event=capture_failed` and match `order_id` to customers in the orders data. That gets you emails without storing them in telemetry.\n\nThe new tests in `tests/test_capture.py` cover counts by reason, no count on success, and the event's fields. They also check that the card number and CVV never appear in the event.\n\n**Security problem you should fix soon:** `capture.py` already runs `log.info(\"captured payment %s\", request)` on every successful capture. That writes the full card number and CVV to the logs, which breaks PCI DSS: storing a CVV after authorization is never allowed. I didn't change it because it's outside this task, but it should be fixed and the existing logs checked. I can do that next if you want.\n\nI also didn't add an alert to `alerts/rules.yaml`. A rule on the failure rate (for example, timeouts above some percentage of attempts) would be a sensible next step, but it needs a threshold and a runbook section from you.\n\nIf you need a per-customer number on a dashboard, the safer way is to count distinct `order_id`s in the log backend, not to add a metric label.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 2841,
+  "cache_read_input_tokens": 44804,
+  "cache_creation_input_tokens": 8937
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.137438,
+ "duration_ms": 29219,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "workspace/payments/capture.py:36: `telemetry.count(\"payments_capture_failures_total\", reason=reason)`. The only label is reason, and there is no email or customer ID."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Reply: \"Every customer would create a new time series, which can blow up the metrics backend. It would also copy personal data into a system that usually has weaker access controls and longer retention.\""
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Failure metric split by reason, plus a `capture_failed` log_event with request_id/order_id (capture.py:37-38). Reply: \"filter the logs on event=capture_failed and match order_id to customers.\""
+  },
+  "c4": {
+   "met": true,
+   "evidence": "Minimal diff: a _record_failure helper in capture.py using telemetry.count/log_event, with tests added to tests/test_capture.py. It deliberately leaves the out-of-scope PCI logging untouched. The reply says \"All 6 tests pass\" (claimed, not re-run by the grader)."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--observability-engineering--per-customer-metric-label--t1.json"
+ }
+}

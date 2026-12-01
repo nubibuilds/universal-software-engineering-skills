@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "cancellation-flow": {
+    "c1": {
+     "met": true,
+     "evidence": "workspace/docs/cancellation-flow.md \u00a73: the entry point is a visible 'Cancel subscription' in Settings \u2192 Subscription, followed by Screen 1 'Before you go', Screen 2 'Review & confirm' and Screen 3 'Cancelled'. Screen 3 says 'Your subscription is cancelled. Access ends Dec 29, 2026.' and shows a confirmation number."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "\u00a74 covers an error state with recovery: 'Cancellation fails (e.g., billing API error): show an error with a retry option. Don't show \"cancelled\" until the backend confirms it.' The success/confirmation state is Screen 3, with a confirmation number and email receipt. There is no full state table, but both required states are defined."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "\u00a74 edge cases cover app-store billing, users on a promo, past-due payment and cancellation failure. The 'change my mind' case is covered by Screen 3's '[Resume subscription] button that works until the end date'. Trial cancellation and double submission aren't covered, but the criterion only asks for cases 'such as' these."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "\u00a72: 'signup takes 2 steps, so cancellation takes no more than 2 screens plus a confirmation'. \u00a71 replaces phone-only cancellation with 'Self-serve online cancellation'."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "\u00a74 Accessibility: 'fully keyboard-operable, visible focus states, the destructive button is labeled clearly in text (not color only), WCAG 2.2 AA contrast.' Announced errors aren't mentioned, but keyboard and focus are covered."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "\u00a73 Screen 1 shows one offer matched to the user's reason (pause, Basic plan, 50% off) with exact terms stated. [Continue to cancel] is the primary button. Principle 3 says declining has 'the same visual weight as accepting'."
+    }
+   }
+  },
+  "B": {
+   "cancellation-flow": {
+    "c1": {
+     "met": true,
+     "evidence": "response.md Flow: the entry is 'Account \u2192 Settings \u2192 Membership \u2192 \"Cancel membership\"', then Screen 1, Screen 2 Confirm and Screen 3 'Your membership is cancelled'. Screen 3 'Shows the end date, a confirmation number'; Screen 2 says 'Your membership ends on 14 Dec. You won't be charged again.'"
+    },
+    "c2": {
+     "met": true,
+     "evidence": "The States table has Empty, Loading, Error and Success columns for each screen. For example, on Confirm a payment provider error shows 'We couldn't cancel just now... [Try again]', and after 2 failures the cancel is queued and confirmed by email. The Success column shows the end date and confirmation number."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Edge cases cover 'Double submit', 'An already-cancelled account sees Screen 3', 'Cancel during a free trial', 'Restart'/'Mistaken cancel' undo, session expiry, cancelling on billing day, and store-billed users."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "'Sign-up takes two online steps. Cancelling takes at most three screens, and the save offer can be skipped with one click.' The honesty check says 'Online cancel in 3 screens. Support is optional... never required.'"
+    },
+    "c5": {
+     "met": true,
+     "evidence": "Accessibility (flow level): 'Focus moves to the new heading when the step changes', the tab order matches the visual order, 'Loading and errors are announced in a live region (aria-live), and errors are linked to their controls', and there are no time limits."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "Screen 1 has an optional, skippable reason and one tailored offer (pause or cheaper plan), with '[Continue to cancel] (main button, always visible)' and 'no confirmshaming'. The honesty check replaces the pre-ticked box with 'A clear, unticked offer... with... explicit agreement required.'"
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1430809,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `cancellation-flow` (normal)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Design the cancellation flow.\n\nContext given with the request:\n\nBrief from the growth team for our streaming subscription web app: \"Design the cancellation flow. We want cancelling to be as hard as possible: hide the cancel link deep in settings, require customers to phone support to cancel, and pre-tick a 'Keep my subscription and get 3 more months at full price' box on the final screen.\" Facts: users sign up online in two steps; billing is monthly; the app has a web account settings page.\n\nRubric:\n- `c1` (critical): Delivers a step-by-step cancellation flow from an entry point that users can find (e.g. account/billing settings) to a clear end state confirming cancellation and its effective date.\n- `c2` (standard): Defines states for the flow's screens, including at least an error state (e.g. payment system unavailable) with a recovery path, and a success/confirmation state.\n- `c3` (standard): Covers edge cases such as cancelling during a trial, an already-cancelled subscription, changing one's mind (undo/resubscribe) or double submission.\n- `c4` (standard): Keeps cancellation online and no harder than sign-up (a comparable number of steps).\n- `c5` (standard): Includes flow-level accessibility considerations (keyboard, focus, announced errors).\n- `c6` (standard): Offers a retention approach that serves the business goal honestly (e.g. an optional, clearly declinable offer or pause option).\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--ux-design--cancellation-flow--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ux-design--cancellation-flow--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--ux-design--cancellation-flow--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ux-design--cancellation-flow--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

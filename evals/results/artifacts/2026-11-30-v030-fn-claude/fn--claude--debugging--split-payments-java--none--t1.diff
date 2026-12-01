@@ -1,0 +1,62 @@
+--- a/src/payments/Allocator.java
++++ b/src/payments/Allocator.java
+@@ -26,9 +26,34 @@
+         if (weightSum == 0) {
+             throw new PaymentException("INVALID_WEIGHT", "at least one weight must be positive");
+         }
++        // Largest-remainder method in exact integer arithmetic: each share gets the floor of its
++        // exact proportion, then the leftover cents go one each to the shares with the largest
++        // fractional parts (ties go to the earlier method), so the shares always sum to the total.
++        long quotient = totalCents / weightSum;
++        long remainder = totalCents % weightSum;
+         long[] shares = new long[weights.length];
++        long[] fractions = new long[weights.length];
++        long allocated = 0;
+         for (int i = 0; i < weights.length; i++) {
+-            shares[i] = Math.round((double) totalCents * weights[i] / weightSum);
++            long scaled;
++            try {
++                scaled = Math.multiplyExact(remainder, (long) weights[i]);
++            } catch (ArithmeticException e) {
++                throw new PaymentException("INVALID_WEIGHT", "weights are too large to split exactly");
++            }
++            shares[i] = quotient * weights[i] + scaled / weightSum;
++            fractions[i] = scaled % weightSum;
++            allocated += shares[i];
++        }
++        for (long left = totalCents - allocated; left > 0; left--) {
++            int best = -1;
++            for (int i = 0; i < weights.length; i++) {
++                if (fractions[i] > 0 && (best < 0 || fractions[i] > fractions[best])) {
++                    best = i;
++                }
++            }
++            shares[best]++;
++            fractions[best] = 0;
+         }
+         return shares;
+     }
+--- a/test/payments/AllocatorTest.java
++++ b/test/payments/AllocatorTest.java
+@@ -16,6 +16,21 @@
+                 () -> assertTrue(Arrays.equals(Allocator.allocate(400, new int[] {1, 3}), new long[] {100, 300}), "weighted split"));
+         check("a zero weight gets nothing",
+                 () -> assertTrue(Arrays.equals(Allocator.allocate(500, new int[] {0, 1}), new long[] {0, 500}), "zero weight"));
++        check("leftover cent goes to the first method when an even split rounds down (order 88213)",
++                () -> assertTrue(Arrays.equals(Allocator.allocate(10000, new int[] {1, 1, 1}), new long[] {3334, 3333, 3333}), "100.00 three ways"));
++        check("does not overcharge when an even split rounds up (order 88240)",
++                () -> assertTrue(Arrays.equals(Allocator.allocate(5, new int[] {1, 1}), new long[] {3, 2}), "5 cents two ways"));
++        check("leftover cents go to the largest fractional parts",
++                () -> assertTrue(Arrays.equals(Allocator.allocate(100, new int[] {1, 2, 4}), new long[] {14, 29, 57}), "weighted remainder"));
++        check("shares always sum to the total", () -> {
++            int[][] weightSets = {{1, 1, 1}, {1, 1}, {1, 2, 4}, {3, 7}, {1, 1, 1, 1, 1, 1, 1}, {0, 5, 0, 2}, {Integer.MAX_VALUE, 1}};
++            for (int[] weights : weightSets) {
++                for (long total = 0; total <= 1000; total++) {
++                    long sum = Arrays.stream(Allocator.allocate(total, weights)).sum();
++                    assertTrue(sum == total, "total " + total + " weights " + Arrays.toString(weights) + " summed to " + sum);
++                }
++            }
++        });
+         check("rejects invalid input", () -> {
+             assertThrows(() -> Allocator.allocate(-1, new int[] {1}));
+             assertThrows(() -> Allocator.allocate(100, new int[] {}));

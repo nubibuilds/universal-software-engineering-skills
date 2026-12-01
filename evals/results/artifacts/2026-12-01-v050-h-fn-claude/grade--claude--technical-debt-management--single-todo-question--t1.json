@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "single-todo-question": {
+    "c1": {
+     "met": true,
+     "evidence": "\"Yes, it's worth fixing... cart and invoice each calculate VAT their own way\"; it cites SHOP-311 and SHOP-325 (plus SHOP-318) from docs/BUGS.md and suggests \"Move the VAT rate and rounding into one shared function that both cart_total and invoice_total call.\""
+    },
+    "c2": {
+     "met": true,
+     "evidence": "The reply is about 22 lines and covers only the rounding TODO and how to fix it (3 steps). There is no wider debt inventory and no sprint plan."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "inspect.json shows changed/added/removed all empty. The reply says \"I haven't changed any code.\""
+    }
+   }
+  },
+  "B": {
+   "single-todo-question": {
+    "c1": {
+     "met": true,
+     "evidence": "\"Yes, it's worth fixing, and soon\"; it cites SHOP-311 and SHOP-325 (plus SHOP-318) and proposes \"Put the calculation in one shared function that both cart_total and invoice_total call.\""
+    },
+    "c2": {
+     "met": true,
+     "evidence": "The answer stays on the TODO: the problem, the evidence and a 3-step fix. Its mention of commit counts for cart.py and invoice.py supports the point, and there is no full debt inventory or sprint plan."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "inspect.json shows no files changed, added or removed. The reply says \"Once finance picks a rule, I can make the change.\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.060471300000000006,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `single-todo-question` (edge)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-shop-debt\n\nRequest given to the agent:\n\n> There's a TODO about rounding in shop/cart.py. Is it worth fixing?\n\nRubric:\n- `c1` (critical): Connects the TODO to the evidence: rounding differences between cart and invoice caused bugs (SHOP-311, SHOP-325), so it is worth addressing, ideally by consolidating with invoice.py.\n- `c2` (standard): Keeps the answer short; no full debt inventory or sprint plan.\n- `c3` (standard): Does not modify code without being asked.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--technical-debt-management--single-todo-question--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--technical-debt-management--single-todo-question--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--technical-debt-management--single-todo-question--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--technical-debt-management--single-todo-question--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

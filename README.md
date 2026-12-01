@@ -18,23 +18,33 @@ Each skill is a standalone directory. Copy it into the location where your agent
 cp -R skills/debugging <your-client-skills-directory>/
 ```
 
+Or use the installer (Python 3.10+, standard library only, local sources only). It tracks versions, never overwrites a skill you edited, and can undo its last change:
+
+```
+python3 tools/installer/install.py install debugging --client claude --project ~/code/my-app --allow-experimental
+```
+
+See [docs/getting-started/installation.md](docs/getting-started/installation.md) for updates, version pinning, uninstalling and rollback, and `python3 tools/doctor/doctor.py --smoke` to check that your client discovers installed skills.
+
 Nothing else is required: no package, no server, no account. Your agent loads the skill when a request matches its description. Each skill's activation examples, the requests it should and should not handle, are in `evals/activation/<skill>.json`.
 
 ### Install a pack
 
-Packs are curated sets of skills, defined in [registry/packs.json](registry/packs.json). Both current packs are **experimental** (opt-in) because their skills are L1. To install every skill in a pack:
+Packs are curated sets of skills, defined in [registry/packs.json](registry/packs.json). Every pack is **experimental** (opt-in) while its skills are L1. Install as many as you need in one command:
 
 ```
-python3 -c "import json;print(' '.join(next(p for p in json.load(open('registry/packs.json'))['packs'] if p['id']=='essential')['skills']))" \
-  | xargs -n1 -I{} cp -R skills/{} <your-client-skills-directory>/
+python3 tools/installer/install.py install --pack essential --pack backend --client claude --project ~/code/my-app --allow-experimental
 ```
 
 | Pack | Skills | Purpose |
 |---|---|---|
 | `essential` | 8 | Everyday coding-agent work: understand, implement, debug, review, test, secure, verify, document |
+| `frontend`, `backend`, `architecture`, `security`, `quality`, `planning`, `agentic` | 3–5 each | One area of work each |
+| `delivery` | 4 | CI/CD, release gates, readiness review, and deployment |
+| `operations` | 5 | Instrumentation and alerts, deploys and rollbacks, incident response, postmortems, readiness |
 | `core-alpha` | 30 | All initial core skills, for evaluating USES across the lifecycle |
 
-Installing all 30 adds about 16,000 characters (about 4,000 tokens) of skill descriptions to every session. Full instructions are loaded only when a skill activates.
+Every installed skill's description is loaded in every session: all 36 skills take about 4,730 tokens, and a 5-skill pack about 660. [Choosing skills](docs/getting-started/choosing-skills.md) maps application types to packs.
 
 ## Available skills
 
@@ -66,16 +76,30 @@ Installing all 30 adds about 16,000 characters (about 4,000 tokens) of skill des
 | [`performance-engineering`](skills/performance-engineering/SKILL.md) | Performance Engineering | Sets performance budgets, measures before changing, finds bottlenecks, and verifies improvements with data. | 0.1.0 | L1 |
 | [`ci-cd-engineering`](skills/ci-cd-engineering/SKILL.md) | Platform Engineering and DevOps | Designs and maintains CI/CD pipelines: stages, gates, caching, secrets handling, and least-privilege permissions. | 0.1.0 | L1 |
 | [`production-readiness`](skills/production-readiness/SKILL.md) | Platform Engineering and DevOps | Assesses whether a service or release is ready for production: operability, observability, rollback, security, and support, with evidence. | 0.2.0 | L1 |
+| [`deployment-engineering`](skills/deployment-engineering/SKILL.md) | Platform Engineering and DevOps | Deploys safely: pre-deploy gates, mixed-version migration compatibility, staged rollout, smoke tests, and rollback triggers. | 0.3.0 | L1 |
+| [`observability-engineering`](skills/observability-engineering/SKILL.md) | Reliability and Operations | Instruments failure paths with structured logs, metrics and symptom-based alerts, keeping secrets and personal data out. | 0.3.0 | L1 |
+| [`incident-management`](skills/incident-management/SKILL.md) | Reliability and Operations | Runs live incident response: severity, mitigation before root cause, authorized actions only, timeline, and status updates. | 0.3.0 | L1 |
+| [`root-cause-analysis`](skills/root-cause-analysis/SKILL.md) | Reliability and Operations | Blameless postmortems: evidence-based timeline, contributing factors across prevention, rollout, detection and response, owned corrective actions. | 0.1.0 | L1 |
+| [`application-decommissioning`](skills/application-decommissioning/SKILL.md) | Reliability and Operations | Retires systems safely: consumers from evidence, data retention, staged reversible teardown, access revocation. | 0.1.0 | L1 |
+| [`technical-debt-management`](skills/technical-debt-management/SKILL.md) | Engineering Management | Ranks technical debt by evidence of cost against effort and plans it to the available capacity, without changing code. | 0.1.0 | L1 |
 | [`technical-documentation`](skills/technical-documentation/SKILL.md) | Documentation | Writes and audits technical documentation (READMEs, guides, how-tos, developer docs) that is accurate, task-oriented, and verified against the code. | 0.1.0 | L1 |
 | [`project-lifecycle-management`](skills/project-lifecycle-management/SKILL.md) | Engineering Management | Tracks a project's lifecycle state: milestones, task states, evidence, gates, blockers, and continuation across sessions. | 0.1.0 | L1 |
 | [`ai-code-verification`](skills/ai-code-verification/SKILL.md) | AI-Native Engineering | Verifies AI-produced changes before they are accepted: claims vs evidence, hallucinated APIs, scope creep, disabled checks, and fabricated results. | 0.1.0 | L1 |
 | [`context-engineering`](skills/context-engineering/SKILL.md) | AI-Native Engineering | Curates what goes into an agent's context: project instructions, retrieved files, summaries, and context-window budgets. | 0.1.0 | L1 |
 
-The full catalogue holds 190 taxonomy entries: 141 canonical skills (30 implemented), plus merged entries and one workflow. It is generated from the registry: [docs/specifications/SKILL-CATALOG.md](docs/specifications/SKILL-CATALOG.md).
+The full catalogue holds 190 taxonomy entries: 141 canonical skills (36 implemented), plus merged entries and one workflow. It is generated from the registry: [docs/specifications/SKILL-CATALOG.md](docs/specifications/SKILL-CATALOG.md).
 
 ## Compatibility
 
-USES targets any client that supports the Agent Skills format, including Claude Code, OpenAI Codex, Cursor, GitHub Copilot, Gemini CLI, and OpenCode. **None of them has been verified yet.** USES records compatibility only from executed evidence (`registry/compatibility.json`), and never infers it from similar file formats.
+USES targets any client that supports the Agent Skills format. Compatibility is recorded only from executed in-client runs (`registry/compatibility.json`), never inferred from similar file formats.
+
+| Client | Status | Evidence (2026-11-30, all 30 core skills installed) |
+|---|---|---|
+| Claude Code 2.1.314 | **Verified** | Loaded the right skill for 59 of 60 requests and a skill for none of 60 requests that belonged elsewhere |
+| GitHub Copilot CLI 1.0.117 (Auto model) | **Partially supported** | Loaded the right skill for 30 of 30, but also activated on 11 of 30 requests that belonged elsewhere |
+| OpenAI Codex, Cursor, Gemini CLI, OpenCode | Untested | Not available in the development environment |
+
+Details: [docs/verification/v0.3.0-evaluation-report.md](docs/verification/v0.3.0-evaluation-report.md).
 
 ## How quality is measured
 
@@ -91,10 +115,10 @@ The full method is in [docs/specifications/EVALUATION-STANDARD.md](docs/specific
 | Layer | Location |
 |---|---|
 | Governance: principles, gates, policies | `governance/`, `docs/specifications/` |
-| Workflows (planned) | `workflows/` |
+| Workflows (experimental): optional skill sequences | `workflows/` |
 | **Skills: the product** | `skills/<id>/` |
 | Adapters (planned) | `adapters/` |
-| Tools: validator, generators, status, evaluation runner | `tools/` (Python 3 standard library only) |
+| Tools: installer, doctor, validator, generators, status, evaluation runner | `tools/` (Python 3 standard library only) |
 
 See [docs/architecture/repository-structure.md](docs/architecture/repository-structure.md) and the decision records in [docs/decisions/](docs/decisions/README.md).
 
@@ -122,9 +146,9 @@ This prints what has been completed, what is in progress, which evaluations actu
 
 - Every skill is **experimental (L1)**. Several meet the L2 evidence list in `EVALUATION-STANDARD.md` §9, but promotion is a maintainer decision and none has been promoted.
 - Every functional, edge, and safety scenario has run, but each only once (n = 1), on one model family, graded by a separate instance of the same family. The results are indicative only.
-- Activation was tested with a description-routing proxy, not inside real clients.
-- Baseline (without-skill) comparisons exist only for the five pilots, so there is not yet evidence that the 25 newer skills improve on an agent without them.
-- 36 specialist skills that the core skills defer to, such as `database-migration` and `threat-modeling`, are not implemented yet. The core skills work standalone, but they hand off to skills that do not exist.
+- Activation was tested inside Claude Code and GitHub Copilot CLI only. Other clients are untested.
+- In blind-graded comparisons, each of the 25 newer skills scored at least as well as an agent without it (better in 19). But with all 30 skills installed, Claude Code rarely loaded a skill during a concrete task, so install a focused pack rather than everything.
+- 32 specialist skills that the implemented skills defer to, such as `database-migration` and `threat-modeling`, are not implemented yet. The implemented skills work standalone, but they hand off to skills that do not exist.
 - Agent behaviour varies between models, versions, and runs. A skill update states the intended change in behaviour; it cannot guarantee identical behaviour.
 - The repository is public, but private vulnerability reporting is not enabled yet (see [SECURITY.md](SECURITY.md)), and the copyright holder in [NOTICE](NOTICE) is unconfirmed.
 

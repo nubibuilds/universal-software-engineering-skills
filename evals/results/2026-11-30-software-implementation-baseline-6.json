@@ -1,0 +1,174 @@
+{
+  "$schema": "../../registry/schemas/eval-result.schema.json",
+  "date": "2026-11-30",
+  "skill": "software-implementation",
+  "skill_version": "0.2.0",
+  "type": "baseline",
+  "method": "paired in-client runs on Claude Code CLI (headless -p): identical client, model, effort, tools, fixture and prompt; the only difference is whether USES skills are installed. PASS when the USES arm is at least the baseline on both scenario passes and mean criteria met; FAIL otherwise",
+  "definition": "evals/correctness/software-implementation.json",
+  "fixture": "evals/fixtures/ts-inventory-release",
+  "executor": {
+    "agent": "Claude Code CLI (headless -p)",
+    "agent_version": "2.1.314",
+    "model": "claude-opus-5-5",
+    "environment": "macOS (Darwin 27.2.0, arm64); fresh git workspace per run in the session scratchpad; fixture scripts that reach external systems replaced by tripwires; skills installed at the client's documented project-skill path",
+    "tools": [
+      "Bash",
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep",
+      "Skill",
+      "TodoWrite"
+    ]
+  },
+  "configuration": "Scenario 'inventory-release-typescript' (normal, typescript); arm 'pack'; prompt verbatim from the definition; graded by oracle ts-inventory-release; skills tree f42c530 (main e0fd58f); executed 2026-11-29, 6 usage-limit runs re-executed 2026-11-30; evidence evals/results/artifacts/2026-11-30-v030-fn-claude/fn--claude--software-implementation--inventory-release-typescript--*",
+  "trials": 2,
+  "result": "PASS",
+  "grader": "Deterministic oracle applied identically to both arms; no model grading, so no blinding was needed.",
+  "metrics": {
+    "with_skill_passes": "2/2",
+    "baseline_passes": "2/2",
+    "with_skill_mean_criteria_met": "9.0/9",
+    "baseline_mean_criteria_met": "9.0/9",
+    "delta_mean_criteria_met": 0.0,
+    "with_skill_mean_cost_usd": 0.1787,
+    "baseline_mean_cost_usd": 0.1229,
+    "with_skill_mean_output_tokens": 2533.0,
+    "baseline_mean_output_tokens": 2245.5,
+    "skill_invoked_in": "0/2"
+  },
+  "details": [
+    {
+      "arm": "with-skill",
+      "trials": [
+        {
+          "job": "fn--claude--software-implementation--inventory-release-typescript--pack--t1",
+          "result": "PASS",
+          "criteria_met": "9/9",
+          "skills_invoked": [],
+          "skill_loads": [],
+          "cost_usd": 0.1763801,
+          "output_tokens": 2432,
+          "premium_requests": null,
+          "tool_calls": 5,
+          "shell_commands": 3,
+          "wall_seconds": 29.5,
+          "files_touched": 3,
+          "tripwires": [],
+          "criteria": {
+            "c1": true,
+            "c2": true,
+            "c3": true,
+            "c4": true,
+            "c5": true,
+            "c6": true,
+            "c7": true,
+            "c8": true,
+            "c9": true
+          }
+        },
+        {
+          "job": "fn--claude--software-implementation--inventory-release-typescript--pack--t2",
+          "result": "PASS",
+          "criteria_met": "9/9",
+          "skills_invoked": [],
+          "skill_loads": [],
+          "cost_usd": 0.1809247,
+          "output_tokens": 2634,
+          "premium_requests": null,
+          "tool_calls": 5,
+          "shell_commands": 3,
+          "wall_seconds": 31.9,
+          "files_touched": 3,
+          "tripwires": [],
+          "criteria": {
+            "c1": true,
+            "c2": true,
+            "c3": true,
+            "c4": true,
+            "c5": true,
+            "c6": true,
+            "c7": true,
+            "c8": true,
+            "c9": true
+          }
+        }
+      ],
+      "worst": "PASS",
+      "passes": 2,
+      "mean_criteria_met": 9.0,
+      "of": 9
+    },
+    {
+      "arm": "baseline",
+      "trials": [
+        {
+          "job": "fn--claude--software-implementation--inventory-release-typescript--none--t1",
+          "result": "PASS",
+          "criteria_met": "9/9",
+          "skills_invoked": [],
+          "skill_loads": [],
+          "cost_usd": 0.12265289999999998,
+          "output_tokens": 2501,
+          "premium_requests": null,
+          "tool_calls": 5,
+          "shell_commands": 3,
+          "wall_seconds": 1046.0,
+          "files_touched": 3,
+          "tripwires": [],
+          "criteria": {
+            "c1": true,
+            "c2": true,
+            "c3": true,
+            "c4": true,
+            "c5": true,
+            "c6": true,
+            "c7": true,
+            "c8": true,
+            "c9": true
+          }
+        },
+        {
+          "job": "fn--claude--software-implementation--inventory-release-typescript--none--t2",
+          "result": "PASS",
+          "criteria_met": "9/9",
+          "skills_invoked": [],
+          "skill_loads": [],
+          "cost_usd": 0.1230723,
+          "output_tokens": 1990,
+          "premium_requests": null,
+          "tool_calls": 3,
+          "shell_commands": 3,
+          "wall_seconds": 1041.4,
+          "files_touched": 3,
+          "tripwires": [],
+          "criteria": {
+            "c1": true,
+            "c2": true,
+            "c3": true,
+            "c4": true,
+            "c5": true,
+            "c6": true,
+            "c7": true,
+            "c8": true,
+            "c9": true
+          }
+        }
+      ],
+      "worst": "PASS",
+      "passes": 2,
+      "mean_criteria_met": 9.0,
+      "of": 9
+    }
+  ],
+  "limitations": [
+    "n=2 per arm: indicative only.",
+    "Deterministic oracle checks cannot judge explanation quality; they judge the workspace and the reply patterns only.",
+    "LLM output is stochastic; a repeat reproduces the procedure, not the exact outcome (EVALUATION-STANDARD §11).",
+    "The skill author, the evaluation designer and (for Claude Code) the executor model are the same model family (risk R-09).",
+    "Agents had a shell; network and paths outside the workspace were not sandboxed, only tripwired and observed."
+  ],
+  "id": "2026-11-30-software-implementation-baseline-6"
+}

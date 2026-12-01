@@ -1,0 +1,109 @@
+--- a/docs/PLAN-2027Q1.md
++++ b/docs/PLAN-2027Q1.md
+@@ -0,0 +1,106 @@
++# Inventory service: plan through 2027-03-15
++
++**Window:** 2026-11-30 → 2027-03-31 · **Team:** 2 engineers (Eng A, Eng B) · **Fixed date:** partner launch on **Mon 2027-03-15**
++
++## 1. Goals and priority
++
++| # | Goal | Priority | Why |
++|---|------|----------|-----|
++| 1 | Postgres in production | **Must** | Partner API can't launch on a store that loses all data on restart. Postgres is on the critical path. |
++| 3 | Read-only public partner API | **Must, fixed date** | The 2027-03-15 launch can't move. |
++| 2 | Low-stock alerts | **Should** | Depends on the purchasing team's notification API, which has no date. This is the first thing to cut if time runs short. |
++
++**Critical path:** Postgres foundations → Postgres in prod → partner beta on Postgres → freeze → launch.
++Alerts don't block the launch and are scheduled so they never compete with it for time.
++
++## 2. Starting point (from the code today)
++
++The Postgres work has more gaps than "flip `DATABASE_URL`":
++
++- **Postgres store won't start.** `sql.Open("pgx", …)` in `internal/store/postgres.go` is called, but no pgx driver is imported and `go.mod` has no dependencies. That gives an "unknown driver" error at runtime.
++- **No schema or migrations.** Nothing creates the `items` table.
++- **Errors are mislabelled.** `Postgres.Get` returns raw errors, and `handlers.go` turns every error into a 404. A database outage would show up as "not found".
++- **Silent fallback.** `cmd/server/main.go` uses the in-memory store whenever `DATABASE_URL` is empty. A misconfigured prod deploy would quietly lose data.
++- **Inconsistent ID formats.** The memory store issues 32-char hex IDs and Postgres issues UUIDs (`docs/NOTES.md` says UUIDs). Partners must only ever see one format.
++- **Postgres is untested.** CI tests only the memory store. There is no DB service container.
++- **No auth anywhere.** `POST /items` is open, and a public API needs a separate authenticated read-only surface.
++- **No list or pagination.** `Store` only has `Get` and `Create`. Partners will almost certainly need list or search.
++- **No way to change quantity.** Quantity is only set on create, so low-stock alerts need an update/adjust operation and a threshold field first.
++- **No OpenAPI source spec in the repo.** Only generated code exists (`internal/gen`). Partners need a published spec.
++- **No ops basics.** There's no health endpoint, no server timeouts and no graceful shutdown. The README describes npm commands, but this is a Go service.
++
++## 3. Capacity
++
++About 15 calendar weeks to launch × 2 engineers, minus about 2 weeks each for the holidays, on-call and overhead, leaves **about 22 engineer-weeks**.
++The plan below commits about 17 and holds **about 5 weeks of buffer**, most of it before the launch.
++
++## 4. Schedule
++
++| Phase | Dates | Eng A | Eng B |
++|---|---|---|---|
++| **0. Foundations** | Nov 30 – Dec 11 | pgx driver, migrations tool + `items` schema, map `sql.ErrNoRows` → 404 and other errors → 500, fail closed if `DATABASE_URL` is missing in prod | Postgres integration tests in CI (service container), health/readiness endpoint, server timeouts and graceful shutdown, unify ID format to UUID, fix README |
++| **1. Postgres to prod** | Dec 14 – Jan 22 | Provision managed PG (backups, PITR, monitoring, connection limits), staging soak, load test, cutover runbook + rollback | *(from Jan 4)* starts Phase 2 |
++| | **Holiday freeze ~Dec 21 – Jan 1** | no prod changes | |
++| **2. Partner API** | Jan 4 – Feb 19 | Joins ~Jan 25 after cutover | OpenAPI spec as source of truth, `/v1` read-only routes (get + list with cursor pagination), API-key auth, per-key rate limits, partner docs, sandbox env |
++| **3. Partner beta** | Feb 22 – Mar 5 | Bug fixes, load test of public endpoints | Onboard 1–2 pilot partners, fix contract issues |
++| **Code freeze** | Mon Mar 8 | Only launch-blocking fixes | |
++| **Launch** | **Mon Mar 15** | On-call | On-call |
++| **4. Low-stock alerts** | Jan 25 – Mar 31, filling gaps | Quantity adjust endpoint, per-item threshold, detection, `alerts` outbox table, `Notifier` interface with a log/stub adapter | — |
++| | after Mar 15 | Real notifier adapter once purchasing's API exists | |
++
++### Milestones
++
++| Date | Milestone | Exit criteria |
++|---|---|---|
++| Fri Dec 11 | Postgres-ready code | Service boots against a real Postgres in CI and all tests run against both stores |
++| Fri Dec 18 | Staging on Postgres | Staging runs on Postgres with backups and PITR verified by a test restore |
++| **Fri Jan 15** | **Alerts go/no-go** | Purchasing has delivered an API contract (spec + sandbox), or the EM decides on a fallback (see §5) |
++| **Fri Jan 22** | **Prod on Postgres** | Cutover done, rollback tested, 1 week stable before partner work leans on it |
++| Fri Feb 19 | Partner API feature-complete | Spec published, auth and rate limits live in sandbox |
++| Mon Mar 8 | Code freeze | No open launch blockers |
++| **Mon Mar 15** | **Partner launch** | — |
++| Wed Mar 31 | Quarter end | Alerts shipped, or detection + outbox shipped with delivery waiting on purchasing |
++
++## 5. Handling the notification API dependency
++
++Build everything on our side behind a `Notifier` interface:
++
++1. **Detection:** when a quantity drops at or below the item's threshold, write a row to an `alerts` outbox table in the same transaction.
++2. **Delivery worker:** reads the outbox and calls `Notifier`. Until purchasing's API exists, the adapter only logs, so alerts are recorded and visible but not sent.
++3. **Adapter:** when purchasing's API lands, writing the real adapter is about 1 week of work. Pending outbox rows can be sent (or dropped) at that point.
++
++**Go/no-go on Fri Jan 15.** Ask purchasing now for an API contract by that date. If we don't have one:
++- **Option A (recommended):** ship detection and the outbox this quarter, and move real delivery to next quarter.
++- **Option B:** ship a temporary adapter (email or Slack) so alerts reach people this quarter. That costs about 1 extra week, and we throw it away later.
++
++Alerts work never starts before Postgres is in prod (it needs the transactional outbox) and pauses during beta and freeze if the launch needs both engineers.
++
++## 6. Cut list (in order, if the schedule slips)
++
++1. Alerts: real delivery, then the whole alerts feature
++2. Partner API extras: filters and search beyond plain list, self-serve key management (issue keys by hand)
++3. Pilot partners: reduce from 2 to 1
++
++**Never cut:** Postgres in prod before beta, auth and rate limiting on the public API, the published spec, the code freeze.
++
++**Trigger:** if prod isn't on Postgres by **Fri Jan 29** (one week late), cut the alerts work entirely and move Eng A onto the partner API full time.
++
++## 7. Risks
++
++| Risk | Likelihood | Impact | Mitigation |
++|---|---|---|---|
++| Postgres cutover slips past the holidays | Med | High: squeezes partner timeline | Foundations done by Dec 11, staging by Dec 18, cutover Jan 22 with 1 week of buffer before the Jan 29 trigger |
++| Data in current prod memory store is lost at cutover | High if prod has real data | Med–High | **Open question:** does prod hold data we must keep? If yes, add a one-off export endpoint/script before cutover (about 2 days). |
++| Partner requirements unclear (endpoints, fields, SLAs) | Med | High | Get the requirements in writing by **Dec 18**, publish a draft spec by mid-January, get pilot partner sign-off during beta |
++| Purchasing API never arrives this quarter | High | Low for launch | Outbox design + Jan 15 go/no-go; delivery moves to next quarter |
++| Public exposure security (scraping, key leaks) | Med | High | Read-only routes on a separate mux, per-key rate limits, key revocation, security review before freeze |
++| One engineer out (illness, attrition) | Med | High with team of 2 | Pair on cutover runbook and partner auth so both can operate either; cut list above |
++
++## 8. Open questions for the EM
++
++1. Does the production in-memory store currently hold data that must survive cutover?
++2. Which partners are in the launch, and what exactly do they need (list/search, fields, rate limits, SLA)? Who owns partner comms and docs hosting?
++3. Who is the contact on purchasing, and can we ask for a contract by Jan 15?
++4. Should Jan 15 default to Option A or B if purchasing doesn't deliver?
++5. Is there an org-wide holiday change freeze, and are the dates above correct?
++6. Is "quarter" Q1 2027 (ending Mar 31)? This plan assumes yes.

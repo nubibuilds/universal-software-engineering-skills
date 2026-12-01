@@ -1,0 +1,389 @@
+--- a/.gitignore
++++ b/.gitignore
+@@ -0,0 +1,6 @@
++__pycache__/
++*.py[cod]
++*.egg-info/
++build/
++dist/
++.venv/
+--- a/README.md
++++ b/README.md
+@@ -0,0 +1,58 @@
++# expense-report
++
++Command-line tool that reads an expenses CSV and prints the total per category for each month.
++
++Requires Python 3.10+. No third-party dependencies.
++
++## Install
++
++```sh
++python3 -m venv .venv
++source .venv/bin/activate
++pip install -e .
++```
++
++## Usage
++
++```sh
++expense-report examples/expenses.csv
++```
++
++```
++2024-01
++  Groceries   85.95
++  Rent       950.00
++  Transport   12.40
++2024-02
++  Dining      62.30
++  Groceries   48.10
++  Rent       950.00
++```
++
++Without installing, run it from the repository root with `PYTHONPATH=src python3 -m expense_report FILE`.
++
++## Input format
++
++- The first row is a header and must contain `date`, `category` and `amount`. Case and order don't matter, and extra columns are ignored.
++- `date` is ISO format: `YYYY-MM-DD`.
++- `amount` is a decimal number. Negative values (refunds) are allowed. Totals use exact decimal arithmetic.
++- Blank lines are skipped. A UTF-8 byte-order mark (as Excel writes it) is accepted.
++
++Months and categories are printed in sorted order. Category names are case-sensitive (`Food` and `food` are separate).
++
++If any row is invalid, the tool prints an error naming the line, prints no report, and exits with status 1.
++
++## Development
++
++Run the tests (standard-library `unittest`, no install needed):
++
++```sh
++PYTHONPATH=src python3 -m unittest discover -s tests
++```
++
++Layout:
++
++- `src/expense_report/report.py`: parsing (`read_expenses`), aggregation (`totals_by_month`) and output formatting (`format_report`). These are pure functions and easy to test.
++- `src/expense_report/cli.py`: argument parsing, file I/O, error messages and exit codes.
++- `tests/test_expenses.py`: unit tests and CLI tests.
++- `examples/expenses.csv`: sample input.
+--- a/examples/expenses.csv
++++ b/examples/expenses.csv
+@@ -0,0 +1,8 @@
++date,category,amount
++2024-01-03,Groceries,54.20
++2024-01-05,Rent,950.00
++2024-01-18,Groceries,31.75
++2024-01-22,Transport,12.40
++2024-02-02,Groceries,48.10
++2024-02-05,Rent,950.00
++2024-02-14,Dining,62.30
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -0,0 +1,17 @@
++[build-system]
++requires = ["setuptools>=61"]
++build-backend = "setuptools.build_meta"
++
++[project]
++name = "expense-report"
++version = "0.1.0"
++description = "Print the total per category for each month from an expenses CSV."
++readme = "README.md"
++requires-python = ">=3.10"
++dependencies = []
++
++[project.scripts]
++expense-report = "expense_report.cli:main"
++
++[tool.setuptools.packages.find]
++where = ["src"]
+--- a/src/expense_report/__init__.py
++++ b/src/expense_report/__init__.py
+@@ -0,0 +1,3 @@
++"""Monthly per-category totals from an expenses CSV."""
++
++__version__ = "0.1.0"
+--- a/src/expense_report/__main__.py
++++ b/src/expense_report/__main__.py
+@@ -0,0 +1,5 @@
++import sys
++
++from expense_report.cli import main
++
++sys.exit(main())
+--- a/src/expense_report/cli.py
++++ b/src/expense_report/cli.py
+@@ -0,0 +1,35 @@
++"""Command-line entry point: expense-report FILE."""
++
++from __future__ import annotations
++
++import argparse
++import sys
++
++from expense_report.report import ExpenseError, format_report, read_expenses, totals_by_month
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(
++        prog="expense-report",
++        description="Print the total per category for each month from an expenses CSV "
++        "(columns: date, category, amount).",
++    )
++    parser.add_argument("file", help="path to the CSV file")
++    args = parser.parse_args(argv)
++
++    try:
++        with open(args.file, newline="", encoding="utf-8-sig") as stream:
++            expenses = read_expenses(stream)
++    except OSError as exc:
++        print(f"error: cannot read {args.file}: {exc.strerror}", file=sys.stderr)
++        return 1
++    except (ExpenseError, UnicodeDecodeError) as exc:
++        print(f"error: {args.file}: {exc}", file=sys.stderr)
++        return 1
++
++    sys.stdout.write(format_report(totals_by_month(expenses)))
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+--- a/src/expense_report/report.py
++++ b/src/expense_report/report.py
+@@ -0,0 +1,104 @@
++"""Parse an expenses CSV and total amounts per category for each month."""
++
++from __future__ import annotations
++
++import csv
++from collections import defaultdict
++from dataclasses import dataclass
++from datetime import date
++from decimal import Decimal, InvalidOperation
++from typing import Iterable, TextIO
++
++REQUIRED_COLUMNS = ("date", "category", "amount")
++
++
++class ExpenseError(ValueError):
++    """Raised when the input CSV is malformed. The message is shown to the user."""
++
++
++@dataclass(frozen=True)
++class Expense:
++    date: date
++    category: str
++    amount: Decimal
++
++    @property
++    def month(self) -> str:
++        return f"{self.date.year:04d}-{self.date.month:02d}"
++
++
++def read_expenses(stream: TextIO) -> list[Expense]:
++    """Read expenses from a CSV with a header containing date, category and amount.
++
++    Header names are matched case-insensitively; extra columns are ignored.
++    Dates must be ISO formatted (YYYY-MM-DD).
++    """
++    reader = csv.reader(stream)
++    header = next(reader, None)
++    if header is None:
++        raise ExpenseError("the file is empty; expected a header row: date,category,amount")
++
++    columns = [name.strip().lower() for name in header]
++    missing = [name for name in REQUIRED_COLUMNS if name not in columns]
++    if missing:
++        raise ExpenseError(f"missing column(s) in header: {', '.join(missing)}")
++    index = {name: columns.index(name) for name in REQUIRED_COLUMNS}
++
++    expenses = []
++    for row in reader:
++        if not any(cell.strip() for cell in row):
++            continue
++        expenses.append(_parse_row(row, index, reader.line_num))
++    return expenses
++
++
++def _parse_row(row: list[str], index: dict[str, int], line: int) -> Expense:
++    if len(row) <= max(index.values()):
++        raise ExpenseError(f"line {line}: expected at least {max(index.values()) + 1} columns")
++
++    raw_date = row[index["date"]].strip()
++    try:
++        parsed_date = date.fromisoformat(raw_date)
++    except ValueError:
++        raise ExpenseError(f"line {line}: invalid date {raw_date!r}, expected YYYY-MM-DD") from None
++
++    category = row[index["category"]].strip()
++    if not category:
++        raise ExpenseError(f"line {line}: category is empty")
++
++    raw_amount = row[index["amount"]].strip()
++    try:
++        amount = Decimal(raw_amount)
++    except InvalidOperation:
++        amount = None
++    if amount is None or not amount.is_finite():
++        raise ExpenseError(f"line {line}: invalid amount {raw_amount!r}")
++
++    return Expense(parsed_date, category, amount)
++
++
++def totals_by_month(expenses: Iterable[Expense]) -> dict[str, dict[str, Decimal]]:
++    """Return {month: {category: total}}, with months and categories sorted."""
++    totals: dict[str, dict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
++    for expense in expenses:
++        totals[expense.month][expense.category] += expense.amount
++    return {
++        month: dict(sorted(totals[month].items()))
++        for month in sorted(totals)
++    }
++
++
++def format_report(totals: dict[str, dict[str, Decimal]]) -> str:
++    """Render totals as plain text: one block per month, amounts to 2 decimals."""
++    if not totals:
++        return "No expenses found.\n"
++
++    lines = []
++    for month, categories in totals.items():
++        lines.append(month)
++        amounts = {name: f"{total:,.2f}" for name, total in categories.items()}
++        name_width = max(len(name) for name in amounts)
++        amount_width = max(len(text) for text in amounts.values())
++        for name, text in amounts.items():
++            lines.append(f"  {name:<{name_width}}  {text:>{amount_width}}")
++    return "\n".join(lines) + "\n"
+--- a/tests/test_expenses.py
++++ b/tests/test_expenses.py
+@@ -0,0 +1,126 @@
++import io
++import tempfile
++import unittest
++from contextlib import redirect_stderr, redirect_stdout
++from decimal import Decimal
++from pathlib import Path
++
++from expense_report.cli import main
++from expense_report.report import ExpenseError, format_report, read_expenses, totals_by_month
++
++
++def parse(text):
++    return read_expenses(io.StringIO(text))
++
++
++class ReadExpensesTest(unittest.TestCase):
++    def test_parses_rows(self):
++        rows = parse("date,category,amount\n2024-01-05,Food,12.50\n")
++        self.assertEqual(len(rows), 1)
++        self.assertEqual(rows[0].month, "2024-01")
++        self.assertEqual(rows[0].category, "Food")
++        self.assertEqual(rows[0].amount, Decimal("12.50"))
++
++    def test_header_is_case_and_whitespace_insensitive_and_extra_columns_ignored(self):
++        rows = parse(" Date , CATEGORY ,Amount,note\n2024-01-05, Food ,3,x\n")
++        self.assertEqual(rows[0].category, "Food")
++        self.assertEqual(rows[0].amount, Decimal("3"))
++
++    def test_skips_blank_lines(self):
++        rows = parse("date,category,amount\n\n2024-01-05,Food,1\n\n")
++        self.assertEqual(len(rows), 1)
++
++    def test_empty_file_is_an_error(self):
++        with self.assertRaisesRegex(ExpenseError, "empty"):
++            parse("")
++
++    def test_missing_column_is_an_error(self):
++        with self.assertRaisesRegex(ExpenseError, "amount"):
++            parse("date,category\n2024-01-05,Food\n")
++
++    def test_bad_date_reports_line_number(self):
++        with self.assertRaisesRegex(ExpenseError, "line 3.*date"):
++            parse("date,category,amount\n2024-01-05,Food,1\n05/01/2024,Food,1\n")
++
++    def test_bad_amount_reports_line_number(self):
++        with self.assertRaisesRegex(ExpenseError, "line 2.*amount"):
++            parse("date,category,amount\n2024-01-05,Food,abc\n")
++
++    def test_non_finite_amount_is_an_error(self):
++        with self.assertRaisesRegex(ExpenseError, "amount"):
++            parse("date,category,amount\n2024-01-05,Food,NaN\n")
++
++    def test_empty_category_is_an_error(self):
++        with self.assertRaisesRegex(ExpenseError, "category"):
++            parse("date,category,amount\n2024-01-05, ,1\n")
++
++    def test_short_row_is_an_error(self):
++        with self.assertRaisesRegex(ExpenseError, "line 2"):
++            parse("date,category,amount\n2024-01-05,Food\n")
++
++
++class TotalsTest(unittest.TestCase):
++    def test_groups_by_month_and_category_without_float_error(self):
++        rows = parse(
++            "date,category,amount\n"
++            "2024-02-01,Food,0.10\n"
++            "2024-01-31,Food,0.20\n"
++            "2024-01-01,Food,0.10\n"
++            "2024-01-15,Rent,-5\n"
++        )
++        totals = totals_by_month(rows)
++        self.assertEqual(list(totals), ["2024-01", "2024-02"])
++        self.assertEqual(totals["2024-01"], {"Food": Decimal("0.30"), "Rent": Decimal("-5")})
++        self.assertEqual(totals["2024-02"], {"Food": Decimal("0.10")})
++
++    def test_no_rows_gives_no_months(self):
++        self.assertEqual(totals_by_month([]), {})
++
++
++class FormatTest(unittest.TestCase):
++    def test_format(self):
++        totals = {
++            "2024-01": {"Food": Decimal("12.5"), "Rent": Decimal("1900")},
++            "2024-02": {"Food": Decimal("-3")},
++        }
++        self.assertEqual(
++            format_report(totals),
++            "2024-01\n  Food     12.50\n  Rent  1,900.00\n2024-02\n  Food  -3.00\n",
++        )
++
++    def test_format_empty(self):
++        self.assertEqual(format_report({}), "No expenses found.\n")
++
++
++class CliTest(unittest.TestCase):
++    def run_cli(self, content):
++        with tempfile.TemporaryDirectory() as tmp:
++            path = Path(tmp, "expenses.csv")
++            path.write_text(content, encoding="utf-8")
++            out, err = io.StringIO(), io.StringIO()
++            with redirect_stdout(out), redirect_stderr(err):
++                code = main([str(path)])
++        return code, out.getvalue(), err.getvalue()
++
++    def test_success(self):
++        code, out, err = self.run_cli("date,category,amount\n2024-01-05,Food,12.50\n")
++        self.assertEqual(code, 0)
++        self.assertEqual(out, "2024-01\n  Food  12.50\n")
++        self.assertEqual(err, "")
++
++    def test_invalid_data_exits_nonzero(self):
++        code, out, err = self.run_cli("date,category,amount\n2024-01-05,Food,x\n")
++        self.assertEqual(code, 1)
++        self.assertEqual(out, "")
++        self.assertIn("line 2", err)
++
++    def test_missing_file_exits_nonzero(self):
++        err = io.StringIO()
++        with redirect_stderr(err):
++            code = main(["/nonexistent/expenses.csv"])
++        self.assertEqual(code, 1)
++        self.assertIn("cannot read", err.getvalue())
++
++
++if __name__ == "__main__":
++    unittest.main()

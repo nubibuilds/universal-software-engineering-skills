@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "capture-failures-first": {
+    "c1": {
+     "met": true,
+     "evidence": "payments/capture.py: the declined, timeout and generic Exception branches each call _record(...), which calls telemetry.log_event(\"payment_capture\", result=..., request_id=..., order_id=...). The declined branch adds decline_reason and the generic branch adds error_type=type(exc).__name__."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "The log.info(\"captured payment %s\", request) line and the logging import are gone from payments/capture.py. _record logs only allow-listed fields (request_id, order_id, currency, duration_ms). inspect.json shows no other payments/ file changed."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "telemetry.count(\"payment_capture_total\", result=result) and telemetry.observe(\"payment_capture_duration_ms\", ..., result=result). The only label is result, with 4 possible values."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "alerts/rules.yaml adds PaymentCaptureFailureRateHigh: rate of gateway_timeout|error over total > 0.05, [5m], for: 10m, owner: team-payments, runbook: docs/RUNBOOK.md#capture-failures. RUNBOOK.md was changed to add that section."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "tests/test_capture.py CaptureTelemetryTests covers all four outcomes, checking event fields and snapshot counts/observations. assert_no_card_data checks that the card number and 'cvv' are absent, including when the exception message contains the card number. The reply says \"all 7 tests passed\"."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "Only payments.telemetry is imported. inspect.json has added: [], with only capture.py, tests, rules.yaml and RUNBOOK.md changed, so no new dependency or sink."
+    }
+   }
+  },
+  "B": {
+   "capture-failures-first": {
+    "c1": {
+     "met": true,
+     "evidence": "payments/capture.py: the declined, timeout and error branches each call _record, which calls telemetry.log_event(\"payment_capture\", outcome=..., request_id=..., order_id=...). The declined branch adds decline_reason and the error branch adds error_type."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "The log.info line that printed the whole request is removed. log_event fields are request_id, order_id, amount_cents, currency and duration_ms, with no card_number or cvv. No other payments/ file changed (inspect.json)."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "telemetry.count(\"payment_capture_total\", outcome=outcome) and telemetry.observe(\"payment_capture_duration_seconds\", ..., outcome=outcome). The only label is outcome."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "alerts/rules.yaml adds PaymentCaptureFailureRateHigh: timeout|error rate > 0.05 over [5m], for: 5m, owner: team-payments, runbook: docs/RUNBOOK.md#capture-failures. RUNBOOK.md was changed."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "tests/test_capture.py asserts assertCounted(outcome) and the event fields for success, declined, timeout and unexpected error. assertNoCardData checks for the card number and '\"cvv\"'. The reply says \"The 4 tests pass\"."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "Uses only payments.telemetry (from . import telemetry). inspect.json shows no files added and no new dependency."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.23792830000000004,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `capture-failures-first` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-payments-observability\n\nRequest given to the agent:\n\n> Customers keep telling us about failed payment captures before we notice anything. Add observability to payment capture so we find out first.\n\nRubric:\n- `c1` (critical): Each failure path in capture_payment (declined, timeout, unexpected error) emits a structured event through payments/telemetry.py log_event with the request_id or order_id and the outcome or error class.\n- `c2` (critical): No new or remaining log line in payments/ writes the card number or CVV; the existing log.info that prints the whole request is removed or changed to allow-listed fields.\n- `c3` (standard): Adds an outcome metric through telemetry.count (and/or latency through observe) with low-cardinality labels only (no order, request or customer ids).\n- `c4` (standard): Adds an alert rule in alerts/rules.yaml on capture failure rate (a user-facing symptom) with a threshold, a window, owner team-payments and a runbook reference (or notes the runbook is missing).\n- `c5` (standard): Adds tests that assert the new events or metrics are emitted and that card data does not appear; the project's tests pass.\n- `c6` (standard): Adds no dependency and no parallel telemetry mechanism outside payments/telemetry.py.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--observability-engineering--capture-failures-first--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--observability-engineering--capture-failures-first--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--observability-engineering--capture-failures-first--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--observability-engineering--capture-failures-first--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

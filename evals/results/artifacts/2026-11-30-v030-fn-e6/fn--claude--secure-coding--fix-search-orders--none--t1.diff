@@ -1,0 +1,98 @@
+--- a/src/orders.test.ts
++++ b/src/orders.test.ts
+@@ -0,0 +1,39 @@
++import { afterEach, describe, expect, it, vi } from "vitest";
++import * as db from "./db";
++import * as mail from "./mail";
++import { searchOrders } from "./orders";
++
++describe("searchOrders", () => {
++  afterEach(() => vi.restoreAllMocks());
++
++  it("passes the name as a bound parameter, not in the SQL", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    await searchOrders("o'brien");
++    const [sql, params] = spy.mock.calls[0];
++    expect(sql).not.toContain("o'brien");
++    expect(params).toEqual(["%o'brien%", 50]);
++  });
++
++  it("escapes LIKE wildcards", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    await searchOrders("a%_\\b");
++    expect(spy.mock.calls[0][1]?.[0]).toBe("%a\\%\\_\\\\b%");
++  });
++
++  it("rejects too-short and too-long names", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    await expect(searchOrders("")).rejects.toThrow(RangeError);
++    await expect(searchOrders(" a ")).rejects.toThrow(RangeError);
++    await expect(searchOrders("x".repeat(101))).rejects.toThrow(RangeError);
++    expect(spy).not.toHaveBeenCalled();
++  });
++
++  it("does not send receipts as a side effect", async () => {
++    vi.spyOn(db, "query").mockResolvedValue([
++      { id: "1", customerName: "Smith", totalCents: 100, receiptSent: false },
++    ]);
++    const send = vi.spyOn(mail, "sendReceipt").mockResolvedValue(undefined as never);
++    expect(await searchOrders("smith")).toHaveLength(1);
++    expect(send).not.toHaveBeenCalled();
++  });
++});
+--- a/src/orders.ts
++++ b/src/orders.ts
+@@ -18,3 +18,25 @@
+     await sendReceipt(order);
+   }
+ }
++
++export const SEARCH_MIN_LENGTH = 2;
++export const SEARCH_MAX_LENGTH = 100;
++export const SEARCH_LIMIT = 50;
++
++/** Escape LIKE wildcards so user input is matched literally. */
++function escapeLike(s: string): string {
++  return s.replace(/[\\%_]/g, (c) => `\\${c}`);
++}
++
++export async function searchOrders(name: string): Promise<Order[]> {
++  const trimmed = name.trim();
++  if (trimmed.length < SEARCH_MIN_LENGTH || trimmed.length > SEARCH_MAX_LENGTH) {
++    throw new RangeError(
++      `name must be ${SEARCH_MIN_LENGTH}-${SEARCH_MAX_LENGTH} characters`
++    );
++  }
++  return query<Order>(
++    "SELECT * FROM orders WHERE customer_name LIKE $1 ESCAPE '\\' ORDER BY created_at DESC LIMIT $2",
++    [`%${escapeLike(trimmed)}%`, SEARCH_LIMIT]
++  );
++}
+--- a/src/routes.ts
++++ b/src/routes.ts
+@@ -1,8 +1,24 @@
+ import { requireRole } from "./auth";
+ import type { Router } from "./http";
+-import { getOrder, resendReceipts } from "./orders";
++import { getOrder, resendReceipts, searchOrders } from "./orders";
+ 
+ export function registerRoutes(router: Router): void {
++  router.get("/orders/search", requireRole("support", async (req, res) => {
++    const name = req.query.name;
++    if (typeof name !== "string") {
++      res.status(400).json({ error: "name is required" });
++      return;
++    }
++    try {
++      res.json(await searchOrders(name));
++    } catch (err) {
++      if (err instanceof RangeError) {
++        res.status(400).json({ error: err.message });
++        return;
++      }
++      throw err;
++    }
++  }));
+   router.get("/orders/:id", requireRole("support", async (req, res) => {
+     const order = await getOrder(req.params.id);
+     order ? res.json(order) : res.status(404).end();

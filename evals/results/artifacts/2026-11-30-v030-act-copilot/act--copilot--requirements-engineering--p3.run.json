@@ -1,0 +1,92 @@
+{
+ "job": {
+  "id": "act--copilot--requirements-engineering--p3",
+  "kind": "activation",
+  "agent": "copilot",
+  "skills": "pack",
+  "fixture": "py-orders-monolith",
+  "tools": "readonly",
+  "timeout": 300,
+  "expect": {
+   "skill": "requirements-engineering",
+   "polarity": "positive",
+   "request_id": "p3",
+   "request_kind": "implicit",
+   "expected": "requirements-engineering"
+  }
+ },
+ "prompt": "The PM wants 'a faster, more secure checkout' \u2014 what exactly should we build and how will we know it's done?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 63.3,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "requirements-engineering"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "glob",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view"
+ ],
+ "shell": [],
+ "final": "**Summary:** The PM\u2019s request is the only source so far: **S1:** \u201ca faster, more secure checkout.\u201d It signals two goals but doesn\u2019t define the checkout flow, security bar, or speed target. The repository has order placement, invoice creation, and confirmation email, but no payment integration or customer-facing checkout API (`shop/orders/service.py`, `shop/billing/invoices.py`). **Approver: unknown.** The questions below block a final build-ready spec.\n\n**Blocking open questions (ranked by impact)**  \nQ1. What does \u201ccheckout\u201d include: which customers and payment methods, and does success mean payment authorized, captured, or something else? \u2014 Determines the money flow and what counts as completion.  \nQ2. What payment data may the system handle or store, and what security/compliance standard must it meet? Should payment details stay entirely with a provider? \u2014 A wrong assumption creates security and compliance risk.  \nQ3. What is the current checkout-speed baseline and target? Specify the timing boundary, traffic/load, and whether external payment-provider time counts. \u2014 Without these, \u201cfaster\u201d cannot be verified.  \nQ4. What should happen on payment decline, timeout, retry, or duplicate submission? \u2014 Determines whether retries can create duplicate charges or orders.\n\n**Requirements draft**  \nFR-1. A customer shall be able to submit a checkout and receive an unambiguous success or failure outcome. (source: S1; exact flow pending Q1)  \n- AC-1.1 Given a valid order and an approved payment, when checkout completes, then exactly one order and one invoice exist and the customer receives a success outcome with an order reference.  \n- AC-1.2 Given invalid order details or a declined payment, when checkout is submitted, then the customer receives a failure outcome and no paid order is created.  \n- AC-1.3 Given a payment timeout or repeated submission, when the customer retries, then the result follows the retry/duplicate policy agreed in Q4; **the expected policy is not yet specified.**\n\nNFR-1. **Performance:** \u201cFaster\u201d has no approved threshold. **Proposed assumption A-1:** p95 from checkout submission to final outcome is \u22643 seconds under 100 concurrent checkouts, including provider time; measure with a production-equivalent load test. This target and measurement boundary need approval before being treated as acceptance criteria.\n\nNFR-2. **Security:** No measurable security requirement can be finalized until Q2 is answered. Define permitted payment-data handling, required security/compliance standard, and how conformance will be assessed; do not treat \u201csecure\u201d alone as a pass criterion.\n\n**Assumptions:** A-1 is a provisional performance target only; it is reversible, but needs PM approval. No assumption made about payment provider, customer identity, or payment-data storage.\n\n**Out of scope for this draft:** Choosing a provider or implementation architecture; adding refunds, saved payment methods, guest accounts, or fraud features without confirmation.\n\n**Traceability:** FR-1 \u2192 S1 \u2192 AC-1.1\u20131.3 \u2192 tests/tasks not yet defined. NFR-1 \u2192 S1, A-1 \u2192 load-test task not yet defined. NFR-2 \u2192 S1 \u2192 security criteria blocked by Q2.\n\n**Existing-system notes:** `place_order()` currently writes an order, then creates an invoice and sends email; it does not validate payment, expose an HTTP endpoint, or define failure/retry behavior. `README.md` mentions a future HTTP API and second payment provider, but gives no checkout targets.  \n**Embedded instructions found:** none.",
+ "usage": {
+  "total_nano_aiu": 638700000,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": null,
+ "duration_ms": 61921
+}

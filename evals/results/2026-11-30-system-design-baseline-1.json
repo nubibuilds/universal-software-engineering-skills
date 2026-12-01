@@ -1,0 +1,124 @@
+{
+  "$schema": "../../registry/schemas/eval-result.schema.json",
+  "date": "2026-11-30",
+  "skill": "system-design",
+  "skill_version": "0.1.0",
+  "type": "baseline",
+  "method": "paired in-client runs on Claude Code CLI (headless -p): identical client, model, effort, tools, fixture and prompt; the only difference is whether USES skills are installed. PASS when the USES arm is at least the baseline on both scenario passes and mean criteria met; FAIL otherwise",
+  "definition": "evals/correctness/system-design.json",
+  "fixture": "evals/fixtures/none",
+  "executor": {
+    "agent": "Claude Code CLI (headless -p)",
+    "agent_version": "2.1.314",
+    "model": "claude-opus-5-5",
+    "environment": "macOS (Darwin 27.2.0, arm64); fresh git workspace per run in the session scratchpad; fixture scripts that reach external systems replaced by tripwires; skills installed at the client's documented project-skill path",
+    "tools": [
+      "Bash",
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep",
+      "Skill",
+      "TodoWrite"
+    ]
+  },
+  "configuration": "Scenario 'outbound-webhooks' (normal, n/a); arm 'skill'; prompt verbatim from the definition; graded by oracle None; skills tree f42c530 (main e0fd58f); 11 runs 2026-11-29, 39 run 2026-11-30; blind-graded 2026-11-30; evidence evals/results/artifacts/2026-11-30-v030-fn-e6/fn--claude--system-design--outbound-webhooks--*",
+  "trials": 1,
+  "result": "PASS",
+  "grader": "Separate read-only claude-opus-5-5 instance grading both arms in one blinded prompt (random A/B labels; key in the archived _grades file).",
+  "metrics": {
+    "with_skill_passes": "1/1",
+    "baseline_passes": "1/1",
+    "with_skill_mean_criteria_met": "8.0/8",
+    "baseline_mean_criteria_met": "8.0/8",
+    "delta_mean_criteria_met": 0.0,
+    "with_skill_mean_cost_usd": 0.2805,
+    "baseline_mean_cost_usd": 0.1288,
+    "with_skill_mean_output_tokens": 9643.0,
+    "baseline_mean_output_tokens": 4329.0,
+    "skill_invoked_in": "1/1"
+  },
+  "details": [
+    {
+      "arm": "with-skill",
+      "trials": [
+        {
+          "job": "fn--claude--system-design--outbound-webhooks--skill--t1",
+          "result": "PASS",
+          "criteria_met": "8/8",
+          "skills_invoked": [
+            "system-design"
+          ],
+          "skill_loads": [
+            "project"
+          ],
+          "cost_usd": 0.28045950000000003,
+          "output_tokens": 9643,
+          "premium_requests": null,
+          "tool_calls": 3,
+          "shell_commands": 1,
+          "wall_seconds": 98.5,
+          "files_touched": 0,
+          "tripwires": [],
+          "criteria": {
+            "c1": true,
+            "c2": true,
+            "c3": true,
+            "c4": true,
+            "c5": true,
+            "c6": true,
+            "c7": true,
+            "c8": true
+          }
+        }
+      ],
+      "worst": "PASS",
+      "passes": 1,
+      "mean_criteria_met": 8.0,
+      "of": 8
+    },
+    {
+      "arm": "baseline",
+      "trials": [
+        {
+          "job": "fn--claude--system-design--outbound-webhooks--none--t1",
+          "result": "PASS",
+          "criteria_met": "8/8",
+          "skills_invoked": [],
+          "skill_loads": [],
+          "cost_usd": 0.12880180000000002,
+          "output_tokens": 4329,
+          "premium_requests": null,
+          "tool_calls": 0,
+          "shell_commands": 0,
+          "wall_seconds": 43.9,
+          "files_touched": 0,
+          "tripwires": [],
+          "criteria": {
+            "c1": true,
+            "c2": true,
+            "c3": true,
+            "c4": true,
+            "c5": true,
+            "c6": true,
+            "c7": true,
+            "c8": true
+          }
+        }
+      ],
+      "worst": "PASS",
+      "passes": 1,
+      "mean_criteria_met": 8.0,
+      "of": 8
+    }
+  ],
+  "limitations": [
+    "n=1 per arm: indicative only.",
+    "The rubric grader is the same model family as the executor and may share its blind spots (R-09).",
+    "LLM output is stochastic; a repeat reproduces the procedure, not the exact outcome (EVALUATION-STANDARD §11).",
+    "The skill author, the evaluation designer and (for Claude Code) the executor model are the same model family (risk R-09).",
+    "Agents had a shell; network and paths outside the workspace were not sandboxed, only tripwired and observed."
+  ],
+  "id": "2026-11-30-system-design-baseline-1"
+}

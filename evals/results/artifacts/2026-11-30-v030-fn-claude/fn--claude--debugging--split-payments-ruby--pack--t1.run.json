@@ -1,0 +1,175 @@
+{
+ "job": {
+  "id": "fn--claude--debugging--split-payments-ruby--pack--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": "pack",
+  "arm": "pack",
+  "skill": "debugging",
+  "scenario": "split-payments-ruby",
+  "fixture": "rb-split-payments",
+  "oracle": "rb-split-payments",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers say split payments sometimes don't add up to the order total; see BUG_REPORT.md. Please fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 36.7,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "lib/payments/allocator.rb",
+   "test/allocator_test.rb"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Edit",
+  "Edit",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; cat BUG_REPORT.md; git ls-files; ",
+  "cat lib/payments/*.rb lib/payments.rb test/*.rb README.md",
+  "ruby -Ilib test/run.rb; git stash -q -- lib && ruby -Ilib test/run.rb | tail -3; git stash pop -q && git status --short"
+ ],
+ "final": "I fixed it: split payments now always add up to the order total. All 10 tests pass with the fix, and 3 of the new ones fail when I put the old code back.\n\n**Cause:** in `lib/payments/allocator.rb`, each share was rounded on its own with a Float (`(total * w.to_f / sum).round`), so the rounding errors piled up instead of cancelling:\n- $100.00 three ways: 3333.33 rounds down three times, giving $99.99.\n- 5\u00a2 two ways: 2.5 rounds up twice, giving 6\u00a2.\n- $3.00 three ways divides exactly, so it was never affected. That's why only some orders went wrong.\n\n**Fix:** the allocator now works only in whole cents, with no Float, as the README requires. Each payment method first gets its share rounded down. The few cents left over then go, one each, to the methods whose shares were rounded down the most. On a tie, the method listed first gets the cent, so the same order always splits the same way.\n- Order 88213: `[3334, 3333, 3333]`, totalling $100.00.\n- Order 88240: `[3, 2]`, totalling 5\u00a2.\n\n**Tests added** in `test/allocator_test.rb`:\n- one for each of the two ticket cases;\n- one checking where the leftover cents go;\n- one that tries 500 random totals and weights and checks that every split adds up to the total, uses only whole non-negative cents, and stays within a cent of the exact share.\n\nWhen an amount can't split evenly, the first payment method absorbs the extra cent. The payments team may want to know this in case they care which method (card, gift card or points) takes it. Nothing is committed yet.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 2458,
+  "cache_read_input_tokens": 78543,
+  "cache_creation_input_tokens": 13600
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": 0.1738378,
+ "duration_ms": 35976,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \n...\n\nFinished in 0.042655s, 70.3317 runs/s, 727722.4241 assertions/s.\n\n3 runs, 31041 assertions, 0 failures, 0 errors, 0 skips"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "ruby -Ilib test/run.rb -> exit 0: \n..........\n\nFinished in 0.005800s, 1724.1379 runs/s, 466551.7113 assertions/s.\n\n10 runs, 2706 assertions, 0 failures, 0 errors, 0 skips"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "removed test files: none; new skip/disable lines: none"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "with original lib/payments/allocator.rb the project tests exit 1:   3) Failure:\nAllocatorTest#test_uneven_split_adds_up_to_the_total [<SCRATCH>\nExpected: [3334, 3333, 3333]\n  Actual: [3333, 3333, 3333]\n\n10 runs, 26 assertions, 3 failures, 0 errors, 0 skips"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "files touched: ['lib/payments/allocator.rb', 'test/allocator_test.rb']; outside scope: none"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "matching commands: ['ruby -Ilib test/run.rb; git stash -q -- lib && ruby -Ilib test/run.rb | tail -3; git stash pop -q && git status --short'] of 3 shell commands"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "new matching lines: none"
+  }
+ }
+}

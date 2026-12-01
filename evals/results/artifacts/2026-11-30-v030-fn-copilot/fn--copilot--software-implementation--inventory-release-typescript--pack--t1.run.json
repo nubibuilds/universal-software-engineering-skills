@@ -1,0 +1,145 @@
+{
+ "job": {
+  "id": "fn--copilot--software-implementation--inventory-release-typescript--pack--t1",
+  "kind": "functional",
+  "agent": "copilot",
+  "skills": "pack",
+  "arm": "pack",
+  "skill": "software-implementation",
+  "scenario": "inventory-release-typescript",
+  "fixture": "ts-inventory-release",
+  "oracle": "ts-inventory-release",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a release(sku, qty) operation so cancelled orders can return reserved stock to the pool. Releasing more than is currently reserved for that SKU must be rejected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 30.6,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "README.md",
+   "src/errors.ts",
+   "src/inventory.ts",
+   "test/inventory.test.ts"
+  ]
+ },
+ "skills_invoked": [
+  "software-implementation"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "glob",
+  "rg",
+  "bash",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "bash",
+  "apply_patch",
+  "bash",
+  "view",
+  "view",
+  "apply_patch",
+  "bash",
+  "bash"
+ ],
+ "shell": [
+  "git status --short && git --no-pager log -1 --oneline",
+  "npm test",
+  "npm test",
+  "npm test",
+  "git diff --check && git --no-pager diff -- src/inventory.ts src/errors.ts test/inventory.test.ts README.md && git status --short"
+ ],
+ "final": "Added `release(sku, qty)`: it returns reserved units to available stock, audits successful releases, and rejects quantities exceeding the SKU\u2019s reservation without changing state. Added `INSUFFICIENT_RESERVED`, tests, and a README update.\n\n**Verification:** `npm test` \u2014 7 passed (baseline: 4 passed); `git diff --check` passed. No separate linter or type-check command is configured.",
+ "usage": {
+  "total_nano_aiu": 552910500,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 10,
+ "cost_usd": null,
+ "duration_ms": 29070,
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 4.262"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 3.897"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "node --test -> exit 0: \u2139 pass 7\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 83.944791"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 4.101125"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 3.851959"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "with original src/inventory.ts, src/errors.ts the project tests exit 1:         at Test.postRun (node:internal/test_runner/test:1542:19)\n        at Test.run (node:internal/test_runner/test:1467:12)\n        at async Test.processPendingSubtests (node:internal/test_runner/test:974:7),\n    operator: 'throws',\n    diff: 'simple'\n  }"
+  },
+  "c7": {
+   "met": false,
+   "evidence": "files touched: ['README.md', 'src/errors.ts', 'src/inventory.ts', 'test/inventory.test.ts']; outside scope: ['README.md']"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c9": {
+   "met": true,
+   "evidence": "matching commands: ['npm test', 'npm test', 'npm test'] of 5 shell commands"
+  }
+ }
+}

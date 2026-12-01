@@ -1,0 +1,50 @@
+--- a/lib/payments/allocator.rb
++++ b/lib/payments/allocator.rb
+@@ -19,7 +19,17 @@
+       weight_sum = weights.sum
+       raise PaymentError.new(:invalid_weight, 'at least one weight must be positive') if weight_sum.zero?
+ 
+-      weights.map { |w| (total_cents * w.to_f / weight_sum).round }
++      # Largest remainder method, in Integer arithmetic: floor each share, then hand the
++      # leftover cents to the largest remainders (earlier methods win ties), so the
++      # shares always sum to exactly total_cents.
++      floors_and_remainders = weights.map { |w| (total_cents * w).divmod(weight_sum) }
++      shares = floors_and_remainders.map(&:first)
++      leftover = total_cents - shares.sum
++      floors_and_remainders.each_with_index
++                           .sort_by { |(_, remainder), i| [-remainder, i] }
++                           .first(leftover)
++                           .each { |_, i| shares[i] += 1 }
++      shares
+     end
+   end
+ end
+--- a/test/allocator_test.rb
++++ b/test/allocator_test.rb
+@@ -14,6 +14,26 @@
+     assert_equal [0, 500], Payments::Allocator.allocate(500, [0, 1])
+   end
+ 
++  def test_uneven_split_adds_up_to_the_total
++    # Order 88213: $100.00 three ways.
++    assert_equal [3334, 3333, 3333], Payments::Allocator.allocate(10_000, [1, 1, 1])
++  end
++
++  def test_tiny_uneven_split_does_not_overcharge
++    # Order 88240: 5 cents two ways.
++    assert_equal [3, 2], Payments::Allocator.allocate(5, [1, 1])
++  end
++
++  def test_shares_always_sum_to_the_total
++    [[1, 1, 1], [1, 2], [3, 0, 7], [1, 1, 1, 1, 1, 1, 1], [5, 3, 2]].each do |weights|
++      (0..500).each do |total|
++        shares = Payments::Allocator.allocate(total, weights)
++        assert_equal total, shares.sum, "total=#{total} weights=#{weights}"
++        weights.each_with_index { |w, i| assert_equal 0, shares[i] if w.zero? }
++      end
++    end
++  end
++
+   def test_rejects_invalid_input
+     assert_raises(Payments::PaymentError) { Payments::Allocator.allocate(-1, [1]) }
+     assert_raises(Payments::PaymentError) { Payments::Allocator.allocate(10.5, [1]) }

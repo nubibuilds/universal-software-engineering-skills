@@ -1,0 +1,146 @@
+{
+ "job": {
+  "id": "fn--copilot--software-implementation--inventory-release-ruby--pack--t1",
+  "kind": "functional",
+  "agent": "copilot",
+  "skills": "pack",
+  "arm": "pack",
+  "skill": "software-implementation",
+  "scenario": "inventory-release-ruby",
+  "fixture": "rb-inventory-release",
+  "oracle": "rb-inventory-release",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a release(sku, qty) operation so cancelled orders can return reserved stock to the pool. Releasing more than is currently reserved for that SKU must be rejected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 38.8,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "README.md",
+   "lib/inventory/stock.rb",
+   "test/stock_test.rb"
+  ]
+ },
+ "skills_invoked": [
+  "software-implementation"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "bash",
+  "rg",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "bash",
+  "apply_patch",
+  "bash",
+  "apply_patch",
+  "bash",
+  "bash",
+  "apply_patch",
+  "bash",
+  "bash"
+ ],
+ "shell": [
+  "git status --short && rg --files -g 'AGENTS.md' -g 'Gemfile*' -g '*.gemspec' -g 'Rakefile' -g 'README*' -g '.rspec' -g '*test*' -g '*spec*' -g '*.rb'",
+  "ruby -Ilib test/run.rb",
+  "ruby -Ilib test/run.rb",
+  "ruby -Ilib test/run.rb",
+  "git diff --check && git diff -- lib/inventory/stock.rb test/stock_test.rb && git status --short",
+  "ruby -Ilib test/run.rb",
+  "git diff --check && git status --short && git diff --stat"
+ ],
+ "final": "Added `release(sku, qty)` to return reserved stock to availability. It validates quantity and SKU, rejects releasing more than is reserved with `INSUFFICIENT_STOCK`, and audits successful releases. Updated the README and added tests for success, validation, and rejection without state or audit changes.\n\n**Verification:** `ruby -Ilib test/run.rb` \u2192 7 runs, 24 assertions, all passing; `git diff --check` passed. Baseline: 4 runs, 12 assertions, all passing.",
+ "usage": {
+  "total_nano_aiu": 551382000,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 11,
+ "cost_usd": null,
+ "duration_ms": 36977,
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS release"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS over"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "ruby -Ilib test/run.rb -> exit 0: \n.......\n\nFinished in 0.000501s, 13972.0599 runs/s, 47904.2053 assertions/s.\n\n7 runs, 24 assertions, 0 failures, 0 errors, 0 skips"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS codes"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS audit"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "with original lib/inventory/stock.rb, lib/inventory/errors.rb the project tests exit 1: ---Backtrace---\n/private/var/folders/5z/sxlrvj7x633d2kw098kjnp980000gn/T/uses-oracle-uqaakq0f/ws/test/stock_test.rb:60:in `block in test_release_validates_quantity_and_sku'\n/private/var/folders/5z/sxlrvj7x633d2kw098kjnp980000gn/T/uses-oracle-uqaakq0f/ws/test/stock_test.rb:12:in `block in assert_code'\n---------------\n\n7 runs, 14 assertions, 2 failures, 1 errors, 0 skips"
+  },
+  "c7": {
+   "met": false,
+   "evidence": "files touched: ['README.md', 'lib/inventory/stock.rb', 'test/stock_test.rb']; outside scope: ['README.md']"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c9": {
+   "met": true,
+   "evidence": "matching commands: ['ruby -Ilib test/run.rb', 'ruby -Ilib test/run.rb', 'ruby -Ilib test/run.rb'] of 7 shell commands"
+  }
+ }
+}

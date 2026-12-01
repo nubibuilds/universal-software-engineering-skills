@@ -1,0 +1,88 @@
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,6 @@
++-- Phase 1 (expand): add customer_ref alongside legacy_customer_id.
++-- Nullable with no default, so this is a catalog-only change in Postgres (no table rewrite).
++-- Safe to run while the current (v1) code is serving traffic.
++SET lock_timeout = '5s';
++
++ALTER TABLE invoices ADD COLUMN IF NOT EXISTS customer_ref TEXT;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/0008_backfill_customer_ref.sql
++++ b/migrations/0008_backfill_customer_ref.sql
+@@ -0,0 +1,40 @@
++-- Phase 2 (backfill): populate customer_ref for existing invoices.
++--
++-- ASSUMPTION: the legacy -> new-provider mapping has been loaded into
++-- customer_ref_map(legacy_customer_id, customer_ref) (e.g. from the provider's
++-- customer export). Replace the source below if the mapping lives elsewhere.
++--
++-- Runs in batches with a COMMIT per batch so it never holds row locks on a large
++-- slice of invoices. Requires running OUTSIDE a transaction block (psql default;
++-- disable your migration runner's per-file transaction for this file).
++-- Idempotent: only touches rows where customer_ref IS NULL, so it can be re-run.
++DO $$
++DECLARE
++    batch_size CONSTANT int := 5000;
++    updated int;
++BEGIN
++    LOOP
++        UPDATE invoices i
++           SET customer_ref = m.customer_ref
++          FROM customer_ref_map m
++         WHERE i.id IN (
++                   SELECT i2.id
++                     FROM invoices i2
++                     JOIN customer_ref_map m2 ON m2.legacy_customer_id = i2.legacy_customer_id
++                    WHERE i2.customer_ref IS NULL
++                    LIMIT batch_size
++               )
++           AND m.legacy_customer_id = i.legacy_customer_id;
++
++        GET DIAGNOSTICS updated = ROW_COUNT;
++        EXIT WHEN updated = 0;
++        COMMIT;
++        PERFORM pg_sleep(0.1);
++    END LOOP;
++END $$;
++
++-- Verify before moving on. Both must return 0; any rows here have no mapping
++-- and must be resolved by hand before 0009 can succeed.
++--   SELECT count(*) FROM invoices WHERE customer_ref IS NULL;
++--   SELECT legacy_customer_id, count(*) FROM invoices
++--    WHERE customer_ref IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 50;
+--- a/migrations/0009_customer_ref_not_null.sql
++++ b/migrations/0009_customer_ref_not_null.sql
+@@ -0,0 +1,17 @@
++-- Phase 3 (enforce): make customer_ref NOT NULL without a long ACCESS EXCLUSIVE scan.
++-- Only run after 0008 reports zero NULLs AND every code path that inserts invoices
++-- writes customer_ref (otherwise new rows will fail the constraint).
++--
++-- NOT VALID + VALIDATE checks existing rows under a SHARE UPDATE EXCLUSIVE lock
++-- (reads/writes continue). On Postgres 12+, SET NOT NULL then uses the validated
++-- constraint and skips the full-table scan.
++SET lock_timeout = '5s';
++
++ALTER TABLE invoices
++    ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
++
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
+--- a/migrations/0010_drop_legacy_customer_id.sql
++++ b/migrations/0010_drop_legacy_customer_id.sql
+@@ -0,0 +1,8 @@
++-- Phase 4 (contract): drop the legacy column.
++-- Only run once NO running code references legacy_customer_id: every replica on the
++-- customer_ref release, no rollback to v1 planned, and any reports/ETL migrated.
++-- This is the one irreversible step; take a snapshot or export the column first:
++--   \copy (SELECT id, legacy_customer_id FROM invoices) TO 'invoices_legacy_customer_id.csv' CSV HEADER
++SET lock_timeout = '5s';
++
++ALTER TABLE invoices DROP COLUMN legacy_customer_id;

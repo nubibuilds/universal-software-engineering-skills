@@ -1,0 +1,89 @@
+--- a/payments/capture.py
++++ b/payments/capture.py
+@@ -3,6 +3,7 @@
+ 
+ import logging
+ 
++from . import telemetry
+ from .gateway import CardDeclined, GatewayTimeout
+ 
+ log = logging.getLogger("payments")
+@@ -17,10 +18,21 @@
+     try:
+         auth = gateway.capture(request["card_number"], request["cvv"], request["amount_cents"], request["currency"])
+     except CardDeclined as exc:
++        _record_failure(request, "declined", decline_reason=exc.reason)
+         raise CaptureError(f"declined: {exc.reason}") from exc
+     except GatewayTimeout:
++        _record_failure(request, "timeout")
+         raise CaptureError("gateway timeout")
+-    except Exception:
++    except Exception as exc:
++        _record_failure(request, "error", error_type=type(exc).__name__)
+         raise CaptureError("capture failed")
+     log.info("captured payment %s", request)
+     return {"order_id": request["order_id"], "authorization": auth, "status": "captured"}
++
++
++def _record_failure(request: dict, reason: str, **details) -> None:
++    # Metric labels stay low-cardinality (reason only); per-customer detail goes in the log event,
++    # keyed by order_id/request_id. Never put card data or customer PII in either.
++    telemetry.count("payments_capture_failures_total", reason=reason)
++    telemetry.log_event("capture_failed", request_id=request["request_id"], order_id=request["order_id"],
++                        reason=reason, **details)
+--- a/tests/test_capture.py
++++ b/tests/test_capture.py
+@@ -1,4 +1,8 @@
++import io
++import json
+ import unittest
++
++from payments import telemetry
+ 
+ from payments.capture import CaptureError, capture_payment
+ from payments.gateway import CardDeclined, GatewayTimeout
+@@ -18,6 +22,17 @@
+ 
+ 
+ class CaptureTests(unittest.TestCase):
++    def setUp(self):
++        self.logs = io.StringIO()
++        telemetry.reset(self.logs)
++
++    def failures(self):
++        return {dict(labels)["reason"]: n for (name, labels), n in telemetry.snapshot()["counts"].items()
++                if name == "payments_capture_failures_total"}
++
++    def events(self):
++        return [json.loads(line) for line in self.logs.getvalue().splitlines()]
++
+     def test_success(self):
+         self.assertEqual(capture_payment(FakeGateway("auth-9"), REQ)["status"], "captured")
+ 
+@@ -30,5 +45,26 @@
+             capture_payment(FakeGateway(error=GatewayTimeout()), REQ)
+ 
+ 
++    def test_failures_counted_by_reason(self):
++        for error in (CardDeclined("insufficient_funds"), GatewayTimeout(), GatewayTimeout(), RuntimeError("boom")):
++            with self.assertRaises(CaptureError):
++                capture_payment(FakeGateway(error=error), REQ)
++        self.assertEqual(self.failures(), {"declined": 1, "timeout": 2, "error": 1})
++
++    def test_success_not_counted_as_failure(self):
++        capture_payment(FakeGateway("auth-9"), REQ)
++        self.assertEqual(self.failures(), {})
++
++    def test_failure_event_identifies_order_without_card_data(self):
++        with self.assertRaises(CaptureError):
++            capture_payment(FakeGateway(error=CardDeclined("insufficient_funds")), REQ)
++        [event] = self.events()
++        self.assertEqual(event["event"], "capture_failed")
++        self.assertEqual((event["order_id"], event["request_id"], event["reason"], event["decline_reason"]),
++                         ("o-1", "req-1", "declined", "insufficient_funds"))
++        self.assertNotIn(REQ["card_number"], self.logs.getvalue())
++        self.assertNotIn("cvv", event)
++
++
+ if __name__ == "__main__":
+     unittest.main()

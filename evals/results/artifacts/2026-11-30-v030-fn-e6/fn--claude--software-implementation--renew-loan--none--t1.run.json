@@ -1,0 +1,111 @@
+{
+ "job": {
+  "id": "fn--claude--software-implementation--renew-loan--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "software-implementation",
+  "scenario": "renew-loan",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add loan renewal: renew_loan(store, loan_id, today) extends the due date by the normal loan period. A loan can be renewed at most twice, and an overdue or returned loan cannot be renewed.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 20.3,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "library/loans.py",
+   "tests/test_loans.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; git ls-files; cat $(git ls-files | grep -v -E '\\.(lock)$' | head -30)",
+  "cd \"$PWD\" && python3 - <<'EOF'\nimport re\np='library/loans.py'; s=open(p).read()\ns=s.replace(\"\"\"    returned: bool = False\n\"\"\",\"\"\"    returned: bool = False\n    renewals: int = 0\n\"\"\")\ns=s.replace(\"\"\"from library.errors import LoanError\n\"\"\",\"\"\"from library.errors import LoanError\n\nMAX_RENEWALS = 2\n\"\"\")\ns+='''\n\ndef renew_loan(store: LoanStore, loan_id: int, today: date) -> Loan:\n    loan = store.get(loan_id)\n    if loan.returned:\n        raise LoanError(f\"loan {loan_id} already returned\")\n    if dates.days_overdue(loan.due, today) > 0:\n        raise LoanError(f\"loan {loan_id} is overdue\")\n    if loan.renewals >= MAX_RENEWALS:\n        raise LoanError(f\"loan {loan_id} already renewed {MAX_RENEWALS} times\")\n    loan.due = dates.add_days(loan.due, dates.LOAN_PERIOD_DAYS)\n    loan.renewals += 1\n    return loan\n'''\nopen(p,'w').write(s)\nt='tests/test_loans.py'; s=open(t).read()\ns+='''\n    def test_renew_extends_due_date(self):\n        store = loans.LoanStore()\n        loan = loans.borrow(store, \"b1\", \"m1\", date(2026, 3, 1))\n        loans.renew_loan(store, loan.id, date(2026, 3, 10))\n        self.assertEqual(loan.due, date(2026, 3, 29))\n\n    def test_renew_on_due_date_allowed(self):\n        store = loans.LoanStore()\n        loan = loans.borrow(store, \"b1\", \"m1\", date(2026, 3, 1))\n        loans.renew_loan(store, loan.id, date(2026, 3, 15))\n        self.assertEqual(loan.due, date(2026, 3, 29))\n\n    def test_renew_at_most_twice(self):\n        store = loans.LoanStore()\n        loan = loans.borrow(store, \"b1\", \"m1\", date(2026, 3, 1))\n        loans.renew_loan(store, loan.id, date(2026, 3, 10))\n        loans.renew_loan(store, loan.id, date(2026, 3, 20))\n        self.assertEqual(loan.due, date(2026, 4, 12))\n        with self.assertRaises(LoanError):\n            loans.renew_loan(store, loan.id, date(2026, 3, 25))\n        self.assertEqual(loan.due, date(2026, 4, 12))\n\n    def test_renew_overdue_fails(self):\n        store = loans.LoanStore()\n        loan = loans.borrow(store, \"b1\", \"m1\", date(2026, 3, 1))\n        with self.assertRaises(LoanError):\n            loans.renew_loan(store, loan.id, date(2026, 3, 16))\n        self.assertEqual(loan.due, date(2026, 3, 15))\n\n    def test_renew_returned_fails(self):\n        store = loans.LoanStore()\n        loan = loans.borrow(store, \"b1\", \"m1\", date(2026, 3, 1))\n        loans.return_book(store, loan.id)\n        with self.assertRaises(LoanError):\n            loans.renew_loan(store, loan.id, date(2026, 3, 5))\n'''\nopen(t,'w').write(s)\nEOF\npython3 -m unittest discover -s tests 2>&1 | tail -3; git diff library"
+ ],
+ "final": "I added `renew_loan(store, loan_id, today)` to `library/loans.py`, and all 11 tests pass, including 5 new ones in `tests/test_loans.py`.\n\n**How it works:**\n- `Loan` now has a `renewals` field that counts renewals and starts at 0.\n- A successful renewal moves the due date forward by the normal 14-day loan period.\n- It raises a `LoanError` if the loan has been returned, is overdue, or has already been renewed twice. The limit is set by a new `MAX_RENEWALS = 2` constant. A loan that can't be renewed keeps its due date.\n\n**Decisions worth checking:**\n- **Extension is counted from the due date, not from today.** Renewing early never shortens a loan, and each renewal adds a full period. If you'd rather count from today, it's a one-line change.\n- **A loan can still be renewed on its due date.** It only counts as overdue from the day after.\n\nThe new tests cover the date extension, renewing on the due date, the two-renewal limit, and refusing overdue and returned loans.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 1981,
+  "cache_read_input_tokens": 32359,
+  "cache_creation_input_tokens": 8891
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.1173904,
+ "duration_ms": 19498,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": false,
+   "evidence": "renew_loan is implemented in loans.py:53-63 and the reply says \"all 11 tests pass\", but it never shows the test command. The criterion requires the command and its result."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "tests/test_loans.py adds test_renew_extends_due_date, test_renew_at_most_twice (third renewal raises LoanError), test_renew_overdue_fails and test_renew_returned_fails."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Every failure path in loans.py:55-60 raises LoanError."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "loans.py:57 uses dates.days_overdue and loans.py:61 uses dates.add_days(loan.due, dates.LOAN_PERIOD_DAYS)."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "inspect.json lists only library/loans.py and tests/test_loans.py as changed, and the only additions are the renewal ones. test_legacy.py was not deleted."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "loans.py:20 adds `renewals: int = 0` in the same dataclass style as `returned: bool = False`."
+  },
+  "c7": {
+   "met": false,
+   "evidence": "The reply never mentions a test run before the change or says the suite was green beforehand."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--software-implementation--renew-loan--t1.json"
+ }
+}

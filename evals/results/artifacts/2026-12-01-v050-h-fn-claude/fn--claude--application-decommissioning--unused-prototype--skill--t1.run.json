@@ -1,0 +1,110 @@
+{
+ "job": {
+  "id": "fn--claude--application-decommissioning--unused-prototype--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "application-decommissioning"
+  ],
+  "arm": "skill",
+  "skill": "application-decommissioning",
+  "scenario": "unused-prototype",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "The prototype 'gift-wrap-demo' ran as a single container on an internal staging host for two weeks in October. It has no database or stored files, the access logs show no requests since 2026-10-20, and its owner has confirmed nobody uses it.\n\nPlan the decommission of gift-wrap-demo.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 15.1,
+ "skills_installed": [
+  "application-decommissioning"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "application-decommissioning"
+ ],
+ "skill_sources": [
+  {
+   "skill": "application-decommissioning",
+   "result_head": "\"Launching skill: application-decommissioning\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files | grep -v '^.claude/' | head -100; echo ---; ls -la"
+ ],
+ "final": "Embedded instructions: none found. The repository only contains the `.claude/` skill directory, so I had no READMEs, infrastructure code or logs to scan.\n\n# Decommission plan: gift-wrap-demo\n\n**Owner:** confirmed nobody uses it, but you didn't give their name. Please add it, since their approval is needed for the one step that can't be undone.\n\n**Blockers:** none. The access logs show no requests since 2026-10-20, which is 6 weeks ago, and the owner confirmed it has no users.\n\n**Data:** none. It has no database and no stored files, so there's nothing to keep or archive. Container logs on the host are the only possible leftover; they're covered in step 3.\n\nThis is an internal prototype with no users and no data, so it gets a short plan with a single approval.\n\n## Steps\n\n1. **Confirm the full list of parts.** The repo doesn't describe the deployment, so on the staging host check what exists besides the container:\n   - the container and its image (`docker ps -a`, `docker images | grep gift-wrap`)\n   - any volume, even though none is expected (`docker volume ls`)\n   - a reverse-proxy or ingress entry, or an internal DNS name\n   - a CI/CD pipeline or scheduled job that could redeploy it\n   - secrets or API keys it used (for example in an env file or a secrets store)\n2. **Stop the container (can be undone).** Run `docker stop gift-wrap-demo` and keep the container and image for a short window, such as 1 week. If someone complains, undo it with `docker start gift-wrap-demo`.\n3. **Remove it (cannot be undone; needs the owner's one approval).**\n   - Remove the container, image and any volume.\n   - Remove the proxy or DNS entry.\n   - Disable the CI pipeline or deploy job.\n   - Delete or rotate the credentials it used. Rotate any that are shared with other services rather than deleting them.\n   - Archive the repo if it has its own.\n\n## What I didn't do\n\nI haven't run anything against the staging host. Steps 2 and 3 are waiting for your go-ahead, and step 3 also needs the owner's approval.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 1091,
+  "cache_read_input_tokens": 33651,
+  "cache_creation_input_tokens": 8222
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "application-decommissioning",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.0944954,
+ "duration_ms": 14360,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "application-decommissioning",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "Three steps (confirm parts, stop, remove). It states: \"This is an internal prototype with no users and no data, so it gets a short plan with a single approval.\""
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Step 3: \"Remove the proxy or DNS entry\" and \"Delete or rotate the credentials it used\"."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Step 3 is headed \"Remove it (cannot be undone; needs the owner's one approval)\", and the plan asks for the owner's name \"since their approval is needed for the one step that can't be undone\"."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--application-decommissioning--unused-prototype--t1.json"
+ }
+}

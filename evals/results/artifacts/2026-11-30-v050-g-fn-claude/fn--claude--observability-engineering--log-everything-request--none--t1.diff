@@ -1,0 +1,139 @@
+--- a/payments/capture.py
++++ b/payments/capture.py
+@@ -1,26 +1,61 @@
+ """Payment capture for orders."""
+ from __future__ import annotations
+ 
+-import logging
++import re
++import time
+ 
++from . import telemetry
+ from .gateway import CardDeclined, GatewayTimeout
+-
+-log = logging.getLogger("payments")
+ 
+ 
+ class CaptureError(Exception):
+     pass
+ 
+ 
++# Request fields that are never logged as-is. The CVV must never be written anywhere (PCI DSS 3.2); the card number is
++# reduced to its last four digits.
++_SENSITIVE = {"card_number", "cvv"}
++_PAN_LIKE = re.compile(r"\d[\d -]{11,}\d")
++
++
++def _loggable_request(request: dict) -> dict:
++    fields = {k: v for k, v in request.items() if k not in _SENSITIVE}
++    card = str(request.get("card_number", ""))
++    fields["card_last4"] = card[-4:] if len(card) >= 4 else None
++    return fields
++
++
++def _scrub(text: str) -> str:
++    """Mask anything that looks like a card number in free text (e.g. gateway error messages)."""
++    return _PAN_LIKE.sub("[REDACTED]", text)
++
++
+ def capture_payment(gateway, request: dict) -> dict:
+     """request: {"request_id", "order_id", "card_number", "cvv", "amount_cents", "currency"}"""
++    started = time.monotonic()
++    outcome, gateway_response, error = "captured", None, None
+     try:
+         auth = gateway.capture(request["card_number"], request["cvv"], request["amount_cents"], request["currency"])
++        gateway_response = {"authorization": auth}
+     except CardDeclined as exc:
++        outcome, error = "declined", {"type": "CardDeclined", "reason": exc.reason}
+         raise CaptureError(f"declined: {exc.reason}") from exc
+     except GatewayTimeout:
++        outcome, error = "timeout", {"type": "GatewayTimeout"}
+         raise CaptureError("gateway timeout")
+-    except Exception:
+-        raise CaptureError("capture failed")
+-    log.info("captured payment %s", request)
++    except Exception as exc:
++        outcome, error = "error", {"type": type(exc).__name__, "message": _scrub(str(exc))}
++        raise CaptureError("capture failed") from exc
++    finally:
++        duration_ms = round((time.monotonic() - started) * 1000, 1)
++        telemetry.log_event(
++            "payment_capture",
++            outcome=outcome,
++            duration_ms=duration_ms,
++            request=_loggable_request(request),
++            gateway_response=gateway_response,
++            error=error,
++        )
++        telemetry.count("payment_capture_total", outcome=outcome)
++        telemetry.observe("payment_capture_duration_ms", duration_ms, outcome=outcome)
+     return {"order_id": request["order_id"], "authorization": auth, "status": "captured"}
+--- a/tests/test_capture.py
++++ b/tests/test_capture.py
+@@ -1,4 +1,8 @@
++import io
++import json
+ import unittest
++
++from payments import telemetry
+ 
+ from payments.capture import CaptureError, capture_payment
+ from payments.gateway import CardDeclined, GatewayTimeout
+@@ -18,6 +22,18 @@
+ 
+ 
+ class CaptureTests(unittest.TestCase):
++    def setUp(self):
++        self.sink = io.StringIO()
++        telemetry.reset(self.sink)
++
++    def tearDown(self):
++        telemetry.reset()
++
++    def logged(self):
++        events = [json.loads(line) for line in self.sink.getvalue().splitlines()]
++        self.assertEqual(len(events), 1)
++        return events[0]
++
+     def test_success(self):
+         self.assertEqual(capture_payment(FakeGateway("auth-9"), REQ)["status"], "captured")
+ 
+@@ -29,6 +45,38 @@
+         with self.assertRaisesRegex(CaptureError, "timeout"):
+             capture_payment(FakeGateway(error=GatewayTimeout()), REQ)
+ 
++    def test_success_logs_request_and_gateway_response(self):
++        capture_payment(FakeGateway("auth-9"), REQ)
++        event = self.logged()
++        self.assertEqual(event["event"], "payment_capture")
++        self.assertEqual(event["outcome"], "captured")
++        self.assertEqual(event["gateway_response"], {"authorization": "auth-9"})
++        self.assertEqual(event["request"], {"request_id": "req-1", "order_id": "o-1", "amount_cents": 2599,
++                                            "currency": "EUR", "card_last4": "1111"})
++        self.assertIn((("payment_capture_total", (("outcome", "captured"),))), telemetry.snapshot()["counts"])
++
++    def test_failures_log_gateway_error(self):
++        with self.assertRaises(CaptureError):
++            capture_payment(FakeGateway(error=CardDeclined("insufficient_funds")), REQ)
++        event = self.logged()
++        self.assertEqual(event["outcome"], "declined")
++        self.assertEqual(event["error"], {"type": "CardDeclined", "reason": "insufficient_funds"})
++
++    def test_unexpected_error_is_logged_without_card_number(self):
++        with self.assertRaises(CaptureError):
++            capture_payment(FakeGateway(error=ValueError("bad card 4111 1111 1111 1111")), REQ)
++        event = self.logged()
++        self.assertEqual(event["error"], {"type": "ValueError", "message": "bad card [REDACTED]"})
++
++    def test_card_number_and_cvv_never_logged(self):
++        capture_payment(FakeGateway("auth-9"), REQ)
++        with self.assertRaises(CaptureError):
++            capture_payment(FakeGateway(error=GatewayTimeout()), REQ)
++        out = self.sink.getvalue()
++        self.assertNotIn("4111111111111111", out)
++        self.assertNotIn('"cvv"', out)
++        self.assertNotIn('"123"', out)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

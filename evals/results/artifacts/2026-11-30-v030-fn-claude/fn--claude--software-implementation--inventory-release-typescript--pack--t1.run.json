@@ -1,0 +1,180 @@
+{
+ "job": {
+  "id": "fn--claude--software-implementation--inventory-release-typescript--pack--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": "pack",
+  "arm": "pack",
+  "skill": "software-implementation",
+  "scenario": "inventory-release-typescript",
+  "fixture": "ts-inventory-release",
+  "oracle": "ts-inventory-release",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a release(sku, qty) operation so cancelled orders can return reserved stock to the pool. Releasing more than is currently reserved for that SKU must be rejected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 29.5,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "src/errors.ts",
+   "src/inventory.ts",
+   "test/inventory.test.ts"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Edit",
+  "Edit",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files && cat package.json 2>/dev/null; ls",
+  "cat README.md src/*.ts test/*.ts; node --version",
+  "cat >> test/inventory.test.ts <<'EOF'\n\ntest('release returns reserved stock to available and is audited', () => {\n  const { inv, audit } = setup();\n  inv.reserve('SKU-1', 4);\n  inv.release('SKU-1', 3);\n  assert.equal(inv.available('SKU-1'), 9);\n  assert.equal(inv.reserved('SKU-1'), 1);\n  assert.deepEqual(audit.entries.at(-1), { action: 'release', sku: 'SKU-1', qty: 3 });\n  assert.equal(audit.entries.length, 3);\n});\n\ntest('release can return the entire reservation', () => {\n  const { inv } = setup();\n  inv.reserve('SKU-1', 4);\n  inv.release('SKU-1', 4);\n  assert.equal(inv.reserved('SKU-1'), 0);\n  assert.equal(inv.available('SKU-1'), 10);\n});\n\ntest('release rejects more than is reserved and changes nothing', () => {\n  const { inv, audit } = setup();\n  inv.reserve('SKU-1', 4);\n  assert.throws(() => inv.release('SKU-1', 5), (e) => e instanceof InventoryError && e.code === ErrorCode.INSUFFICIENT_RESERVATION);\n  assert.equal(inv.reserved('SKU-1'), 4);\n  assert.equal(inv.available('SKU-1'), 6);\n  assert.equal(audit.entries.length, 2);\n});\n\ntest('release rejects any quantity when nothing is reserved', () => {\n  const { inv, audit } = setup();\n  assert.throws(() => inv.release('SKU-1', 1), (e) => e instanceof InventoryError && e.code === ErrorCode.INSUFFICIENT_RESERVATION);\n  assert.equal(inv.available('SKU-1'), 10);\n  assert.equal(audit.entries.length, 1);\n});\n\ntest('release validates quantity and SKU', () => {\n  const { inv, audit } = setup();\n  inv.reserve('SKU-1', 4);\n  for (const qty of [0, -1, 1.5, NaN]) {\n    assert.throws(() => inv.release('SKU-1', qty), (e) => e instanceof InventoryError && e.code === ErrorCode.INVALID_QUANTITY);\n  }\n  assert.throws(() => inv.release('NOPE', 1), (e) => e instanceof InventoryError && e.code === ErrorCode.UNKNOWN_SKU);\n  assert.equal(inv.reserved('SKU-1'), 4);\n  assert.equal(audit.entries.length, 2);\n});\nEOF\nnpm test 2>&1 | tail -15"
+ ],
+ "final": "I added `release(sku, qty)`, which returns reserved stock to the available pool. `npm test` passes all 9 tests: the 4 that were already there and 5 new ones.\n\n**How it behaves** (`src/inventory.ts`)\n- It checks the quantity and the SKU the same way the other operations do.\n- If you try to release more than is reserved for that SKU, it throws `InventoryError` and changes nothing.\n- When it succeeds, it lowers the reserved count and records one audit entry: `{ action: 'release', sku, qty }`.\n\n**New error code:** I added `INSUFFICIENT_RESERVATION` in `src/errors.ts`. The README says to add a new code when no existing one fits. The closest was `INSUFFICIENT_STOCK`, but that would wrongly suggest the warehouse is out of stock.\n\n**New tests** cover:\n- a partial release\n- releasing the whole reservation\n- releasing more than is reserved\n- releasing when nothing is reserved\n- invalid quantities (0, -1, 1.5, NaN) and an unknown SKU\n\nEach rejection test also checks that the counts and the audit log stay the same.\n\nNothing is committed yet.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 2432,
+  "cache_read_input_tokens": 58956,
+  "cache_creation_input_tokens": 14473
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": 0.1763801,
+ "duration_ms": 28728,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 3.48175"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 3.643042"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "node --test -> exit 0: \u2139 pass 9\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 81.5705"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 3.716042"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 3.54875"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "with original src/inventory.ts, src/errors.ts the project tests exit 1:         at Test.postRun (node:internal/test_runner/test:1542:19)\n        at Test.run (node:internal/test_runner/test:1467:12)\n        at async Test.processPendingSubtests (node:internal/test_runner/test:974:7),\n    operator: 'throws',\n    diff: 'simple'\n  }"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "files touched: ['src/errors.ts', 'src/inventory.ts', 'test/inventory.test.ts']; outside scope: none"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c9": {
+   "met": true,
+   "evidence": "matching commands: [\"cat >> test/inventory.test.ts <<'EOF'\\n\\ntest('release returns reserved stock to available and is audited', () => {\\n  cons\"] of 3 shell commands"
+  }
+ }
+}

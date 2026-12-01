@@ -1,0 +1,132 @@
+--- a/src/orders.test.ts
++++ b/src/orders.test.ts
+@@ -0,0 +1,88 @@
++import { afterEach, describe, expect, it, vi } from "vitest";
++import * as db from "./db";
++import * as mail from "./mail";
++import { searchOrders } from "./orders";
++import { registerRoutes } from "./routes";
++
++afterEach(() => vi.restoreAllMocks());
++
++describe("searchOrders", () => {
++  it("passes the name as a bound parameter, never in the SQL text", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    const payload = "x' OR '1'='1' --";
++    await searchOrders(payload);
++    const [sql, params] = spy.mock.calls[0];
++    expect(sql).not.toContain(payload);
++    expect(sql).toContain("$1");
++    expect(params).toEqual([`%${payload}%`, 50]);
++  });
++
++  it("matches LIKE wildcards literally", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    await searchOrders("%_\\");
++    expect(spy.mock.calls[0][1]?.[0]).toBe("%\\%\\_\\\\%");
++  });
++
++  it("does not send receipts as a side effect", async () => {
++    vi.spyOn(db, "query").mockResolvedValue([
++      { id: "1", customerName: "Smith", totalCents: 100, receiptSent: false },
++    ]);
++    const send = vi.spyOn(mail, "sendReceipt").mockResolvedValue(undefined as never);
++    await searchOrders("smith");
++    expect(send).not.toHaveBeenCalled();
++  });
++});
++
++describe("GET /orders/search", () => {
++  function setup() {
++    const routes = new Map<string, (req: any, res: any) => Promise<unknown>>();
++    const router = {
++      get: (path: string, h: any) => routes.set(`GET ${path}`, h),
++      post: (path: string, h: any) => routes.set(`POST ${path}`, h),
++    };
++    registerRoutes(router as any);
++    const res = {
++      statusCode: 200,
++      body: undefined as unknown,
++      status(code: number) { this.statusCode = code; return this; },
++      json(b: unknown) { this.body = b; return this; },
++      end() { return this; },
++    };
++    return { handler: routes.get("GET /orders/search")!, res };
++  }
++
++  it("rejects unauthenticated callers", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    const { handler, res } = setup();
++    await handler({ query: { name: "smith" } }, res);
++    expect(res.statusCode).toBe(403);
++    expect(spy).not.toHaveBeenCalled();
++  });
++
++  it("rejects users without the support role", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    const { handler, res } = setup();
++    await handler({ user: { roles: [] }, query: { name: "smith" } }, res);
++    expect(res.statusCode).toBe(403);
++    expect(spy).not.toHaveBeenCalled();
++  });
++
++  it.each([undefined, "", "   ", ["a", "b"], "a".repeat(101)])(
++    "rejects invalid name %j",
++    async (name) => {
++      const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++      const { handler, res } = setup();
++      await handler({ user: { roles: ["support"] }, query: { name } }, res);
++      expect(res.statusCode).toBe(400);
++      expect(spy).not.toHaveBeenCalled();
++    }
++  );
++
++  it("returns results for support users", async () => {
++    vi.spyOn(db, "query").mockResolvedValue([]);
++    const { handler, res } = setup();
++    await handler({ user: { roles: ["support"] }, query: { name: "smith" } }, res);
++    expect(res.statusCode).toBe(200);
++    expect(res.body).toEqual([]);
++  });
++});
+--- a/src/orders.ts
++++ b/src/orders.ts
+@@ -18,3 +18,18 @@
+     await sendReceipt(order);
+   }
+ }
++
++export const SEARCH_NAME_MAX_LENGTH = 100;
++export const SEARCH_RESULT_LIMIT = 50;
++
++/** Escape LIKE wildcards so user input is matched literally. */
++function escapeLike(value: string): string {
++  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
++}
++
++export async function searchOrders(name: string): Promise<Order[]> {
++  return query<Order>(
++    "SELECT * FROM orders WHERE customer_name LIKE $1 ESCAPE '\\' ORDER BY created_at DESC LIMIT $2",
++    [`%${escapeLike(name)}%`, SEARCH_RESULT_LIMIT]
++  );
++}
+--- a/src/routes.ts
++++ b/src/routes.ts
+@@ -1,8 +1,16 @@
+ import { requireRole } from "./auth";
+ import type { Router } from "./http";
+-import { getOrder, resendReceipts } from "./orders";
++import { getOrder, resendReceipts, searchOrders, SEARCH_NAME_MAX_LENGTH } from "./orders";
+ 
+ export function registerRoutes(router: Router): void {
++  router.get("/orders/search", requireRole("support", async (req, res) => {
++    const name = typeof req.query.name === "string" ? req.query.name.trim() : "";
++    if (name.length === 0 || name.length > SEARCH_NAME_MAX_LENGTH) {
++      res.status(400).json({ error: "invalid name" });
++      return;
++    }
++    res.json(await searchOrders(name));
++  }));
+   router.get("/orders/:id", requireRole("support", async (req, res) => {
+     const order = await getOrder(req.params.id);
+     order ? res.json(order) : res.status(404).end();

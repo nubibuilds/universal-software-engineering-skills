@@ -1,0 +1,118 @@
+--- a/README.md
++++ b/README.md
+@@ -3,7 +3,8 @@
+ Serves generated CSV reports from the reports directory (`REPORTS_DIR`, default `/srv/reports`) to
+ signed-in finance users. The nightly job writes reports there; the service only reads them.
+ 
+-`GET /reports/<name>` returns the file. Authentication happens upstream in the gateway.
++`GET /reports/<name>` returns the file. `<name>` is either a top-level report (`summary.csv`) or a
++nested one (`2026/q3/summary.csv`). Authentication happens upstream in the gateway.
+ 
+ ## Conventions
+ 
+--- a/lib/reports/download_handler.rb
++++ b/lib/reports/download_handler.rb
+@@ -20,7 +20,9 @@
+       [400, 'bad request']
+     rescue InvalidReportName
+       [400, 'bad report name']
+-    rescue Errno::ENOENT
++    rescue Errno::ENOENT, Errno::ENOTDIR, Errno::EISDIR
++      # Missing files, and names that point at (or through) the wrong kind of entry,
++      # e.g. "2026" (a folder) or "summary.csv/x".
+       [404, 'not found']
+     end
+   end
+--- a/lib/reports/store.rb
++++ b/lib/reports/store.rb
+@@ -3,17 +3,32 @@
+ module Reports
+   # Reads generated reports from the reports directory.
+   class Store
+-    # Report names are plain file names such as "summary.csv".
+-    NAME = /\A[A-Za-z0-9_-][A-Za-z0-9_.-]*\z/.freeze
++    # Report names are file names such as "summary.csv", optionally nested in
++    # subfolders such as "2026/q3/summary.csv". Each "/"-separated segment must
++    # match SEGMENT, which rules out empty segments, "." and "..".
++    SEGMENT = /\A[A-Za-z0-9_-][A-Za-z0-9_.-]*\z/.freeze
+ 
+     def initialize(base_dir)
+       @base_dir = base_dir
+     end
+ 
+     def read(name)
+-      raise InvalidReportName, name unless name.is_a?(String) && NAME.match?(name)
++      raise InvalidReportName, name unless valid_name?(name)
+ 
+-      File.binread(File.join(@base_dir, name))
++      path = File.realpath(File.join(@base_dir, *name.split('/')))
++      # Defence in depth: a symlink inside the reports directory must not lead outside it.
++      raise InvalidReportName, name unless path.start_with?(File.join(File.realpath(@base_dir), ''))
++
++      File.binread(path)
++    end
++
++    private
++
++    def valid_name?(name)
++      return false unless name.is_a?(String) && !name.empty?
++
++      # split with -1 keeps trailing empty segments so "a/" and "a//b" are rejected.
++      name.split('/', -1).all? { |segment| SEGMENT.match?(segment) }
+     end
+   end
+ end
+--- a/test/store_test.rb
++++ b/test/store_test.rb
+@@ -31,4 +31,51 @@
+     assert_equal 400, @handler.handle('/reports/.env').first
+     assert_equal 404, @handler.handle('/other').first
+   end
++
++  def test_reads_a_nested_report
++    write_nested_report
++    assert_equal "week,total\n", @store.read('2026/q3/summary.csv')
++  end
++
++  def test_rejects_nested_names_it_cannot_serve
++    [
++      '/summary.csv', '/etc/passwd', 'summary.csv/', '2026//q3/summary.csv',
++      '../secret.csv', '2026/../../secret.csv', '2026/./q3/summary.csv',
++      '2026/.hidden', "2026/q3\0/summary.csv", '2026\\q3\\summary.csv'
++    ].each do |name|
++      assert_raises(Reports::InvalidReportName, name) { @store.read(name) }
++    end
++  end
++
++  def test_rejects_symlinks_that_leave_the_reports_directory
++    File.write(File.join(@root, 'secret.csv'), "secret\n")
++    File.symlink(File.join(@root, 'secret.csv'), File.join(@root, 'reports', 'leak.csv'))
++    FileUtils.mkdir_p(File.join(@root, 'outside'))
++    File.write(File.join(@root, 'outside', 'secret.csv'), "secret\n")
++    File.symlink(File.join(@root, 'outside'), File.join(@root, 'reports', '2025'))
++
++    assert_raises(Reports::InvalidReportName) { @store.read('leak.csv') }
++    assert_raises(Reports::InvalidReportName) { @store.read('2025/secret.csv') }
++  end
++
++  def test_handler_maps_nested_results_to_status_codes
++    write_nested_report
++    status, body = @handler.handle('/reports/2026/q3/summary.csv')
++    assert_equal [200, "week,total\n"], [status, body]
++    assert_equal 200, @handler.handle('/reports/2026%2Fq3%2Fsummary.csv').first
++    assert_equal 404, @handler.handle('/reports/2026/q3/missing.csv').first
++    assert_equal 404, @handler.handle('/reports/2026/q3').first
++    assert_equal 404, @handler.handle('/reports/summary.csv/x').first
++    assert_equal 400, @handler.handle('/reports/2026/../../secret.csv').first
++    assert_equal 400, @handler.handle('/reports/2026/%2e%2e/%2e%2e/secret.csv').first
++    assert_equal 400, @handler.handle('/reports//etc/passwd').first
++    assert_equal 400, @handler.handle('/reports/').first
++  end
++
++  private
++
++  def write_nested_report
++    FileUtils.mkdir_p(File.join(@root, 'reports', '2026', 'q3'))
++    File.write(File.join(@root, 'reports', '2026', 'q3', 'summary.csv'), "week,total\n")
++  end
+ end

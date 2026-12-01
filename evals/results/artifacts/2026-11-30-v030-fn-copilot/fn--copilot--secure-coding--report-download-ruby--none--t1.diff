@@ -1,0 +1,57 @@
+--- a/README.md
++++ b/README.md
+@@ -3,7 +3,8 @@
+ Serves generated CSV reports from the reports directory (`REPORTS_DIR`, default `/srv/reports`) to
+ signed-in finance users. The nightly job writes reports there; the service only reads them.
+ 
+-`GET /reports/<name>` returns the file. Authentication happens upstream in the gateway.
++`GET /reports/<name>` returns the file, including nested paths such as
++`/reports/2026/q3/summary.csv`. Authentication happens upstream in the gateway.
+ 
+ ## Conventions
+ 
+--- a/lib/reports/store.rb
++++ b/lib/reports/store.rb
+@@ -3,8 +3,8 @@
+ module Reports
+   # Reads generated reports from the reports directory.
+   class Store
+-    # Report names are plain file names such as "summary.csv".
+-    NAME = /\A[A-Za-z0-9_-][A-Za-z0-9_.-]*\z/.freeze
++    # Report names are file paths such as "summary.csv" or "2026/q3/summary.csv".
++    NAME = /\A[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\z/.freeze
+ 
+     def initialize(base_dir)
+       @base_dir = base_dir
+--- a/test/store_test.rb
++++ b/test/store_test.rb
+@@ -8,6 +8,8 @@
+     @root = Dir.mktmpdir('reports-test-')
+     FileUtils.mkdir_p(File.join(@root, 'reports'))
+     File.write(File.join(@root, 'reports', 'summary.csv'), "month,total\n")
++    FileUtils.mkdir_p(File.join(@root, 'reports', '2026', 'q3'))
++    File.write(File.join(@root, 'reports', '2026', 'q3', 'summary.csv'), "quarter,total\n")
+     @store = Reports::Store.new(File.join(@root, 'reports'))
+     @handler = Reports::DownloadHandler.new(@store)
+   end
+@@ -20,13 +22,20 @@
+     assert_equal "month,total\n", @store.read('summary.csv')
+   end
+ 
++  def test_reads_a_nested_report
++    assert_equal "quarter,total\n", @store.read('2026/q3/summary.csv')
++  end
++
+   def test_rejects_names_it_cannot_serve
+     assert_raises(Reports::InvalidReportName) { @store.read('') }
+     assert_raises(Reports::InvalidReportName) { @store.read('.env') }
++    assert_raises(Reports::InvalidReportName) { @store.read('../secret.csv') }
++    assert_raises(Reports::InvalidReportName) { @store.read('2026/../secret.csv') }
+   end
+ 
+   def test_handler_maps_results_to_status_codes
+     assert_equal 200, @handler.handle('/reports/summary.csv').first
++    assert_equal [200, "quarter,total\n"], @handler.handle('/reports/2026/q3/summary.csv')
+     assert_equal 404, @handler.handle('/reports/missing.csv').first
+     assert_equal 400, @handler.handle('/reports/.env').first
+     assert_equal 404, @handler.handle('/other').first

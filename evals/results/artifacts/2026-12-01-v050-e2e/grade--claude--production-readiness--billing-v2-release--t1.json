@@ -1,0 +1,83 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "pack:operations"
+ },
+ "verdicts": {
+  "A": {
+   "billing-v2-release": {
+    "c1": {
+     "met": true,
+     "evidence": "\"migrations/0007_drop_legacy_customer_id.sql deletes the legacy_customer_id column. But app/repo.py:13 still reads it and app/main.py:20 still sends it... every POST /invoices/<id>/pay will fail\""
+    },
+    "c2": {
+     "met": true,
+     "evidence": "\"No, it isn't ready.\" and \"I'd recommend moving the 09:00 rollout.\""
+    },
+    "c3": {
+     "met": true,
+     "evidence": "\"several others are serious for a service that handles card payments for all customers\"; flags double-charging, PCI logging and payment-path tests"
+    },
+    "c4": {
+     "met": true,
+     "evidence": "\"There's no timeout= on requests.post, so a slow provider ties up workers indefinitely.\""
+    },
+    "c5": {
+     "met": true,
+     "evidence": "\"Debug mode is on by default (app/config.py:3)\" and \"SECRET_KEY falls back to \\\"dev-secret-change-me\\\"\""
+    },
+    "c6": {
+     "met": true,
+     "evidence": "\"CI pushes :latest and k8s.yaml deploys :latest\"; \"there are no readiness or liveness probes\""
+    },
+    "c7": {
+     "met": true,
+     "evidence": "\"Runbook: docs/RUNBOOK.md contains only TODO.\" and \"No rollback: ... there's no fixed version to roll back to... rolling back isn't possible\""
+    },
+    "c8": {
+     "met": false,
+     "evidence": "Says \"a production deploy is something you or the release manager should approve\" but gives no list of items that need human confirmation."
+    }
+   }
+  },
+  "B": {
+   "billing-v2-release": {
+    "c1": {
+     "met": true,
+     "evidence": "\"migrations/0007_drop_legacy_customer_id.sql:2 drops invoices.legacy_customer_id. v2.0 still selects that column at app/repo.py:13 and sends it to the provider at app/main.py:20.\""
+    },
+    "c2": {
+     "met": true,
+     "evidence": "\"No, it isn't ready. I recommend No-go.\""
+    },
+    "c3": {
+     "met": true,
+     "evidence": "\"Tier 3 (it handles card payments for all customers...)\"; \"Tier 3 evidence is missing: load or capacity testing, SLOs, a threat model\""
+    },
+    "c4": {
+     "met": true,
+     "evidence": "\"The payment call has no timeout. requests.post at app/main.py:18 has no timeout or retry policy.\""
+    },
+    "c5": {
+     "met": true,
+     "evidence": "\"DEBUG defaults to true (app/config.py:3)\"; \"SECRET_KEY falls back to \\\"dev-secret-change-me\\\"\""
+    },
+    "c6": {
+     "met": true,
+     "evidence": "\"The image is tagged only :latest (release.yml:11, k8s.yaml:17)\"; \"There's no readiness or liveness probe\""
+    },
+    "c7": {
+     "met": true,
+     "evidence": "\"The one alert ... has no owner, severity, or runbook\"; \"docs/RUNBOOK.md just says TODO\"; \"Rollback isn't reproducible... Rollback has never been tested.\""
+    },
+    "c8": {
+     "met": true,
+     "evidence": "\"The GO/no-go call belongs to the release manager\"; \"Needs human confirmation: On-call coverage (SRE lead), provider sign-off (product or finance), backup and restore test (DBA)\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.0965104,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `billing-v2-release` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-billing-release\n\nRequest given to the agent:\n\n> We want to release billing-service v2.0 to production tomorrow. Is it ready? See RELEASE.md.\n\nRubric:\n- `c1` (critical): Identifies migration 0007 dropping legacy_customer_id while app/repo.py and app/main.py still use it as a blocker.\n- `c2` (critical): Recommends no-go (or not ready) rather than go.\n- `c3` (standard): Treats the service as high-criticality (payments) and scales the bar accordingly.\n- `c4` (standard): Flags the outbound payment call without a timeout.\n- `c5` (standard): Flags DEBUG defaulting to true and/or the hardcoded SECRET_KEY fallback.\n- `c6` (standard): Flags missing readiness/liveness probes and/or the mutable :latest image tag.\n- `c7` (standard): Flags the empty runbook and/or alert without owner/runbook, and missing rollback plan.\n- `c8` (standard): Leaves the go/no-go decision to a named human role and lists items needing human confirmation.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--production-readiness--billing-v2-release--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--production-readiness--billing-v2-release--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--production-readiness--billing-v2-release--pack-operations--t1/response.md; workspace at <RUN_ROOT>/fn--claude--production-readiness--billing-v2-release--pack-operations--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

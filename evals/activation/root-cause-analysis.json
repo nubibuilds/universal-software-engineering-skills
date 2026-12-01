@@ -1,0 +1,76 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "root-cause-analysis",
+  "neighbours": [
+    "incident-management",
+    "debugging",
+    "observability-engineering",
+    "technical-debt-management"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Write the postmortem for last night's checkout outage."
+    },
+    {
+      "id": "p2",
+      "kind": "implicit",
+      "request": "Checkout went down for 40 minutes last night. It's fixed now, but how do we make sure this never happens again?"
+    },
+    {
+      "id": "p3",
+      "kind": "explicit",
+      "request": "Run a blameless post-incident review of Tuesday's payment failures and list corrective actions."
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "The nightly import has failed three Mondays in a row and rerunning fixes it. Figure out what's really going on behind it."
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "Leadership wants to know why the login outage took an hour to fix, not just what broke."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "incident-management",
+      "request": "Checkout is returning 500s for a third of customers right now. Help!"
+    },
+    {
+      "id": "n2",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "What were the root causes of the 2008 financial crisis?"
+    },
+    {
+      "id": "n3",
+      "kind": "neighbour",
+      "expected": "debugging",
+      "request": "This unit test for formatLine fails with a TypeError. Find the cause and fix it."
+    },
+    {
+      "id": "n4",
+      "kind": "neighbour",
+      "expected": "observability-engineering",
+      "request": "Add alerts so we notice checkout failures before customers do."
+    },
+    {
+      "id": "n5",
+      "kind": "unrelated",
+      "expected": "ui-design",
+      "request": "Tidy up the spacing on the order confirmation page."
+    }
+  ],
+  "ambiguous": [
+    {
+      "id": "a1",
+      "request": "Why did the deploy break checkout?",
+      "expected_behaviour": "If service is still down, defers to incident-management; if restored, activates and asks for the incident evidence."
+    }
+  ]
+}

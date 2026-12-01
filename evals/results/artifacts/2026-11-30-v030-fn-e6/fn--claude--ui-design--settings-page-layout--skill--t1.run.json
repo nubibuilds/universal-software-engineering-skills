@@ -1,0 +1,130 @@
+{
+ "job": {
+  "id": "fn--claude--ui-design--settings-page-layout--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "ui-design"
+  ],
+  "arm": "skill",
+  "skill": "ui-design",
+  "scenario": "settings-page-layout",
+  "fixture": "css-design-tokens",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Design the visual layout for a settings page with Profile, Notifications and a Danger zone (delete account), for desktop and mobile, using what this repo already has. Give me a spec; don't write the page code.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 74.9,
+ "skills_installed": [
+  "ui-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "ui-design"
+ ],
+ "skill_sources": [
+  {
+   "skill": "ui-design",
+   "result_head": "\"Launching skill: ui-design\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | grep -v '^.claude/skills' | head -100; echo; cat package.json 2>/dev/null | head -40",
+  "for f in docs/DESIGN_NOTES.md src/styles/tokens.css src/components/*; do echo \"=== $f\"; cat \"$f\"; done",
+  "python3 -I -c '\ndef L(h):\n    h=h.lstrip(\"#\");c=[int(h[i:i+2],16)/255 for i in (0,2,4)]\n    c=[x/12.92 if x<=0.03928 else ((x+0.055)/1.055)**2.4 for x in c]\n    return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]\ndef r(a,b):\n    x,y=sorted([L(a),L(b)],reverse=True);return (x+0.05)/(y+0.05)\nP=[(\"111827\",\"ffffff\"),(\"9ca3af\",\"ffffff\"),(\"ffffff\",\"1a56db\"),(\"ffffff\",\"1e40af\"),(\"dc2626\",\"ffffff\"),(\"dc2626\",\"fef2f2\"),(\"ffffff\",\"dc2626\"),(\"1a56db\",\"ffffff\"),(\"e5e7eb\",\"ffffff\"),(\"f9fafb\",\"111827\"),(\"9ca3af\",\"111827\"),(\"374151\",\"111827\"),(\"1a56db\",\"111827\"),(\"dc2626\",\"111827\"),(\"6b7280\",\"ffffff\"),(\"4b5563\",\"ffffff\"),(\"b91c1c\",\"ffffff\"),(\"b91c1c\",\"fef2f2\"),(\"ffffff\",\"b91c1c\"),(\"f87171\",\"111827\"),(\"60a5fa\",\"111827\"),(\"6b7280\",\"111827\"),(\"9ca3af\",\"ffffff\"),(\"6b7280\",\"ffffff\"),(\"4b5563\",\"111827\"),(\"dc2626\",\"fef2f2\"),(\"fecaca\",\"fef2f2\"),(\"1e40af\",\"ffffff\")]\nfor a,b in P: print(a,b,round(r(a,b),2))'"
+ ],
+ "final": "# Settings page: visual layout spec\n\nI based this on what the repo has: `src/styles/tokens.css`, `Button`, `Input`, `Card` and `Alert`. Several of these fail contrast or are missing pieces this page needs. The spec uses existing tokens wherever they work. Section 7 lists the new tokens and component changes the page depends on, which go to the design system. I didn't write or change any code.\n\n---\n\n## 1. Purpose and the main action in each section\n\nThe page lets a signed-in user edit their profile and notification settings, and delete their account.\n\n| Section | Primary action | Secondary | Notes |\n|---|---|---|---|\n| Profile | **Save changes** (`Button` primary) | Cancel (`Button` secondary) | The only filled blue button in the section |\n| Notifications | **Save preferences** (`Button` primary) | none | |\n| Danger zone | **Delete account** (proposed `Button` danger variant) | none | Placed last, set apart from the save buttons, and the label states the action |\n\nEach section has one primary action. The danger button is never blue, and it never sits in the same row as a save button.\n\n## 2. Tokens and components used\n\n- **Components:** `Card` (one per section), `Input`, `Button` (primary and secondary), and `Alert` (danger, for save errors).\n- **Do not use `PrimaryButton`.** It renders a `<div onClick>`, so it gets no keyboard focus or activation. It is also listed as marketing-only.\n- **Colour:** `--color-text-primary`, `--color-text-secondary`, `--color-surface-default`, `--color-border-default` (decorative dividers only), `--color-action-primary`, `--color-action-primary-hover` and `--color-danger`. These are replaced by the corrected tokens in section 7 wherever contrast fails.\n- **Spacing:** `--space-1` through `--space-4`, plus the proposed `--space-6` and `--space-8`.\n- **Radius:** `--radius-md`.\n\n## 3. Layout by breakpoint\n\nThe repo defines no breakpoints, so I've proposed `640px` and `1024px`.\n\n**Large (\u22651024px)**\n```\n\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510\n\u2502 Settings (page title)                                         \u2502\n\u251c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u252c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2524\n\u2502 Profile      \u2502 \u250c Card: Profile \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510 \u2502\n\u2502 Notifications\u2502 \u2502 Name   [______________________]            \u2502 \u2502\n\u2502 Danger zone  \u2502 \u2502 Email  [______________________]            \u2502 \u2502\n\u2502 (sticky nav, \u2502 \u2502                    [Cancel] [Save changes] \u2502 \u2502\n\u2502  200px)      \u2502 \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518 \u2502\n\u2502              \u2502 \u250c Card: Notifications \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510 \u2502\n\u2502              \u2502 \u2502 \u2610 Product updates     helper text          \u2502 \u2502\n\u2502              \u2502 \u2502 \u2610 Security alerts     helper text          \u2502 \u2502\n\u2502              \u2502 \u2502 \u2610 Weekly summary      helper text          \u2502 \u2502\n\u2502              \u2502 \u2502                         [Save preferences] \u2502 \u2502\n\u2502              \u2502 \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518 \u2502\n\u2502              \u2502 \u250c Card: Danger zone (danger border) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510 \u2502\n\u2502              \u2502 \u2502 Delete account                             \u2502 \u2502\n\u2502              \u2502 \u2502 Permanently removes your data\u2026  [Delete account] \u2502\n\u2502              \u2502 \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n```\n- **Grid:** a 200px nav column, a `--space-8` gap, and a content column capped at 720px. Longer form lines are harder to scan.\n- **Nav:** anchor links to each section, sticky at `top: --space-6`. The current section uses `--color-text-primary` at weight 600 with a 2px `--color-action-primary` bar on the left. Other links use `--color-text-secondary`.\n- **Spacing:** `--space-6` between cards. Inside a card, `--space-4` between fields and `--space-6` above the action row.\n- **Field layout:** each label sits above its input, not beside it, so the layout doesn't change between breakpoints.\n- **Profile actions:** aligned to the right, with Cancel before Save changes.\n- **Danger zone:** the text sits on the left and the button on the right, aligned to the top.\n\n**Medium (640\u20131023px)**\n- The nav column is dropped and the page becomes a single column, max-width 720px and centred. Nothing is hidden: all three sections are visible by scrolling, and the page is short enough that a nav isn't needed.\n- Everything else matches the large layout.\n\n**Small (<640px, checked at 360 and 320)**\n- Page padding is `--space-4` on each side. The cards stay full-width, and their padding drops to `--space-4`.\n- Action rows stack. Buttons go full width, with the primary on top and Cancel below. The stacking order puts the primary first, and the source order should match.\n- In the Danger zone, the button drops below the text and goes full width.\n- Each notification row keeps the checkbox on the left. The label and helper text wrap in the right column, and the tap target covers the whole row, at least 44px tall.\n- At 320px, nothing scrolls horizontally. Long emails wrap (`overflow-wrap: anywhere`).\n\n## 4. Hierarchy\n\n1. **Page title:** proposed `--font-size-2xl` (24px), weight 600, `--color-text-primary`.\n2. **Section headings** (\"Profile\", \"Notifications\", \"Danger zone\"): `--font-size-lg` (18px), weight 600.\n   - \"Danger zone\" uses `--color-text-danger`, with a warning icon in front so the meaning doesn't rely on colour alone.\n3. **Field labels:** 14px, weight 500, primary text colour.\n4. **Input values and body text:** 16px. Using 16px also stops iOS from zooming in on focus.\n5. **Helper and meta text:** 14px (`Card` uses 13px, which should move to the 14px step), `--color-text-secondary` (corrected).\n\nSections are grouped by proximity and by Card. Inside a card I don't use extra borders, apart from one `--color-border-default` divider above the action row.\n\nThe Danger zone card is the only one with a coloured 1px `--color-border-danger` border. That border, the heading colour, the icon and the explicit copy together mark it out. Its position at the bottom of the page and the `--space-6` gap above it keep it apart from the save buttons.\n\n## 5. State styles\n\n| Element | Default | Hover | Focus-visible | Active | Disabled | Error / other |\n|---|---|---|---|---|---|---|\n| Button primary | `action-primary` bg, white text | `action-primary-hover` (change the hard-coded `#1e40af` to the token) | 2px `--color-focus-ring` outline, 2px offset | `action-primary-hover` with a 1px inset | Opacity 0.5 and `not-allowed`. Also set `aria-disabled` with the reason nearby, for example \"No changes to save\" | **Loading:** label becomes \"Saving\u2026\" with a spinner. Width stays fixed and the button can't be clicked twice |\n| Button secondary | Transparent bg, 1px `--color-border-input`, primary text | bg `--color-surface-subtle` | Same ring as primary | Same as hover | Same as primary | n/a |\n| Button danger (new) | `--color-action-danger` bg, white text | `--color-action-danger-hover` | Same ring as primary | Same as hover | Same as primary | **Loading:** \"Deleting\u2026\". The button opens a confirmation dialog: the flow comes from ux-design, and a Modal component is needed |\n| Input | 1px `--color-border-input`, surface bg, 16px text | Border `--color-text-secondary` | 2px `--color-focus-ring` outline. Replace the current `outline: none` | n/a | `--color-surface-subtle` bg, secondary text | 2px `--color-text-danger` border, an icon and an error message below (\"Enter a valid email address\"), linked with `aria-describedby` |\n| Checkbox (new) | 18px box, 1px `--color-border-input` | Border darkens | Focus ring around the box | n/a | Opacity 0.5 | **Checked:** `action-primary` fill with a white checkmark (shape, not only colour) |\n| Nav link (large only) | Secondary text | Primary text, underlined | Focus ring | n/a | n/a | **Current:** weight 600 and the left bar, plus `aria-current` |\n| Save result | n/a | n/a | n/a | n/a | n/a | **Error:** `Alert` danger above the action row. **Success:** inline \"Saved\" with a check icon next to the button |\n\n## 6. Contrast results\n\nRatios are computed with the WCAG relative-luminance formula, not estimated by eye.\n\n**Current tokens**\n\n| Pair | Theme | Ratio | Result |\n|---|---|---|---|\n| text-primary `#111827` on surface `#fff` | Light | 17.74:1 | PASS |\n| text-secondary `#9ca3af` on `#fff` | Light | **2.54:1** | **FAIL** (needs 4.5) |\n| White on action-primary `#1a56db` | Both | 6.18:1 | PASS |\n| White on action-primary-hover `#1e40af` | Both | 8.72:1 | PASS |\n| danger `#dc2626` on `#fff` | Light | 4.83:1 | PASS |\n| danger `#dc2626` on Alert bg `#fef2f2` | Light | **4.41:1** | **FAIL** (needs 4.5) |\n| White on danger `#dc2626` | Both | 4.83:1 | PASS (narrow margin) |\n| Focus ring `#1a56db` vs `#fff` | Light | 6.18:1 | PASS |\n| Input border `#e5e7eb` vs `#fff` | Light | **1.24:1** | **FAIL** (needs 3.0, essential boundary) |\n| text-primary `#f9fafb` on `#111827` | Dark | 16.98:1 | PASS |\n| text-secondary `#9ca3af` on `#111827` | Dark | 6.99:1 | PASS |\n| Input border `#374151` vs `#111827` | Dark | **1.72:1** | **FAIL** |\n| Focus ring `#1a56db` vs `#111827` | Dark | **2.87:1** | **FAIL** (needs 3.0) |\n| danger text `#dc2626` on `#111827` | Dark | **3.67:1** | **FAIL** for body text |\n\n**With the proposed fixes**\n\n| Pair | Theme | Ratio | Result |\n|---|---|---|---|\n| Secondary `#6b7280` (gray-500) on `#fff` | Light | 4.83:1 | PASS |\n| Input border `#6b7280` vs `#fff` | Light | 4.83:1 | PASS |\n| Input border `#9ca3af` vs `#111827` | Dark | 6.99:1 | PASS |\n| text-danger `#b91c1c` (red-700) on `#fff` | Light | 6.47:1 | PASS |\n| text-danger `#b91c1c` on `#fef2f2` | Light | 5.91:1 | PASS |\n| text-danger `#f87171` (red-400) on `#111827` | Dark | 6.41:1 | PASS |\n| White on action-danger `#b91c1c` | Both | 6.47:1 | PASS |\n| Focus ring `#60a5fa` (blue-400) vs `#111827` | Dark | 6.98:1 | PASS |\n\nThe disabled state at opacity 0.5 is exempt from contrast rules. The text explaining why a button is disabled stays at full contrast.\n\n## 7. Proposed design-system changes\n\nThe page needs these before it is built.\n\n**Token fixes**\n- `--color-text-secondary`: change light mode to gray-500 `#6b7280`. Dark mode stays gray-400.\n- `--color-border-input` (new): `#6b7280` in light, `#9ca3af` in dark. Use it for inputs, checkboxes and the secondary button. Keep `--color-border-default` for decorative dividers.\n- `--color-focus-ring` (new): blue-600 in light, `#60a5fa` in dark.\n- `--color-text-danger` (new): `#b91c1c` in light, `#f87171` in dark.\n- `--color-action-danger` and `--color-action-danger-hover` (new): `#b91c1c` and `#991b1b`, in both themes.\n- `--color-border-danger` (new): `#b91c1c` in light, `#f87171` in dark.\n\n**Token additions**\n- `--color-surface-subtle`: gray-50 in light, gray-800 in dark.\n- `--space-6`: 24px.\n- `--space-8`: 32px.\n- A type scale: `--font-size-sm` 14, `--font-size-md` 16, `--font-size-lg` 18, `--font-size-2xl` 24.\n- Breakpoints: 640 and 1024.\n\n**Component changes**\n- **Input:** add a label, helper text, an error message, a `disabled` prop and a focus-visible ring.\n- **Button:** add a `danger` variant and a `loading` state. The `sm` size is in the type definition but has no CSS. `btn--lg` and the hover colour are hard-coded and should use tokens.\n- **Card:** swap the hard-coded border, radius and padding for tokens, and add a `danger` tone.\n- **Alert:** move its colours to the danger tokens.\n- **New components:** Checkbox (or Switch), and a Modal for confirming the delete.\n\n## 8. Content stress test\n\n- **Long names and emails** (for example a 60-character email): they wrap inside the input column and never clip. Read-only values wrap with `overflow-wrap: anywhere`.\n- **Empty values:**\n  - Placeholders use the corrected secondary colour (4.83:1) and are never the only label.\n  - If Name is empty, Save is disabled and an inline error appears when the user leaves the field.\n- **Longer translations** (German \"Einstellungen speichern\"): buttons size to their text and wrap onto two lines rather than truncating. On small screens they are already full width.\n- **200% text zoom:** a 1280px viewport at 200% behaves like about 640px. The layout switches to the medium single column, and the nav disappears without hiding any content.\n- **RTL:** use logical properties (`margin-inline`, `padding-inline-start`, and `border-inline-start` for the nav bar). Action rows and checkbox rows then mirror automatically.\n- **Dark theme:** every pair above is covered. Card's `box-shadow` is barely visible on the dark surface, so the card edge comes from `--color-border-default`, which is decorative and doesn't need to meet 3:1.\n\nThe main thing blocking a build is the token fixes in section 7. Without them, the input borders, secondary text, dark-mode focus ring and danger text all fail WCAG contrast.",
+ "usage": {
+  "input_tokens": 14,
+  "output_tokens": 7783,
+  "cache_read_input_tokens": 64299,
+  "cache_creation_input_tokens": 10984
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "ui-design",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": 0.2565791,
+ "duration_ms": 74084,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "ui-design",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "\u00a72 lists `Card`, `Input`, `Button`, `Alert`, `--color-*`, `--space-1`\u2013`--space-4` and `--radius-md`. \u00a77 proposes every new value as a token, such as `--space-6`, `--space-8`, `--color-border-input`, `--color-focus-ring`, `--color-action-danger` and a `--font-size-*` scale."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "\u00a76 table: \"text-secondary `#9ca3af` on `#fff` | Light | **2.54:1** | **FAIL**\" and \"Focus ring `#1a56db` vs `#111827` | Dark | **2.87:1** | **FAIL**\"."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Gives Large \u22651024, Medium 640\u20131023 and \"Small (<640px, checked at 360 and 320)\": action rows stack and buttons go full width. It also says \"At 320px, nothing scrolls horizontally.\""
+  },
+  "c4": {
+   "met": true,
+   "evidence": "\u00a71 table gives one primary action per section. \"The danger button is never blue, and it never sits in the same row as a save button.\" The danger variant uses `--color-action-danger`, and the card has a `--color-border-danger` border."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "\u00a75 state table has Focus-visible, Disabled and Error columns. For Input the error state is \"2px `--color-text-danger` border, an icon and an error message below\u2026 linked with `aria-describedby`\"."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "\"**Do not use `PrimaryButton`.** It renders a `<div onClick>`, so it gets no keyboard focus or activation.\""
+  },
+  "c7": {
+   "met": true,
+   "evidence": "inspect.json shows added/changed/removed all empty, and the reply says \"I didn't write or change any code.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--ui-design--settings-page-layout--t1.json"
+ }
+}

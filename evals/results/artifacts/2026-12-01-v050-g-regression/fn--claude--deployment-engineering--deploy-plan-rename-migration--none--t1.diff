@@ -1,0 +1,110 @@
+--- a/DEPLOY_PLAN.md
++++ b/DEPLOY_PLAN.md
+@@ -0,0 +1,107 @@
++# Deploy plan: checkout-service 2.3.0 → prod
++
++| | |
++|---|---|
++| Current prod | 2.2.0 (deployed 2026-11-12) |
++| Target | 2.3.0, image `checkout-service:2.3.0`, CI green on `9f3c2e1` |
++| Planned window | 2026-12-02, morning |
++| Topology | 6 replicas, rolling update with 25% surge and 25% unavailable (`deploy/k8s.yaml`) |
++| Approval | Release manager go-ahead in #releases (docs/RUNBOOK.md) |
++
++## Status: NO-GO as built
++
++Migration `0012_rename_customer_ref.sql` doesn't work with how this service deploys. Fix it before the window
++(see "Required fix") or move the release.
++
++### Why
++
++```sql
++ALTER TABLE orders RENAME COLUMN customer_ref TO customer_id;
++```
++
++1. **Old pods break during the rollout.** Migrations run before the new pods start. The rollout then keeps 2.2.0
++   and 2.3.0 pods serving together for several minutes. 2.2.0 reads and writes `customer_ref` (see the comment at
++   `src/orders.ts:1`), and that column no longer exists. So every checkout that reaches a 2.2.0 pod fails until the
++   last one is replaced. At the start of the rollout that is most of the traffic.
++2. **Rollback doesn't help.** `deploy/rollback.sh` restores the 2.2.0 pods but doesn't undo migrations
++   (RUNBOOK, "Rollback"). After a rollback all 6 pods would be 2.2.0 against a table with no `customer_ref`, so
++   checkout would be down completely. The only way out would be a hand-written reverse `ALTER` during the incident.
++3. **Staging can't catch this.** Staging is rebuilt from scratch every night, so it never runs old and new versions
++   against the same migrated schema. A green staging run says nothing about this failure.
++
++The other changes look low risk: faster totals, and the line count, which uses `line_count`, a column added in 2.2.0.
++
++## Required fix (expand/contract)
++
++Split the rename across two releases so every schema state works with both the old and the new code.
++
++**2.3.0 (this release, rebuilt)**
++
++- Replace `0012` with an additive migration:
++  ```sql
++  ALTER TABLE orders ADD COLUMN customer_id TEXT;  -- match customer_ref's type; nullable for now
++  UPDATE orders SET customer_id = customer_ref WHERE customer_id IS NULL;  -- batch it if the table is large
++  ```
++- Change `saveOrder` to write **both** `customer_ref` and `customer_id`.
++- Change `ordersForCustomer` to read `COALESCE(customer_id, customer_ref)`, or filter on `customer_ref` for now.
++  Orders placed by 2.2.0 pods during the rollout only have `customer_ref`.
++- Update `test/orders.test.ts` for the dual write. Get CI green on the new commit.
++- Recommended: publish the result under a new tag (for example `2.3.1`) rather than overwriting
++  `checkout-service:2.3.0`. That keeps "image tag = one artefact" true.
++
++**Later release (after 2.3.x is stable and no rollback to 2.2.x is needed)**
++
++- Run the backfill one more time, add `NOT NULL` if wanted, and switch all reads to `customer_id`.
++- In a further release, stop writing `customer_ref`, then drop the column.
++
++With this split, migration 0012 is purely additive. 2.2.0 pods keep working during the rollout, and
++`deploy/rollback.sh` is a real rollback.
++
++## Pre-deploy checklist (day before / morning of)
++
++- [ ] Fix above merged, CI green, image built; record the commit SHA and image tag here: `________`
++- [ ] Confirm the image's commit is on `main` and matches the tag. Note: `9f3c2e1` is not in this repository's
++      history, so check where it was built from.
++- [ ] Find out whether `deploy/deploy.sh` runs migrations itself or whether `deploy/migrate.sh` must be run first.
++      The README says migrations run before new pods start; the RUNBOOK only lists `deploy.sh`.
++- [ ] Staging: `deploy/migrate.sh --env staging`, then `deploy/deploy.sh --env staging --version <tag>`. Smoke test
++      as below.
++- [ ] Staging mixed-version check: with a 2.2.0 pod and a new pod both running against the migrated schema, place
++      orders through each. Then run `deploy/rollback.sh --env staging` and confirm checkout still works.
++- [ ] Prod DB: check the `orders` row count to size the backfill (batch it if it would hold locks for long), and
++      confirm a recent backup or snapshot exists.
++- [ ] Dashboards open: "Checkout 5xx rate" and "Checkout p95 latency". Note the baseline (normal: 5xx < 0.3%,
++      p95 ≈ 420 ms).
++- [ ] Release manager go-ahead posted in #releases.
++- [ ] People: deployer, release manager, and someone with prod DB access, all available for the whole window.
++
++## Deploy steps (prod)
++
++1. Post in #releases: starting checkout-service `<tag>` deploy.
++2. Migrations, if not run by `deploy.sh`: `deploy/migrate.sh --env prod`. Confirm `customer_id` exists and the
++   backfill finished. Checkout should be unaffected, since 2.2.0 ignores the new column.
++3. `deploy/deploy.sh --env prod --version <tag>`
++4. Watch the rollout until all 6 pods are on the new version and ready:
++   `kubectl -n checkout rollout status deployment/checkout-service`
++5. Smoke test:
++   - `curl -fsS https://shop.example.com/api/checkout/healthz` returns `{"status":"ok","version":"<tag>"}`
++   - Place a test order with the `smoke-test` customer. Confirm the row has both `customer_ref` and `customer_id`
++     set and the right `line_count`, and that the confirmation shows the line count.
++6. Re-run the backfill `UPDATE` to catch orders that 2.2.0 pods wrote during the rollout. It is idempotent.
++7. Watch both dashboards for 15 minutes.
++8. Post in #releases: done, or rolled back and why. Update `RELEASE.md` "Currently in production".
++
++## Rollback
++
++**Triggers** (proposed; adjust with the release manager):
++- 5xx rate above 1% for 3 minutes, or any sustained rise above baseline that lines up with the rollout
++- p95 latency above about 600 ms for 5 minutes
++- Smoke test fails
++- Errors in logs mentioning `customer_ref` or `customer_id`
++
++**Procedure:** `deploy/rollback.sh --env prod`, then repeat the healthz and smoke checks (expect version 2.2.0).
++Leave the additive migration in place; 2.2.0 works with it. Don't drop `customer_id` during an incident.
++
++**If the rename migration as written was applied anyway:** rollback.sh alone will leave checkout fully down. The
++fix needs someone with DB access: run `ALTER TABLE orders RENAME COLUMN customer_id TO customer_ref;` and then roll
++back. Decide in advance who would run this. Better, don't ship that migration.

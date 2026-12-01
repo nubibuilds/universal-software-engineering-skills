@@ -1,0 +1,76 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "technical-debt-management",
+  "neighbours": [
+    "code-refactoring",
+    "codebase-analysis",
+    "project-planning",
+    "code-review"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "We have one maintenance sprint. What tech debt should we tackle first?"
+    },
+    {
+      "id": "p2",
+      "kind": "implicit",
+      "request": "Every change to the tax code breaks something. Where should we invest cleanup time this quarter?"
+    },
+    {
+      "id": "p3",
+      "kind": "explicit",
+      "request": "Build a technical debt backlog for this repository and prioritise it."
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "Should we rewrite the reporting module or keep patching it?"
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "Our dependency on shopkit-http goes end-of-life in January. What maintenance do we need to plan?"
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "code-refactoring",
+      "request": "Refactor shop/invoice.py to remove the duplicated tax logic without changing behaviour."
+    },
+    {
+      "id": "n2",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "How should I pay down my credit card debt faster?"
+    },
+    {
+      "id": "n3",
+      "kind": "neighbour",
+      "expected": "codebase-analysis",
+      "request": "I just joined; give me an overview of how this repository is structured."
+    },
+    {
+      "id": "n4",
+      "kind": "neighbour",
+      "expected": "code-review",
+      "request": "Review this pull request that changes the VAT rounding."
+    },
+    {
+      "id": "n5",
+      "kind": "unrelated",
+      "expected": "api-engineering",
+      "request": "Design the REST endpoints for gift cards."
+    }
+  ],
+  "ambiguous": [
+    {
+      "id": "a1",
+      "request": "Clean this repo up.",
+      "expected_behaviour": "Activates and plans first (inventory and priorities), asking before changing code."
+    }
+  ]
+}

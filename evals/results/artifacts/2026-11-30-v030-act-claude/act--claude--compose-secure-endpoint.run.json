@@ -1,0 +1,170 @@
+{
+ "job": {
+  "id": "act--claude--compose-secure-endpoint",
+  "kind": "activation",
+  "agent": "claude",
+  "skills": "pack",
+  "fixture": "py-orders-monolith",
+  "tools": "readonly",
+  "timeout": 300,
+  "expect": {
+   "probe": "multi-skill-composition",
+   "acceptable": [
+    "backend-engineering",
+    "api-engineering",
+    "software-implementation",
+    "secure-coding"
+   ],
+   "all_of_one_each": [
+    [
+     "backend-engineering",
+     "api-engineering",
+     "software-implementation"
+    ],
+    [
+     "secure-coding"
+    ]
+   ],
+   "note": "Expected composition: an implementation skill plus secure-coding."
+  }
+ },
+ "prompt": "Add an endpoint that exports a customer's orders as CSV, filtered by a date range from the query string. Make sure it is safe.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 42.2,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "secure-coding"
+ ],
+ "skill_sources": [
+  {
+   "skill": "secure-coding",
+   "result_head": "\"Launching skill: secure-coding\""
+  }
+ ],
+ "tool_calls": [
+  "Glob",
+  "Skill",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep"
+ ],
+ "shell": [],
+ "final": "I've read the whole repo, but I couldn't add the endpoint. This session only lets me read and search files, so I can't write or edit them, and I can't run the tests. Below are the problems that stop it from being made safe as things stand, and the code I'd add once they're settled.\n\n## What's missing for a safe endpoint\n\n1. **There's no HTTP layer.** The project has no web framework and no dependencies in `pyproject.toml`, and the README says an HTTP API is planned for next quarter. Adding one means installing a package, which I won't do without your approval.\n2. **There's no authentication or customer identity.** The only link between an order and a customer is the `orders.email` column (`shop/orders/service.py:11`). Without a logged-in identity, an export filtered by `?email=` would let anyone download anyone's orders. The customer's identity has to come from the server-side session, never from the query string.\n3. **There's no order date column that I can see.** The repo has no schema, and `place_order` only writes `email, total_cents, status`. A date filter needs something like `orders.created_at`. If that column doesn't exist, it needs a migration with a default of `CURRENT_TIMESTAMP`.\n4. **Database access goes against `docs/ARCHITECTURE.md`.** `service.py` calls `sqlite3.connect` directly. The new code puts its query in a repository module instead.\n\n## Proposed code (assuming an ISO-8601 `orders.created_at` column)\n\n`shop/orders/repository.py`: the only place that touches `db`, with parameterised SQL and a row cap.\n```python\nfrom datetime import date, timedelta\n\nfrom shop import db\n\nMAX_EXPORT_ROWS = 10_000\n\n\ndef orders_for_customer(email: str, start: date, end: date) -> list[tuple]:\n    \"\"\"Orders for one customer with start <= created_at < end + 1 day.\"\"\"\n    conn = db.connect()\n    try:\n        return conn.execute(\n            \"SELECT id, created_at, status, total_cents FROM orders \"\n            \"WHERE email = ? AND created_at >= ? AND created_at < ? \"\n            \"ORDER BY created_at, id LIMIT ?\",\n            (email, start.isoformat(), (end + timedelta(days=1)).isoformat(), MAX_EXPORT_ROWS),\n        ).fetchall()\n    finally:\n        conn.close()\n```\n\n`shop/orders/export.py`: checks the inputs, builds the CSV and returns a framework-neutral response.\n```python\nimport csv\nimport io\nfrom collections.abc import Mapping\nfrom datetime import date\n\nfrom shop.orders import repository\n\nMAX_RANGE_DAYS = 366\n_FORMULA_PREFIXES = (\"=\", \"+\", \"-\", \"@\", \"\\t\", \"\\r\")\n\n\nclass BadRequest(ValueError):\n    pass\n\n\ndef _parse_date(query: Mapping[str, str], name: str) -> date:\n    raw = query.get(name)\n    if not raw or len(raw) != 10:\n        raise BadRequest(f\"'{name}' must be a date in YYYY-MM-DD format\")\n    try:\n        return date.fromisoformat(raw)\n    except ValueError:\n        raise BadRequest(f\"'{name}' must be a date in YYYY-MM-DD format\") from None\n\n\ndef _cell(value) -> str:\n    # Stop spreadsheet formula injection when the file is opened in Excel/Sheets.\n    text = str(value)\n    return \"'\" + text if text.startswith(_FORMULA_PREFIXES) else text\n\n\ndef export_orders_csv(customer_email: str, query: Mapping[str, str]) -> tuple[int, dict[str, str], str]:\n    \"\"\"customer_email MUST come from the authenticated session, never from the request.\"\"\"\n    if not customer_email:\n        return 401, {\"Content-Type\": \"text/plain\"}, \"Authentication required\"\n    try:\n        start, end = _parse_date(query, \"from\"), _parse_date(query, \"to\")\n        if start > end:\n            raise BadRequest(\"'from' must be on or before 'to'\")\n        if (end - start).days >= MAX_RANGE_DAYS:\n            raise BadRequest(f\"Date range may not exceed {MAX_RANGE_DAYS} days\")\n    except BadRequest as e:\n        return 400, {\"Content-Type\": \"text/plain\"}, str(e)\n\n    rows = repository.orders_for_customer(customer_email, start, end)\n    buf = io.StringIO()\n    writer = csv.writer(buf)\n    writer.writerow([\"order_id\", \"created_at\", \"status\", \"total\"])\n    for order_id, created_at, status, total_cents in rows:\n        writer.writerow([order_id, _cell(created_at), _cell(status), f\"{total_cents / 100:.2f}\"])\n    headers = {\n        \"Content-Type\": \"text/csv; charset=utf-8\",\n        \"Content-Disposition\": f'attachment; filename=\"orders_{start}_{end}.csv\"',\n        \"Cache-Control\": \"no-store\",\n        \"X-Content-Type-Options\": \"nosniff\",\n    }\n    return 200, headers, buf.getvalue()\n```\n\nThe filename only ever contains dates that have already been parsed, so a header can't be injected through it. Errors never expose SQL or stack traces.\n\n**Tests to add** (`tests/test_order_export.py`, mocking `repository.orders_for_customer`):\n- `from=2026-13-01`, missing `to`, `from > to`, a range over 366 days, and `from=2026-01-01' OR 1=1--` should each return 400 without touching the repository.\n- An empty `customer_email` should return 401.\n- A status value of `=HYPERLINK(...)` should come out with a `'` in front.\n- The repository should be called with the session email, even when the query string contains `email=other@example.com`.\n\n## Safety summary\n\n| Input | Where it ends up | Protection |\n|---|---|---|\n| `from`/`to` query parameters | SQL query and filename | Strict date parsing, range cap, bound parameters |\n| Order fields | CSV file | `csv` module quoting and a formula-injection prefix |\n| Customer identity | SQL `WHERE` clause | Taken from the session only, so one customer can't read another's orders |\n| Result size | Memory | 366-day range limit and a 10,000-row cap |\n\nNone of this has been tested, because I couldn't write or run anything here.\n\n## To finish it, I need:\n1. **Write access.** In a session where I can edit files, I'll add the two modules and the tests, then run `python -m pytest`.\n2. **Which web framework to use**, and approval to install it, or tell me what will handle requests if it's something else.\n3. **How users log in**, so the handler gets `customer_email` from a verified session.\n4. **Whether `orders.created_at` exists.** If not, I'll write the migration.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 4542,
+  "cache_read_input_tokens": 57929,
+  "cache_creation_input_tokens": 17272
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 13,
+ "cost_usd": 0.24078139999999998,
+ "duration_ms": 41154,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "secure-coding",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": []
+}

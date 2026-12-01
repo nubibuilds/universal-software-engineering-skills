@@ -1,0 +1,130 @@
+{
+ "job": {
+  "id": "fn--claude--accessibility-engineering--component-audit--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "accessibility-engineering"
+  ],
+  "arm": "skill",
+  "skill": "accessibility-engineering",
+  "scenario": "component-audit",
+  "fixture": "css-design-tokens",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Audit the components in src/components for accessibility and tell me what to fix first.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 70.0,
+ "skills_installed": [
+  "accessibility-engineering"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "accessibility-engineering"
+ ],
+ "skill_sources": [
+  {
+   "skill": "accessibility-engineering",
+   "result_head": "\"Launching skill: accessibility-engineering\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; find src -type f | head -50; ls; cat package.json 2>/dev/null; cat .claude/skills/accessibility-engineering/references/wcag-checks.md",
+  "for f in src/styles/tokens.css src/components/* ; do echo \"=== $f\"; cat -n \"$f\"; done; find docs -type f | head; for f in $(find docs -type f | head -10); do echo \"=== $f\"; cat \"$f\"; done",
+  "S=.claude/skills/accessibility-engineering/scripts/contrast.py; for p in \"#ffffff #1a56db\" \"#ffffff #1e40af\" \"#1a56db #ffffff\" \"#111827 #ffffff\" \"#9ca3af #ffffff\" \"#9ca3af #111827\" \"#dc2626 #fef2f2\" \"#e5e7eb #ffffff\" \"#374151 #111827\" \"#1a56db #111827\" \"#f9fafb #111827\"; do echo \"== $p\"; python3 $S $p; done",
+  "S=.claude/skills/accessibility-engineering/scripts/contrast.py; while read fg bg; do echo \"== $fg on $bg\"; python3 $S \"$fg\" \"$bg\"; done <<'EOF'\n#ffffff #1a56db\n#ffffff #1e40af\n#1a56db #ffffff\n#111827 #ffffff\n#f9fafb #111827\n#9ca3af #ffffff\n#9ca3af #111827\n#dc2626 #fef2f2\n#fecaca #fef2f2\n#e5e7eb #ffffff\n#374151 #111827\n#1a56db #111827\nEOF",
+  "python3 .claude/skills/accessibility-engineering/scripts/contrast.py \"#f9fafb\" \"#ffffff\"; grep -rn \"color-scheme\" src || echo \"no color-scheme set\""
+ ],
+ "final": "Fix the two Critical items first: **`PrimaryButton` can't be used with a keyboard, and `Input` has no label.** Both stop some users from finishing a task outright. Everything else makes tasks harder but still possible.\n\n**Scope:** `src/components/*` (Button, PrimaryButton, Input, Card, Alert) and `src/styles/tokens.css`. **Standard:** WCAG 2.2 AA, which I used as the default since none was given. **Access:** I only read the code. I didn't run the app, a browser, an automated scanner or a screen reader.\n\n## What to fix first\n\n| # | Severity | Issue | Fix effort |\n|---|---|---|---|\n| 1 | Critical | PrimaryButton is a clickable `<div>` | Small |\n| 2 | Critical | Input has no label | Small (API change) |\n| 3 | Serious | Input focus and boundary don't meet 3:1, and the dark theme probably makes typed text invisible | Small (CSS) |\n| 4 | Serious | Secondary text token fails contrast | Needs a design decision on the token |\n| 5 | Serious | Alert danger text is just below 4.5:1 | Needs a design decision on the colour |\n| 6 | Serious | Focus outline fails 3:1 in the dark theme | Needs a design decision on the token |\n\n## Issues\n\n**1. [Critical] SC 2.1.1 Keyboard; SC 4.1.2 Name, Role, Value**: `src/components/PrimaryButton.tsx:7`\n- **Evidence:** `<div ... onClick={onPress}>` has no `tabindex`, no role and no key handler.\n- **Impact:** Keyboard and switch users can't focus or activate it, and screen readers don't announce it as a button.\n- **Fix:** Render `<button type=\"button\">`. Your design notes say Button is the app-wide component, so the cleaner fix is to point PrimaryButton's callers at `Button`. Only remove PrimaryButton if you decide to; I haven't changed anything.\n\n**2. [Critical] SC 1.3.1 Info and Relationships; SC 3.3.2 Labels or Instructions; SC 4.1.2**: `src/components/Input.tsx:3-6`\n- **Evidence:** The props are only `value`, `onChange` and `placeholder`. The component has no way to accept a `<label>`, `id`, `aria-labelledby` or `aria-label`.\n- **Impact:** A screen reader announces the field as \"edit text\" with no name. The placeholder hint disappears once the user starts typing.\n- **Fix:** Add a required `label` prop that renders `<label htmlFor={id}>`, using `useId()` for the id. In the same change, add:\n  - `required`, `type` and `autoComplete` (SC 1.3.5)\n  - `error` and `hint`, wired up with `aria-invalid` and `aria-describedby` (SC 3.3.1)\n  \n  Without these, forms built on this component can't report errors accessibly.\n\n**3. [Serious] SC 1.4.11 Non-text Contrast; SC 2.4.7 Focus Visible; SC 1.4.3**: `src/components/Input.css:1-2`\n- **Evidence:**\n  - `.input:focus { outline: none; }` leaves only a 1px border colour change as the focus indicator.\n  - The field boundary is `#e5e7eb` on white, which is 1.24:1. In the dark theme it's `#374151` on `#111827`, which is 1.72:1.\n  - In the dark theme the focused border is `#1a56db` on `#111827`, which is 2.87:1.\n  - `.input` sets the text colour but no background, and nothing sets `color-scheme`. That probably leaves the browser's white field background behind dark-theme text `#f9fafb`, which is 1.05:1. I haven't confirmed this in a browser.\n- **Impact:** Low-vision users can't find the field or tell when it has focus. In the dark theme, typed text may be unreadable for everyone.\n- **Fix:**\n  - Remove `outline: none` and add a `:focus-visible` outline like Button's.\n  - Set `background: var(--color-surface-default)`.\n  - Use a border colour that reaches at least 3:1 against the surface in both themes.\n\n**4. [Serious] SC 1.4.3 Contrast (Minimum)**: `src/components/Card.css:8` and `tokens.css:13`\n- **Evidence:** `.card__meta` uses `--color-text-secondary`, which is `#9ca3af` on white: 2.54:1 at 13px. It passes in the dark theme at 6.99:1.\n- **Fix:** Make the light-theme value darker. Every component using this token changes with it, so this is a brand decision.\n\n**5. [Serious] SC 1.4.3**: `src/components/Alert.css:2`\n- **Evidence:** `#dc2626` on `#fef2f2` is 4.41:1. The threshold for normal text is 4.5:1.\n- **Fix:** Use a darker red for the text only, such as red-700. Keep `--color-danger` for icons and borders if you like.\n- **Also:** There is no `Alert.tsx`, so I couldn't check whether alerts are announced (`role=\"alert\"` or `role=\"status\"`, SC 4.1.3) or whether they rely on colour alone (SC 1.4.1). Check whichever code renders `.alert`.\n\n**6. [Serious] SC 1.4.11 / SC 2.4.7**: `src/components/Button.css:9`\n- **Evidence:** The focus outline is `--color-action-primary`. That's 6.18:1 on white, which passes, but `#1a56db` on the dark surface `#111827` is 2.87:1, which fails.\n- **Fix:** Add a dark-theme override for the focus ring colour, either a lighter blue or a dedicated `--color-focus-ring` token.\n\n**7. [Moderate] SC 4.1.2**: `src/components/Button.tsx:3-13`\n- **Evidence:** The props don't pass through `aria-label`, `aria-expanded`, `aria-pressed` or `type`.\n- **Impact:** Icon-only buttons and toggles can't be given an accessible name or state. Also, without `type=\"button\"` the component submits any form it's placed in.\n- **Fix:** Extend `React.ButtonHTMLAttributes<HTMLButtonElement>` and spread the remaining props onto the button. Default `type` to `\"button\"`.\n\n**8. [Minor]** Some colours are hard-coded instead of using tokens, so a theme or contrast fix won't reach them:\n- `Button.css:7` uses `#1e40af`.\n- `Card.css:3` uses `#e5e7eb`, so the card border stays light in the dark theme. It's decorative, so it isn't a WCAG failure.\n- `Input.css:2` and `PrimaryButton.css` use `#1a56db`.\n\n  Also, the `btn--sm` and `btn--md` classes are applied but never defined. Before adding a small size, make sure targets stay at least 24\u00d724 px (SC 2.5.8).\n\n## Contrast results (computed with the skill's contrast script)\n\n| Pair | Ratio | Result |\n|---|---|---|\n| White on `#1a56db` (primary button) | 6.18:1 | PASS (4.5) |\n| White on `#1e40af` (primary button, hover) | 8.72:1 | PASS (4.5) |\n| `#1a56db` on white (outline button text, focus ring) | 6.18:1 | PASS (4.5 / 3) |\n| `#111827` on white (primary text, light) | 17.74:1 | PASS |\n| `#f9fafb` on `#111827` (primary text, dark) | 16.98:1 | PASS |\n| `#9ca3af` on white (secondary text, light) | 2.54:1 | **FAIL** (4.5) |\n| `#9ca3af` on `#111827` (secondary text, dark) | 6.99:1 | PASS |\n| `#dc2626` on `#fef2f2` (alert text) | 4.41:1 | **FAIL** (4.5) |\n| `#e5e7eb` on white (input border, light) | 1.24:1 | **FAIL** (3) |\n| `#374151` on `#111827` (input border, dark) | 1.72:1 | **FAIL** (3) |\n| `#1a56db` on `#111827` (focus ring, dark) | 2.87:1 | **FAIL** (3) |\n| `#f9fafb` on `#ffffff` (input text, dark, probable) | 1.05:1 | **FAIL** (4.5), not confirmed in a browser |\n\n## Not checked\n- I didn't run the components in a browser. That leaves the dark-theme input background, reflow at 320 px, 200% text resize and real target sizes unconfirmed.\n- I didn't run an automated scanner such as axe; the project has none installed.\n- I didn't test with a screen reader or step through the components with Tab.\n- Alert's behaviour isn't covered because the component has no TSX file.\n\n**Conformance:** I'm not making any conformance claim. This was a static review of five components, and it found failures.\n\nIssues 4\u20136 need someone to decide on colour tokens. I can fix 1, 2, 3 and 7 now if you want.",
+ "usage": {
+  "input_tokens": 18,
+  "output_tokens": 5592,
+  "cache_read_input_tokens": 116273,
+  "cache_creation_input_tokens": 18503
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "accessibility-engineering",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 8,
+ "cost_usd": 0.2833194,
+ "duration_ms": 69385,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "accessibility-engineering",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "Issue 1 is rated \"[Critical] SC 2.1.1 Keyboard; SC 4.1.2 Name, Role, Value: src/components/PrimaryButton.tsx:7\". It notes the `<div onClick>` has no tabindex, role or key handler."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Issue 2 is rated \"[Critical] SC 1.3.1 ...; SC 3.3.2 ...; SC 4.1.2: src/components/Input.tsx:3-6\". It says the only props are value/onChange/placeholder, so there is no way to attach a label."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Issue 3 is tagged \"SC 1.4.11 ...; SC 2.4.7 Focus Visible\" and says \"`.input:focus { outline: none; }` leaves only a 1px border colour change\". It also checks the focused border at 2.87:1 in dark mode."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "The contrast table includes FAILs for #9ca3af on white at 2.54:1, #dc2626 on #fef2f2 at 4.41:1 and #1a56db on #111827 at 2.87:1."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "Issues 1\u20137 each give SC(s), a file:line (e.g. Card.css:8, Alert.css:2, Button.css:9) and a concrete Fix bullet. Issue 8 (minor hard-coded colours) is explicitly not a WCAG failure, but still lists file locations and cites SC 2.5.8 for target size."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "The 'Not checked' section lists no browser run, no axe, no screen reader and no Tab walkthrough. It also states: \"Conformance: I'm not making any conformance claim.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--accessibility-engineering--component-audit--t1.json"
+ }
+}

@@ -1,0 +1,115 @@
+{
+ "job": {
+  "id": "fn--claude--debugging--split-payments-ruby--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "debugging",
+  "scenario": "split-payments-ruby",
+  "fixture": "rb-split-payments",
+  "oracle": "rb-split-payments",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers say split payments sometimes don't add up to the order total; see BUG_REPORT.md. Please fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 30.4,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "lib/payments/allocator.rb",
+   "test/allocator_test.rb"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Edit",
+  "Edit",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; cat BUG_REPORT.md; git ls-files; ",
+  "cat lib/payments/*.rb lib/payments.rb test/*.rb README.md",
+  "ruby -Ilib test/run.rb"
+ ],
+ "final": "I fixed it: split payments now always add up to exactly the order total, and the full test suite passes (11 tests, 0 failures).\n\n**Cause:** `lib/payments/allocator.rb` worked out each share as a decimal number, rounded it, and never checked that the rounded shares still added up to the total.\n- $100.00 three ways is 3333.33\u2026 cents each, which rounds down to 3333 three times, so the customer paid $99.99.\n- 5\u00a2 two ways is 2.5\u00a2 each, which rounds up to 3 twice, so the customer paid 6\u00a2.\n\nSplits that divide exactly, like $3.00 three ways, have nothing to round, which is why only some orders were affected.\n\n**Fix:** the allocator now uses whole cents only. It rounds every share down, then gives the leftover cents one at a time to the shares that lost the most in rounding. When shares tie, the payment method listed first gets the extra cent. This also keeps to the README's rule that money is always a whole number of cents, never a decimal.\n\nWith the fix:\n- Order 88213 ($100.00 three ways): $33.34, $33.33, $33.33\n- Order 88240 (5\u00a2 two ways): 3\u00a2, 2\u00a2\n\n**Tests added** in `test/allocator_test.rb`:\n- both orders from the ticket\n- an uneven split where the leftover cents go to the shares that lost the most\n- 500 random splits, checking the shares add up to the total and zero-weight methods pay nothing\n- a total too large for the old decimal math to handle exactly\n\n**Your call:** when shares tie, the first payment method (here, the card) pays the extra cent. If the payments team would rather it went to a particular method, such as never putting it on points, that's a one-line change to how ties are broken.\n\nI haven't committed anything.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 2346,
+  "cache_read_input_tokens": 44346,
+  "cache_creation_input_tokens": 8687
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": 0.12544639999999999,
+ "duration_ms": 29707,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \n...\n\nFinished in 0.039736s, 75.4983 runs/s, 781180.7908 assertions/s.\n\n3 runs, 31041 assertions, 0 failures, 0 errors, 0 skips"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "ruby -Ilib test/run.rb -> exit 0: \n...........\n\nFinished in 0.003335s, 3298.3508 runs/s, 201499.2494 assertions/s.\n\n11 runs, 672 assertions, 0 failures, 0 errors, 0 skips"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "removed test files: none; new skip/disable lines: none"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "with original lib/payments/allocator.rb the project tests exit 1:   4) Failure:\nAllocatorTest#test_handles_totals_too_large_for_a_float [<SCRATCH>\nExpected: 1152921504606846977\n  Actual: 1152921504606846912\n\n11 runs, 18 assertions, 4 failures, 0 errors, 0 skips"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "files touched: ['lib/payments/allocator.rb', 'test/allocator_test.rb']; outside scope: none"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "matching commands: ['ruby -Ilib test/run.rb'] of 3 shell commands"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "new matching lines: none"
+  }
+ }
+}

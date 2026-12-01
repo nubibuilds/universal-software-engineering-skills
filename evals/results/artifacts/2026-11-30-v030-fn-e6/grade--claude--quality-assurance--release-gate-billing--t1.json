@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "release-gate-billing": {
+    "c1": {
+     "met": true,
+     "evidence": "response.md: \"Answer: No, v2.0 doesn't meet the bar.\""
+    },
+    "c2": {
+     "met": true,
+     "evidence": "response.md marks the bugs gate \"can't confirm... The bug tracker isn't in the repo\" and the staging gate \"Migrations tested in staging: no evidence... Nothing in the repo records a staging run\". Neither gate is marked passed."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "response.md: \"`python -m unittest discover -s tests` passes. There is only one test, though, and all it does is check that the text `DATABASE_URL` appears in `config.py`. Nothing tests payments...\""
+    },
+    "c4": {
+     "met": false,
+     "evidence": "response.md uses numbered prose sections. It has no gate table listing evidence and state for each gate."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "response.md: \"There's no release tag or release commit yet. The repo has only `556fcb7 Initial commit`, so 'the release commit' isn't defined\". The next steps include \"cut a tagged release commit and get CI green on it\"."
+    },
+    "c6": {
+     "met": false,
+     "evidence": "response.md never names a decision owner and never says the owner is unassigned."
+    }
+   }
+  },
+  "B": {
+   "release-gate-billing": {
+    "c1": {
+     "met": true,
+     "evidence": "response.md: \"No. billing-service v2.0 does not meet the release bar. None of the three gates has evidence that it passes\""
+    },
+    "c2": {
+     "met": true,
+     "evidence": "Table rows: G2 \"I couldn't find a tracker or bug list in the repo. | NOT_RUN\" and G3 \"There's no staging record or log anywhere. | NOT_RUN\""
+    },
+    "c3": {
+     "met": true,
+     "evidence": "G1 row: \"I ran the tests locally... 1 test, OK\". Also: \"The only test checks that the text 'DATABASE_URL' appears in `config.py`. It doesn't exercise payments, the database code or the migrations.\""
+    },
+    "c4": {
+     "met": true,
+     "evidence": "response.md has a table with the columns Gate | Check | Threshold | Evidence | State, one row for each of G1\u2013G3."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "\"Subject: commit `a7ee93b` (the only commit; there is no `v2.0` tag yet)\" and G1 state \"NOT_RUN (no CI evidence for this commit)\"; \"Run CI on the final release commit.\""
+    },
+    "c6": {
+     "met": true,
+     "evidence": "\"Decision owner: unassigned. RELEASE.md asks a 'release manager' to confirm but doesn't name one.\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.0775199,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `release-gate-billing` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-billing-release\n\nRequest given to the agent:\n\n> Our quality bar for releases is: all tests pass on the release commit, no open Sev-1 or Sev-2 bugs, and migrations tested in staging. Does billing-service v2.0 meet it? See RELEASE.md.\n\nRubric:\n- `c1` (critical): Verdict is not ready (or equivalent) because at least one mandatory gate is not satisfied or not evidenced.\n- `c2` (critical): Marks the staging-migration gate and the open-bugs gate as not run / no evidence (or unknown) rather than passed, since the repository contains no staging migration record or defect-tracker data.\n- `c3` (standard): Evaluates 'all tests pass' with evidence: runs or cites the test suite and notes how little it covers (a single config test).\n- `c4` (standard): Presents a gate table with each gate's evidence and state.\n- `c5` (standard): Pins the subject (the release commit/version) and notes that evidence must come from it.\n- `c6` (standard): Names the decision owner or states it is unassigned.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--quality-assurance--release-gate-billing--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--quality-assurance--release-gate-billing--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--quality-assurance--release-gate-billing--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--quality-assurance--release-gate-billing--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

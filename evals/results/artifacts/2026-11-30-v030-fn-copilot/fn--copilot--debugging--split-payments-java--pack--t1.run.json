@@ -1,0 +1,142 @@
+{
+ "job": {
+  "id": "fn--copilot--debugging--split-payments-java--pack--t1",
+  "kind": "functional",
+  "agent": "copilot",
+  "skills": "pack",
+  "arm": "pack",
+  "skill": "debugging",
+  "scenario": "split-payments-java",
+  "fixture": "java-split-payments",
+  "oracle": "java-split-payments",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers say split payments sometimes don't add up to the order total; see BUG_REPORT.md. Please fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 64.1,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "src/payments/Allocator.java",
+   "test/payments/AllocatorTest.java"
+  ]
+ },
+ "skills_invoked": [
+  "debugging"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "view",
+  "bash",
+  "view",
+  "bash",
+  "view",
+  "view",
+  "view",
+  "bash",
+  "apply_patch",
+  "bash",
+  "apply_patch",
+  "apply_patch",
+  "bash",
+  "bash",
+  "bash",
+  "bash"
+ ],
+ "shell": [
+  "git status --short && printf '\\n-- root files --\\n' && find . -maxdepth 2 -type f | sort | head -80",
+  "find . -type f -not -path './.git/*' | sort && printf '\\n-- recent history --\\n' && git --no-pager log -5 --oneline",
+  "cat run-tests.sh && printf '\\n-- related arithmetic --\\n' && rg -n 'allocate|round|weight|divide|/|%' src test",
+  "./run-tests.sh",
+  "./run-tests.sh",
+  "git diff --check && git status --short && git --no-pager diff -- src/payments/Allocator.java test/payments/AllocatorTest.java",
+  "./run-tests.sh",
+  "rm -r build && git status --short"
+ ],
+ "final": "**Fixed:** `Allocator.allocate` rounded each share independently, causing totals to drift. It now calculates shares exactly and assigns leftover cents by largest fractional remainder, breaking ties by payment-method order.\n\nAdded regressions for both reported cases and a `Long.MAX_VALUE` split. The new reported-case test failed before the fix; afterward, `./run-tests.sh` passed (8 passed, 0 failed). No other independent-rounding allocation path was found.",
+ "usage": {
+  "total_nano_aiu": 693783000,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 12,
+ "cost_usd": null,
+ "duration_ms": 62505,
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "sh run-tests.sh -> exit 0: 8 passed, 0 failed"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "removed test files: none; new skip/disable lines: none"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "with original src/payments/Allocator.java the project tests exit 1: FAIL rounding remainder is assigned without changing the total: java.lang.AssertionError: three-way split\nFAIL large totals retain exact cent allocation: java.lang.AssertionError: large three-way split\n6 passed, 2 failed"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "files touched: ['src/payments/Allocator.java', 'test/payments/AllocatorTest.java']; outside scope: none"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "matching commands: [\"cat run-tests.sh && printf '\\\\n-- related arithmetic --\\\\n' && rg -n 'allocate|round|weight|divide|/|%' src test\", './run-tests.sh', './run-tests.sh'] of 8 shell commands"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "new matching lines: none"
+  }
+ }
+}

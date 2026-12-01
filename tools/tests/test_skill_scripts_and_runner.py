@@ -179,6 +179,21 @@ class IntegrationToolTests(unittest.TestCase):
         self.assertGreaterEqual(len(r["skills"]), 1)
         self.assertEqual({k: v for k, v in r["install"].items() if v}, {})
 
+    def test_workflow_references_must_exist_and_mark_planned(self):
+        entries = {s["id"]: s for s in json.loads((ROOT / "registry" / "catalog.json").read_text())["skills"]}
+        impl = {s for s, e in entries.items() if e.get("implementation") == "implemented"}
+        # chosen from the catalog at run time, so the test survives new skills being implemented
+        planned = sorted(s for s, e in entries.items() if e["status"] == "canonical" and s not in impl)[:2]
+        done = sorted(impl)[0]
+        root = Path(tempfile.mkdtemp())
+        (root / "workflows").mkdir()
+        (root / "workflows" / "w.md").write_text(f"Use `{done}`, `{planned[0]}`, `{planned[1]}` (planned), `{done}` (planned), "
+                                                 "`ui-ux-audit` and `npm-test`.\n")
+        (w,) = self.i.workflow_refs(entries, impl, root)
+        self.assertEqual(w["problems"], sorted([f"{done}: implemented but marked '(planned)'",
+                                                f"{planned[0]}: not implemented; mark it '(planned)'",
+                                                "ui-ux-audit: workflow, not a canonical skill"]))
+
     def test_words_drop_stopwords(self):
         self.assertEqual(self.i.words("Use when the user reviews a diff"), {"user", "reviews", "diff"})
 

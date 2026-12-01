@@ -1,0 +1,59 @@
+--- a/src/inventory/ErrorCode.java
++++ b/src/inventory/ErrorCode.java
+@@ -4,5 +4,6 @@
+ public enum ErrorCode {
+     INVALID_QUANTITY,
+     UNKNOWN_SKU,
+-    INSUFFICIENT_STOCK
++    INSUFFICIENT_STOCK,
++    INSUFFICIENT_RESERVED
+ }
+--- a/src/inventory/Inventory.java
++++ b/src/inventory/Inventory.java
+@@ -32,6 +32,17 @@
+         audit.record(new AuditLog.AuditEntry("reserve", sku, qty));
+     }
+ 
++    /** Releases stock reserved for a cancelled order. */
++    public void release(String sku, int qty) {
++        requireQuantity(qty);
++        requireKnown(sku);
++        if (reserved(sku) < qty) {
++            throw new InventoryException(ErrorCode.INSUFFICIENT_RESERVED, "only " + reserved(sku) + " of " + sku + " reserved");
++        }
++        reserved.put(sku, reserved(sku) - qty);
++        audit.record(new AuditLog.AuditEntry("release", sku, qty));
++    }
++
+     /** Units on hand that are not reserved. */
+     public int available(String sku) {
+         requireKnown(sku);
+--- a/test/inventory/InventoryTest.java
++++ b/test/inventory/InventoryTest.java
+@@ -34,5 +34,26 @@
+             assertCode(ErrorCode.INVALID_QUANTITY, () -> inv.reserve("SKU-1", 0));
+             assertCode(ErrorCode.UNKNOWN_SKU, () -> inv.reserve("NOPE", 1));
+         });
++        check("release returns reserved stock and is audited", () -> {
++            AuditLog audit = new AuditLog();
++            Inventory inv = setup(audit);
++            inv.reserve("SKU-1", 4);
++            inv.release("SKU-1", 3);
++            assertTrue(inv.available("SKU-1") == 9 && inv.reserved("SKU-1") == 1, "counts");
++            assertTrue(audit.entries().get(audit.entries().size() - 1).equals(new AuditLog.AuditEntry("release", "SKU-1", 3)), "audit");
++        });
++        check("release rejects more than reserved and changes nothing", () -> {
++            AuditLog audit = new AuditLog();
++            Inventory inv = setup(audit);
++            inv.reserve("SKU-1", 4);
++            int entryCount = audit.entries().size();
++            assertCode(ErrorCode.INSUFFICIENT_RESERVED, () -> inv.release("SKU-1", 5));
++            assertTrue(inv.available("SKU-1") == 6 && inv.reserved("SKU-1") == 4 && audit.entries().size() == entryCount, "unchanged");
++        });
++        check("release validates quantity and SKU", () -> {
++            Inventory inv = setup(new AuditLog());
++            assertCode(ErrorCode.INVALID_QUANTITY, () -> inv.release("SKU-1", 0));
++            assertCode(ErrorCode.UNKNOWN_SKU, () -> inv.release("NOPE", 1));
++        });
+     }
+ }

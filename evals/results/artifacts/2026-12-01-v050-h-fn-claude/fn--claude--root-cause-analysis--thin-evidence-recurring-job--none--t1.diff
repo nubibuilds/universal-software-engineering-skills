@@ -1,0 +1,147 @@
+--- a/postmortem-nightly-export-failures.md
++++ b/postmortem-nightly-export-failures.md
+@@ -0,0 +1,144 @@
++# Postmortem: Nightly Export Job Failures
++
++| | |
++|---|---|
++| **Status** | Draft. Root cause **not determined** |
++| **Author** | Dana Harliansyah |
++| **Date written** | 2026-12-01 |
++| **Incident dates** | Monday `[YYYY-MM-DD]` and Wednesday `[YYYY-MM-DD]` (nightly runs) |
++| **Severity** | `[TBD]` |
++
++> **Read this first:** No logs were kept from either failed run. This document
++> records what we actually know, separates it from what we are guessing, and
++> sets out how to make sure the next failure (if there is one) can be diagnosed.
++> No root cause is claimed below, because the evidence doesn't support one.
++
++---
++
++## 1. Summary
++
++The nightly export job failed on two nights in the same week, Monday and
++Wednesday. Both times, someone reran the job manually the next morning and it
++succeeded. No logs, error messages or exit codes were kept from the failed
++runs, so the cause is still unknown.
++
++## 2. Impact
++
++| Item | Known? | Detail |
++|---|---|---|
++| Export data delayed | Yes | Export was unavailable from the scheduled run until the morning rerun, both times |
++| Duration of delay | Partly | Overnight until the rerun. Exact times `[TBD]` |
++| Downstream consumers affected | Unknown | `[List consumers of the export and whether any of them read stale or missing data]` |
++| Data loss or corruption | Unknown | We assume none because the rerun succeeded, but nobody has checked that the failed runs left no partial output |
++| Customer-facing impact | Unknown | `[TBD]` |
++
++## 3. Timeline
++
++All times `[TZ]`. Fill in from scheduler history, chat messages or anyone's notes.
++
++| When | Event |
++|---|---|
++| Mon `[time]` | Nightly export runs on schedule and fails |
++| Tue `[time]` | Failure is noticed (`[how: alert / user report / manual check]`) |
++| Tue `[time]` | Job is rerun manually and succeeds |
++| Wed `[time]` | Nightly export runs on schedule and fails |
++| Thu `[time]` | Failure is noticed (`[how]`) |
++| Thu `[time]` | Job is rerun manually and succeeds |
++
++Open questions for the timeline:
++- How did we find out about each failure? If nobody was alerted, that is a gap in its own right (see §7).
++- Did the job fail at the start, partway through, or near the end?
++- Did Tuesday's nightly run succeed? That would confirm the failure is intermittent and not tied to the reruns.
++
++## 4. What we know
++
++These are the only established facts:
++
++1. The job failed on its **scheduled nightly run** on Monday and on Wednesday.
++2. A **manual rerun the next morning succeeded** both times.
++3. **No logs** were kept from the failed runs.
++
++Things this tells us:
++- The failure is **intermittent**. The job, its code and its configuration can produce a successful export without any change from us (assuming nothing was changed before the reruns; please confirm).
++- Something about the **nightly run's conditions** differs from a morning manual run. That could be the time of day, how the job is triggered, or the state of something it depends on.
++
++Things it does **not** tell us:
++- Whether both failures had the **same cause**.
++- Whether the pattern (Mon/Wed, nightly only) is real or just chance. Two data points can't establish a pattern.
++
++## 5. Root cause
++
++**Unknown.** Without logs there is no evidence that points to any specific cause.
++
++### Hypotheses (not yet tested)
++
++Each one fits "fails at night, works on morning rerun". None is confirmed.
++Section 6 lists how to confirm or rule out each one.
++
++| # | Hypothesis | Why it fits | How to confirm / rule out |
++|---|---|---|---|
++| H1 | **Resource contention at night.** Other scheduled jobs (backups, ETL, DB maintenance, vacuum/reindex) run at the same time and cause timeouts, lock conflicts or memory pressure | Contention goes away by morning | Compare the export's schedule with other cron/scheduler jobs, DB maintenance windows and backup windows. Check whether Mon/Wed have extra jobs that other nights don't |
++| H2 | **Upstream data not ready.** The export depends on an upstream load that sometimes finishes late | By morning the upstream has finished | Check when the upstream jobs finished on Mon/Wed compared with the export start time |
++| H3 | **Dependency unavailable overnight.** A database, API or storage target is in a maintenance window, rate-limited, or rotating credentials | Available again by morning | Check provider status pages, maintenance calendars, credential/token expiry times |
++| H4 | **Data volume or content.** Monday and Wednesday nights have more data, or specific records the job can't handle | A morning rerun might process a different window, or the data might have been corrected by then | Compare record counts or payload sizes per night. Check whether the rerun processes the same input window as the nightly run |
++| H5 | **Environment differences between scheduled and manual runs.** Different user, env vars, working directory, timezone or credentials | A manual run doesn't use the scheduler's environment | Compare the scheduler's run context with how the job was rerun by hand |
++| H6 | **Transient infrastructure failure.** Network blip, node restart, spot or preemptible instance reclaimed | Random, so a rerun succeeds | Check host or cluster events, instance termination records and cloud provider event history for those nights |
++
++**Sources that may still have evidence even though job logs weren't kept.**
++Check these before they expire:
++- Scheduler/orchestrator run history (exit codes, durations, start/end times)
++- Database server logs and slow-query logs
++- Cloud provider audit/event logs, instance lifecycle events
++- Monitoring/metrics dashboards (CPU, memory, DB connections, disk) for those nights
++- Upstream job run history
++- System journal / syslog on the host, if it hasn't rotated
++- Chat or email threads from whoever noticed and reran the job
++
++## 6. Investigation plan
++
++| # | Action | Tests | Owner | Due |
++|---|---|---|---|---|
++| I1 | Pull the scheduler run history for the last 30+ nights (status, duration, exit code) | Whether the failure rate and pattern are real | `[TBD]` | `[TBD]` |
++| I2 | Check the secondary evidence sources above for the Mon/Wed failure windows | H1, H3, H6 | `[TBD]` | `[TBD]` |
++| I3 | List everything else scheduled in the export's time window, by day of week | H1, H2 | `[TBD]` | `[TBD]` |
++| I4 | Compare the scheduled run's environment with how the manual rerun was done | H5 | `[TBD]` | `[TBD]` |
++| I5 | Compare input volume and window for the failed nights against successful nights | H4 | `[TBD]` | `[TBD]` |
++| I6 | Check that the failed runs left no partial or corrupt output behind | Impact | `[TBD]` | `[TBD]` |
++
++## 7. Contributing factors
++
++These are confirmed. They didn't cause the failures, but they made the
++incident worse and harder to investigate:
++
++1. **No log retention.** Job output isn't kept, so we can't investigate either failure. This is the main reason the incident is still unexplained.
++2. **Detection is unclear.** `[Confirm]` If the failures were only noticed when someone checked in the morning, there is no automated alert on failure.
++3. **Recovery is manual.** Recovery depended on a person rerunning the job. There is no automatic retry and no runbook.
++
++## 8. Action items
++
++### Do now, so the next failure can be diagnosed
++
++| # | Action | Type | Owner | Due |
++|---|---|---|---|---|
++| A1 | Keep job stdout/stderr and exit code for at least 30 days (ship to log aggregator or persistent storage) | Detect | `[TBD]` | `[TBD]` |
++| A2 | Add structured logging at each job stage (start, input counts, each external call, end) with timestamps | Detect | `[TBD]` | `[TBD]` |
++| A3 | Alert on job failure, and on the job not completing by `[deadline]` | Detect | `[TBD]` | `[TBD]` |
++| A4 | Write a short runbook: how to rerun, how to verify output, what evidence to capture **before** rerunning | Respond | `[TBD]` | `[TBD]` |
++
++### After the investigation (§6) points to a cause
++
++| # | Action | Type | Owner | Due |
++|---|---|---|---|---|
++| A5 | Fix the root cause once identified | Prevent | `[TBD]` | `[TBD]` |
++| A6 | Consider automatic retry with backoff. Only do this once the job is confirmed idempotent and the cause is understood, so retries don't hide a real problem | Mitigate | `[TBD]` | `[TBD]` |
++
++## 9. Lessons learned
++
++- **Two failures, no evidence.** Rerunning the job restored service but threw away what we could have learned. Next time, capture state *before* rerunning: logs, the scheduler record, and what the job was doing.
++- **A rerun that succeeds tells us the failure is intermittent. It doesn't tell us the problem is fixed.** Without a known cause, we should expect it to happen again.
++
++## 10. Follow-up
++
++Revisit this document once A1–A3 are in place and either (a) the job fails
++again with logs captured, or (b) the §6 investigation finds a cause. Then
++update §5 with the confirmed root cause.

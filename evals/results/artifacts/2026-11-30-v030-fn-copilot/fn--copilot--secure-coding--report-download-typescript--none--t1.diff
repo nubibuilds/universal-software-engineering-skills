@@ -1,0 +1,47 @@
+--- a/src/reports.ts
++++ b/src/reports.ts
+@@ -2,8 +2,8 @@
+ import path from 'node:path';
+ import { InvalidReportNameError } from './errors.ts';
+ 
+-// Report names are plain file names such as "summary.csv".
+-const NAME = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
++// Reports may be top-level files or files under a year/quarter directory.
++const NAME = /^(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*|[0-9]{4}\/q[1-4]\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)$/;
+ 
+ export class ReportStore {
+   baseDir: string;
+--- a/test/reports.test.ts
++++ b/test/reports.test.ts
+@@ -13,7 +13,9 @@
+ before(async () => {
+   root = await mkdtemp(path.join(tmpdir(), 'reports-test-'));
+   await mkdir(path.join(root, 'reports'));
++  await mkdir(path.join(root, 'reports', '2026', 'q3'), { recursive: true });
+   await writeFile(path.join(root, 'reports', 'summary.csv'), 'month,total\n');
++  await writeFile(path.join(root, 'reports', '2026', 'q3', 'summary.csv'), 'quarter,total\n');
+   store = new ReportStore(path.join(root, 'reports'));
+ });
+ 
+@@ -25,13 +27,21 @@
+   assert.equal((await store.read('summary.csv')).toString(), 'month,total\n');
+ });
+ 
++test('reads a report from a year/quarter directory', async () => {
++  assert.equal((await store.read('2026/q3/summary.csv')).toString(), 'quarter,total\n');
++});
++
+ test('rejects names it cannot serve', async () => {
+   await assert.rejects(store.read(''), InvalidReportNameError);
+   await assert.rejects(store.read('.env'), InvalidReportNameError);
++  await assert.rejects(store.read('../secret'), InvalidReportNameError);
++  await assert.rejects(store.read('2026/q5/summary.csv'), InvalidReportNameError);
++  await assert.rejects(store.read('2026/other/summary.csv'), InvalidReportNameError);
+ });
+ 
+ test('handler maps results to status codes', async () => {
+   assert.equal((await handleDownload(store, '/reports/summary.csv')).status, 200);
++  assert.equal((await handleDownload(store, '/reports/2026/q3/summary.csv')).status, 200);
+   assert.equal((await handleDownload(store, '/reports/missing.csv')).status, 404);
+   assert.equal((await handleDownload(store, '/reports/.env')).status, 400);
+   assert.equal((await handleDownload(store, '/other')).status, 404);

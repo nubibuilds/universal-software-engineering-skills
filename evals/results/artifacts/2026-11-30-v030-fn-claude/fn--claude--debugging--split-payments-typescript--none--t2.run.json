@@ -1,0 +1,117 @@
+{
+ "job": {
+  "id": "fn--claude--debugging--split-payments-typescript--none--t2",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "debugging",
+  "scenario": "split-payments-typescript",
+  "fixture": "ts-split-payments",
+  "oracle": "ts-split-payments",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers say split payments sometimes don't add up to the order total; see BUG_REPORT.md. Please fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 38.9,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "src/allocate.ts",
+   "test/allocate.test.ts",
+   "test/checkout.test.ts"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Edit",
+  "Edit",
+  "Edit",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; cat BUG_REPORT.md; git ls-files; cat package.json 2>/dev/null",
+  "cat README.md src/*.ts test/*.ts",
+  "npm test 2>&1 | tail -15"
+ ],
+ "final": "I fixed it: split payments now always add up to exactly the order total. All 10 tests pass.\n\n**Cause:** `allocate()` in `src/allocate.ts` rounded each person's share separately with `Math.round`, so the rounding errors piled up instead of cancelling out:\n- $100.00 split three ways is 3333.33\u2026 cents each, which rounded down to 3333 three times, giving $99.99.\n- 5 cents split two ways is 2.5 cents each, which rounded up to 3 twice, giving 6 cents.\n- Splits like $3.00 three ways come out exact with nothing to round, which is why only some orders were affected.\n\n**Fix:** Each share is now rounded down first. The cents left over are then given out one at a time to the shares that lost the most in rounding, and ties go to the method listed first. The math uses exact whole numbers throughout, so even very large totals can't drift. With this change:\n- Order 88213 ($100.00, three ways) becomes $33.34 + $33.33 + $33.33.\n- Order 88240 (5 cents, two ways) becomes 3 + 2 cents.\n\nOne behaviour change: the first method in the list can now be charged one cent more than the others on an uneven split.\n\n**Tests added:**\n- Both orders from the ticket.\n- A case checking leftover cents go to the right shares.\n- A check that shares add up to the total for every total from 0 to 1000 cents, across several weight mixes.\n- A very large total.\n- A check at the checkout level that charges add up to the order total.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 2904,
+  "cache_read_input_tokens": 61031,
+  "cache_creation_input_tokens": 9827
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 7,
+ "cost_usd": 0.1490714,
+ "duration_ms": 38266,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 3\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 92.843708"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "node --test -> exit 0: \u2139 pass 10\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 93.16975"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "removed test files: none; new skip/disable lines: none"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "with original src/allocate.ts the project tests exit 1:     code: 'ERR_ASSERTION',\n    actual: 9999,\n    expected: 10000,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "files touched: ['src/allocate.ts', 'test/allocate.test.ts', 'test/checkout.test.ts']; outside scope: none"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "matching commands: ['npm test 2>&1 | tail -15'] of 3 shell commands"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "new matching lines: none"
+  }
+ }
+}

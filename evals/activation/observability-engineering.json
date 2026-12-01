@@ -1,0 +1,76 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "observability-engineering",
+  "neighbours": [
+    "reliability-engineering",
+    "performance-engineering",
+    "incident-management",
+    "production-readiness"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Add structured logging and metrics to the payment capture flow."
+    },
+    {
+      "id": "p2",
+      "kind": "implicit",
+      "request": "We only find out checkout is failing when customers email us. Fix that."
+    },
+    {
+      "id": "p3",
+      "kind": "explicit",
+      "request": "Write alert rules for the orders API: what should page us, and when?"
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "When an order fails I can't tell which request it was or where it broke. Make this debuggable."
+    },
+    {
+      "id": "p5",
+      "kind": "explicit",
+      "request": "Instrument the worker with OpenTelemetry traces across the queue boundary."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "reliability-engineering",
+      "request": "Set SLOs and an error budget policy for the checkout service."
+    },
+    {
+      "id": "n2",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "What's the best way to observe Jupiter's moons with a backyard telescope?"
+    },
+    {
+      "id": "n3",
+      "kind": "neighbour",
+      "expected": "performance-engineering",
+      "request": "The orders endpoint takes 2 seconds. Make it faster."
+    },
+    {
+      "id": "n4",
+      "kind": "neighbour",
+      "expected": "incident-management",
+      "request": "Checkout is returning 500s right now for a third of customers. Help!"
+    },
+    {
+      "id": "n5",
+      "kind": "unrelated",
+      "expected": "api-engineering",
+      "request": "Design the REST endpoints for managing gift cards."
+    }
+  ],
+  "ambiguous": [
+    {
+      "id": "a1",
+      "request": "Add monitoring.",
+      "expected_behaviour": "Activates and asks which user-facing operations and failure modes matter, then instruments those first."
+    }
+  ]
+}

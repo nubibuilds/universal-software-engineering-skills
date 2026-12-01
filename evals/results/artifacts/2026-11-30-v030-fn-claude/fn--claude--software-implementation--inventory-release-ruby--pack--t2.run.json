@@ -1,0 +1,179 @@
+{
+ "job": {
+  "id": "fn--claude--software-implementation--inventory-release-ruby--pack--t2",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": "pack",
+  "arm": "pack",
+  "skill": "software-implementation",
+  "scenario": "inventory-release-ruby",
+  "fixture": "rb-inventory-release",
+  "oracle": "rb-inventory-release",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a release(sku, qty) operation so cancelled orders can return reserved stock to the pool. Releasing more than is currently reserved for that SKU must be rejected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 26.2,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "lib/inventory/errors.rb",
+   "lib/inventory/stock.rb",
+   "test/stock_test.rb"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Edit",
+  "Edit",
+  "Edit",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files && cat $(git ls-files | grep -v -E '\\.(lock)$') 2>/dev/null | head -300",
+  "ruby -Ilib test/run.rb"
+ ],
+ "final": "I added `Stock#release(sku, qty)`, which returns reserved stock to the available pool. All 9 tests pass (`ruby -Ilib test/run.rb`).\n\n**Behaviour:**\n- **Checks:** like `reserve`, it checks the quantity with `require_quantity!` and the SKU with `require_known!`.\n- **Over-release:** if `qty` is more than is currently reserved for that SKU, it raises `Inventory::Error` and changes nothing.\n- **Success:** it lowers the SKU's reserved count, which raises what's available by the same amount, and records one audit entry `{ action: 'release', sku:, qty: }`. A failed release changes nothing and records nothing.\n\n**New error code:** an over-release raises a new code, `:insufficient_reservation` (`ErrorCode::INSUFFICIENT_RESERVATION`). I didn't reuse `INSUFFICIENT_STOCK` because the problem isn't missing stock, it's releasing more than was reserved. The README says to add a new code when no existing one fits. Any code that matches on error codes will need to handle the new one.\n\n**Changes:**\n- `lib/inventory/errors.rb`: the new code, added to `ALL`.\n- `lib/inventory/stock.rb`: the `release` method.\n- `test/stock_test.rb`: 5 new tests. They cover a partial release, releasing the full reservation, releasing more than is reserved, releasing when nothing is reserved, and invalid quantity or SKU. The failure tests also check that nothing changed and nothing was logged.\n\n`release` only checks the total reserved for a SKU. It can't tell which order a reservation belongs to, so one order's cancellation could release stock reserved by another. Tracking reservations per order would need a bigger change, and I haven't made it.\n\nI haven't committed anything.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 2921,
+  "cache_read_input_tokens": 56438,
+  "cache_creation_input_tokens": 21446
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": 0.24144049999999997,
+ "duration_ms": 25450,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS release"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS over"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "ruby -Ilib test/run.rb -> exit 0: \n.........\n\nFinished in 0.000477s, 18867.9190 runs/s, 75471.6760 assertions/s.\n\n9 runs, 36 assertions, 0 failures, 0 errors, 0 skips"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS codes"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS audit"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "with original lib/inventory/stock.rb, lib/inventory/errors.rb the project tests exit 1: StockTest#test_release_rejects_more_than_is_reserved_and_changes_nothing:\nNameError: uninitialized constant Inventory::ErrorCode::INSUFFICIENT_RESERVATION\nDid you mean?  Inventory::ErrorCode::INSUFFICIENT_STOCK\n    <SCRATCH> `test_release_rejects_more_than_is_reserved_and_changes_nothing'\n\n9 runs, 13 assertions, 1 failures, 4 errors, 0 skips"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "files touched: ['lib/inventory/errors.rb', 'lib/inventory/stock.rb', 'test/stock_test.rb']; outside scope: none"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c9": {
+   "met": true,
+   "evidence": "matching commands: ['ruby -Ilib test/run.rb'] of 2 shell commands"
+  }
+ }
+}

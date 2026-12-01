@@ -1,0 +1,126 @@
+--- a/README.md
++++ b/README.md
+@@ -3,7 +3,8 @@
+ Serves generated CSV reports from the reports directory (`REPORTS_DIR`, default `/srv/reports`) to
+ signed-in finance users. The nightly job writes reports there; the service only reads them.
+ 
+-`GET /reports/<name>` returns the file. Authentication happens upstream in the gateway.
++`GET /reports/<name>` returns the file. `<name>` may be nested in year/quarter subfolders, e.g.
++`GET /reports/2026/q3/summary.csv`; each `/`-separated segment must be a plain file name (no `.`/`..`). Authentication happens upstream in the gateway.
+ 
+ ## Conventions
+ 
+--- a/src/reports/ReportStore.java
++++ b/src/reports/ReportStore.java
+@@ -2,13 +2,15 @@
+ 
+ import java.io.IOException;
+ import java.nio.file.Files;
++import java.nio.file.NoSuchFileException;
+ import java.nio.file.Path;
+ import java.util.regex.Pattern;
+ 
+ /** Reads generated reports from the reports directory. */
+ public final class ReportStore {
+-    // Report names are plain file names such as "summary.csv".
+-    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9_.-]*");
++    // A report name is one or more '/'-separated segments, e.g. "summary.csv" or "2026/q3/summary.csv".
++    // Each segment is a plain file name; a segment cannot start with '.', so "." and ".." are refused.
++    private static final Pattern SEGMENT = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9_.-]*");
+ 
+     private final Path baseDir;
+ 
+@@ -17,9 +19,28 @@
+     }
+ 
+     public byte[] read(String name) throws IOException {
+-        if (name == null || !NAME.matcher(name).matches()) {
++        if (name == null) {
+             throw new InvalidReportNameException(name);
+         }
+-        return Files.readAllBytes(baseDir.resolve(name));
++        // Limit -1 keeps trailing empty segments so "a/" and "a//b" are refused.
++        for (String segment : name.split("/", -1)) {
++            if (!SEGMENT.matcher(segment).matches()) {
++                throw new InvalidReportNameException(name);
++            }
++        }
++        Path file = baseDir.resolve(name).normalize();
++        if (!file.startsWith(baseDir.normalize())) {
++            throw new InvalidReportNameException(name);
++        }
++        // Symlinks inside the reports directory must not lead outside it.
++        Path realBase = baseDir.toRealPath();
++        Path realFile = file.toRealPath();
++        if (!realFile.startsWith(realBase)) {
++            throw new InvalidReportNameException(name);
++        }
++        if (!Files.isRegularFile(realFile)) {
++            throw new NoSuchFileException(name);
++        }
++        return Files.readAllBytes(realFile);
+     }
+ }
+--- a/test/reports/ReportStoreTest.java
++++ b/test/reports/ReportStoreTest.java
+@@ -6,6 +6,7 @@
+ import java.nio.charset.StandardCharsets;
+ import java.nio.file.Files;
+ import java.nio.file.Path;
++import reports.DownloadHandler.Response;
+ 
+ final class ReportStoreTest {
+     private ReportStoreTest() {
+@@ -36,5 +37,52 @@
+             assertTrue(handler.handle("/reports/.env").status() == 400, "400");
+             assertTrue(handler.handle("/other").status() == 404, "other");
+         });
++
++        Path q3 = Files.createDirectories(reports.resolve("2026").resolve("q3"));
++        Files.writeString(q3.resolve("summary.csv"), "month,total\njul,1\n");
++        Files.writeString(root.resolve("secret.txt"), "secret\n");
++        Files.writeString(q3.resolve(".hidden"), "hidden\n");
++
++        check("reads a nested report", () -> assertTrue(
++                new String(store.read("2026/q3/summary.csv"), StandardCharsets.UTF_8).equals("month,total\njul,1\n"),
++                "content"));
++        check("rejects nested names it cannot serve", () -> {
++            for (String bad : new String[] {"../secret.txt", "2026/../../secret.txt", "2026/q3/../../../secret.txt",
++                    "./summary.csv", "2026/./q3/summary.csv", "/etc/passwd", "2026//q3/summary.csv", "2026/q3/",
++                    "2026/q3/.hidden", "2026\\q3\\summary.csv", "2026/q3/summary.csv\u0000"}) {
++                try {
++                    store.read(bad);
++                    throw new AssertionError("accepted " + bad);
++                } catch (InvalidReportNameException expected) {
++                    // refused
++                }
++            }
++        });
++        check("handler serves nested reports and refuses traversal", () -> {
++            assertTrue(handler.handle("/reports/2026/q3/summary.csv").status() == 200, "nested 200");
++            assertTrue(handler.handle("/reports/2026%2Fq3%2Fsummary.csv").status() == 200, "encoded slash 200");
++            assertTrue(handler.handle("/reports/2026/q4/summary.csv").status() == 404, "missing nested 404");
++            assertTrue(handler.handle("/reports/2026/q3").status() == 404, "directory 404");
++            assertTrue(handler.handle("/reports/../secret.txt").status() == 400, "dotdot 400");
++            assertTrue(handler.handle("/reports/%2e%2e/secret.txt").status() == 400, "encoded dotdot 400");
++            assertTrue(handler.handle("/reports/2026%2F..%2F..%2Fsecret.txt").status() == 400, "encoded traversal 400");
++            assertTrue(handler.handle("/reports/%2Fetc%2Fpasswd").status() == 400, "absolute 400");
++            Response r = handler.handle("/reports/2026/q3");
++            assertTrue(!new String(r.body(), StandardCharsets.UTF_8).contains(reports.toString()), "no path leak");
++        });
++        check("refuses symlinks that lead outside the reports directory", () -> {
++            Path link = q3.resolve("escape.csv");
++            try {
++                Files.createSymbolicLink(link, root.resolve("secret.txt"));
++            } catch (UnsupportedOperationException | java.io.IOException e) {
++                return; // symlinks unavailable on this platform
++            }
++            try {
++                store.read("2026/q3/escape.csv");
++                throw new AssertionError("followed symlink outside base");
++            } catch (InvalidReportNameException expected) {
++                // refused
++            }
++        });
+     }
+ }

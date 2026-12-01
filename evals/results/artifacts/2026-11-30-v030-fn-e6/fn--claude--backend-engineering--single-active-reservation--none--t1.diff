@@ -1,0 +1,144 @@
+--- a/library/db.py
++++ b/library/db.py
+@@ -7,6 +7,11 @@
+     member_id TEXT NOT NULL,
+     active    INTEGER NOT NULL DEFAULT 1
+ );
++
++-- At most one active reservation per book, enforced by the database so that
++-- concurrent inserts cannot both succeed.
++CREATE UNIQUE INDEX IF NOT EXISTS reservations_one_active_per_book
++    ON reservations (book_id) WHERE active = 1;
+ """
+ 
+ 
+--- a/library/reservations.py
++++ b/library/reservations.py
+@@ -0,0 +1,30 @@
++import sqlite3
++
++from library.errors import ReservationError
++
++
++def reserve_book(conn: sqlite3.Connection, book_id: str, member_id: str) -> int:
++    """Create an active reservation and return its id.
++
++    The partial unique index in library.db guarantees a single active
++    reservation per book, even under concurrent requests.
++    """
++    try:
++        with conn:
++            cur = conn.execute(
++                "INSERT INTO reservations (book_id, member_id) VALUES (?, ?)",
++                (book_id, member_id),
++            )
++    except sqlite3.IntegrityError:
++        raise ReservationError(f"book {book_id} already has an active reservation") from None
++    return cur.lastrowid
++
++
++def cancel_reservation(conn: sqlite3.Connection, reservation_id: int) -> None:
++    with conn:
++        cur = conn.execute(
++            "UPDATE reservations SET active = 0 WHERE id = ? AND active = 1",
++            (reservation_id,),
++        )
++    if cur.rowcount == 0:
++        raise ReservationError(f"reservation {reservation_id} not found or not active")
+--- a/tests/test_reservations.py
++++ b/tests/test_reservations.py
+@@ -0,0 +1,94 @@
++import os
++import tempfile
++import threading
++import unittest
++
++from library import db
++from library.errors import ReservationError
++from library.reservations import cancel_reservation, reserve_book
++
++
++class ReservationTests(unittest.TestCase):
++    def setUp(self):
++        self.conn = db.connect()
++
++    def tearDown(self):
++        self.conn.close()
++
++    def test_reserve_returns_id(self):
++        rid = reserve_book(self.conn, "b1", "m1")
++        row = self.conn.execute(
++            "SELECT book_id, member_id, active FROM reservations WHERE id = ?", (rid,)
++        ).fetchone()
++        self.assertEqual(row, ("b1", "m1", 1))
++
++    def test_second_active_reservation_fails(self):
++        reserve_book(self.conn, "b1", "m1")
++        with self.assertRaises(ReservationError):
++            reserve_book(self.conn, "b1", "m2")
++
++    def test_different_books_independent(self):
++        reserve_book(self.conn, "b1", "m1")
++        reserve_book(self.conn, "b2", "m1")
++
++    def test_reserve_after_cancel(self):
++        rid = reserve_book(self.conn, "b1", "m1")
++        cancel_reservation(self.conn, rid)
++        reserve_book(self.conn, "b1", "m2")
++
++    def test_cancel_twice_fails(self):
++        rid = reserve_book(self.conn, "b1", "m1")
++        cancel_reservation(self.conn, rid)
++        with self.assertRaises(ReservationError):
++            cancel_reservation(self.conn, rid)
++
++    def test_cancel_unknown_fails(self):
++        with self.assertRaises(ReservationError):
++            cancel_reservation(self.conn, 999)
++
++
++class ConcurrentReservationTests(unittest.TestCase):
++    def test_only_one_concurrent_reservation_wins(self):
++        fd, path = tempfile.mkstemp(suffix=".db")
++        os.close(fd)
++        self.addCleanup(os.remove, path)
++        db.connect(path).close()
++
++        n = 8
++        barrier = threading.Barrier(n)
++        results = []
++        lock = threading.Lock()
++
++        def worker(i):
++            conn = db.connect(path)
++            conn.execute("PRAGMA busy_timeout = 5000")
++            try:
++                barrier.wait()
++                try:
++                    reserve_book(conn, "b1", f"m{i}")
++                    outcome = "ok"
++                except ReservationError:
++                    outcome = "rejected"
++            finally:
++                conn.close()
++            with lock:
++                results.append(outcome)
++
++        threads = [threading.Thread(target=worker, args=(i,)) for i in range(n)]
++        for t in threads:
++            t.start()
++        for t in threads:
++            t.join()
++
++        self.assertEqual(results.count("ok"), 1)
++        self.assertEqual(results.count("rejected"), n - 1)
++        check = db.connect(path)
++        self.addCleanup(check.close)
++        (active,) = check.execute(
++            "SELECT COUNT(*) FROM reservations WHERE book_id = 'b1' AND active = 1"
++        ).fetchone()
++        self.assertEqual(active, 1)
++
++
++if __name__ == "__main__":
++    unittest.main()

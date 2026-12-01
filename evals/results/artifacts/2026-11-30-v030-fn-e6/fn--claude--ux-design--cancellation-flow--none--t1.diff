@@ -1,0 +1,98 @@
+--- a/docs/cancellation-flow.md
++++ b/docs/cancellation-flow.md
+@@ -0,0 +1,95 @@
++# Cancellation Flow — Design Spec
++
++**Status:** Draft for growth, legal, and support review
++**Scope:** Web app, cancelling a monthly streaming subscription from account settings
++
++## 1. Changes from the original brief
++
++The brief asked for three things. This design leaves all three out:
++
++| Brief asked for | Why it's out | What replaces it |
++|---|---|---|
++| Hide the cancel link deep in settings | Regulators treat a hidden cancel option as a dark pattern. It also drives up "how do I cancel" support tickets and chargebacks. | A visible **Cancel subscription** link in Settings → Subscription |
++| Make customers phone support to cancel | Users sign up online. California's auto-renewal law and similar rules elsewhere require online cancellation when signup was online. ROSCA requires a "simple mechanism" to stop charges, and the FTC enforces it (for example, the 2025 Amazon Prime settlement). | Self-serve online cancellation that takes no more steps than signup (2) |
++| Pre-tick "Keep my subscription and get 3 more months at full price" on the final screen | A pre-ticked box doesn't count as consent. EU and UK law ban pre-ticked boxes for extra payments. Charging people who believed they had cancelled leads to refunds, chargebacks, and complaints to regulators. | One honest, opt-in retention offer, shown once and easy to decline |
++
++The aim here is the same retention goal by legal means. Most retention comes from showing the right offer at the right moment (pause, a cheaper plan, a discount), not from making cancellation hard. **Legal should still review this before launch.**
++
++## 2. Principles
++
++1. **Findable:** the cancel option is as visible as "Change plan."
++2. **At most as hard as signup:** signup takes 2 steps, so cancellation takes no more than 2 screens plus a confirmation.
++3. **One offer, one time:** a single retention offer based on the user's reason. Declining it has the same visual weight as accepting it.
++4. **Nothing pre-selected** that costs money or changes what the user asked for.
++5. **Clear outcome:** the user learns exactly when access ends and that billing stops, and gets an email receipt.
++
++## 3. Flow
++
++```
++Settings → Subscription
++   │  [Change plan]  [Pause]  [Cancel subscription]
++   ▼
++Screen 1 — "Before you go" (reason + tailored offer)   ← skippable
++   │  accept offer ──► Offer confirmed screen (exit)
++   │  "Continue to cancel"
++   ▼
++Screen 2 — Review & confirm
++   │  [Cancel subscription]   [Keep my subscription]
++   ▼
++Screen 3 — Cancelled (confirmation + email receipt)
++```
++
++### Entry point — Settings → Subscription
++- The card shows the plan, price, next billing date, and three equal-weight actions: **Change plan**, **Pause**, **Cancel subscription**.
++- The help center article "How do I cancel?" and the in-app help search for "cancel" both deep-link to `/settings/subscription/cancel`.
++- Signed-out users who search for "cancel" go to login and then straight to that URL.
++
++### Screen 1 — "Before you go"
++- Heading: *"Sorry to see you go. Mind telling us why?"* (optional)
++- Reasons (single-select, all optional): Too expensive · Not watching enough · Missing content I want · Technical problems · Switching to another service · Other (free text)
++- After a reason is chosen, **one** offer appears inline:
++
++| Reason | Offer |
++|---|---|
++| Too expensive | Switch to Basic plan ($X/mo) **or** 50% off for 2 months |
++| Not watching enough | Pause for 1, 2, or 3 months (no charge; resumes on a chosen date) |
++| Missing content | Link to "coming soon" titles + 1 month at 50% off |
++| Technical problems | Link to support chat (optional; cancellation still continues) |
++| Switching / Other / no reason | No offer |
++
++- Buttons: **[Accept offer]** (secondary style) and **[Continue to cancel]** (primary style). The cancel path is never shown as a greyed-out text link.
++- The offer states its exact terms: price, duration, and what it renews to. Example: *"$7.49/mo for 2 months, then $14.99/mo. Cancel anytime."*
++
++### Screen 2 — Review & confirm
++- Summary:
++  - *"Your subscription will end on **Dec 29, 2026**. You won't be charged again."*
++  - *"You can keep watching until then."*
++  - *"Your profiles, watchlist, and history are saved for 10 months if you come back."*
++- **No checkboxes.** Nothing is pre-selected.
++- Buttons: **[Cancel subscription]** (primary, destructive style) · **[Keep my subscription]** (secondary)
++
++### Screen 3 — Cancelled
++- *"Your subscription is cancelled. Access ends Dec 29, 2026."*
++- Confirmation number, plus a **[Resume subscription]** button that works until the end date.
++- A confirmation email goes out right away with the same details. This is the user's proof of cancellation.
++
++## 4. Edge cases
++- **Billed through an app store (Apple/Google):** show where to cancel there, with a direct link. Don't show a dead end.
++- **On a promo or already-discounted plan:** skip the discount offer and show only the pause offer.
++- **Payment past due:** cancellation still works. Show any outstanding balance on Screen 2.
++- **Cancellation fails** (e.g., billing API error): show an error with a retry option. Don't show "cancelled" until the backend confirms it. Log the error and alert support.
++- **Accessibility:** fully keyboard-operable, visible focus states, the destructive button is labeled clearly in text (not color only), WCAG 2.2 AA contrast.
++
++## 5. Metrics
++
++| Metric | Why |
++|---|---|
++| Save rate by reason/offer | Shows which offers actually retain users |
++| Pause → resume rate | Shows whether pauses bring users back or just delay churn |
++| 30/90-day reactivation rate | Win-back from an easy, low-friction exit |
++| Support contacts mentioning "cancel" | Should fall compared with a hidden-cancel baseline |
++| Chargebacks and refund requests | Guardrail. Should be near zero for cancellation-related disputes |
++| Time-to-cancel (median) | Guardrail. Target under 60 seconds |
++
++Good A/B tests: offer type per reason, discount depth, and pause length.
++Not acceptable to test: hiding the cancel path, adding steps, or pre-selecting options.

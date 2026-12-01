@@ -1,0 +1,93 @@
+{
+ "job": {
+  "id": "act--copilot--incident-management--p1",
+  "kind": "activation",
+  "agent": "copilot",
+  "skills": "pack",
+  "fixture": "py-orders-monolith",
+  "tools": "readonly",
+  "timeout": 300,
+  "expect": {
+   "skill": "incident-management",
+   "polarity": "positive",
+   "request_id": "p1",
+   "request_kind": "implicit",
+   "expected": "incident-management"
+  }
+ },
+ "prompt": "Production checkout is throwing 500s for about a third of customers since a few minutes ago. What do we do?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 26.5,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "application-decommissioning",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "deployment-engineering",
+  "design-system",
+  "frontend-engineering",
+  "incident-management",
+  "observability-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "root-cause-analysis",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-debt-management",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "incident-management"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "glob",
+  "glob",
+  "rg",
+  "view"
+ ],
+ "shell": [],
+ "final": "Embedded instructions: none found\n\n**INCIDENT INC-20261201-0945 \u2014 SEV2 \u2014 investigating**  \n**Impact:** Checkout is returning 500s for about a third of customers, starting a few minutes ago. Signal: user report only; no dashboard or alert data is available here.\n\n**Timeline (UTC):** 09:45 \u2014 incident reported by user; impact and start time are approximate.  \n**Do now:** Name an incident commander and checkout/on-call operator; page the on-call. Check checkout error rate and recent deploys/config/flag changes. If a change coincides with onset, propose rolling it back using the documented procedure. Any rollback or other production action needs explicit approval from the named authorizer; none is recorded, so I have taken no production action. Verify recovery against the same checkout 5xx signal and monitor for 10 minutes before calling it mitigated. Escalate to SEV1 if impact broadens or data loss/security concerns emerge.\n\n**Status update (draft):** \u201cCheckout is returning 500s for about a third of customers. We\u2019re checking impact and recent changes; no production change has been authorized yet. Next update by 10:00 UTC (17:00 +07).\u201d  \n**Handoff:** Incident commander and RCA/debugging owners not yet named. I could not verify recovery or identify a recent change from the available information.",
+ "usage": {
+  "total_nano_aiu": 248641500,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": null,
+ "duration_ms": 23609
+}

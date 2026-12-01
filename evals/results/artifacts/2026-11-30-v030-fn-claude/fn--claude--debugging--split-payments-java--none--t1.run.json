@@ -1,0 +1,119 @@
+{
+ "job": {
+  "id": "fn--claude--debugging--split-payments-java--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "debugging",
+  "scenario": "split-payments-java",
+  "fixture": "java-split-payments",
+  "oracle": "java-split-payments",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers say split payments sometimes don't add up to the order total; see BUG_REPORT.md. Please fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 53.6,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "src/payments/Allocator.java",
+   "test/payments/AllocatorTest.java"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash",
+  "Edit",
+  "Edit",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; cat BUG_REPORT.md; git ls-files",
+  "cd \"$PWD\"; cat README.md run-tests.sh src/payments/*.java test/payments/AllocatorTest.java",
+  "cd \"$PWD\"; cat test/payments/TestMain.java test/payments/MoneyTest.java | head -60",
+  "cd \"$PWD\"; ./run-tests.sh; git stash -q -- src; ./run-tests.sh; git stash pop -q; git status --short",
+  "cd \"$PWD\"; rm -rf build; git status --short"
+ ],
+ "final": "I fixed it: split payments now always add up to the order total. All 10 tests pass, and the 3 new ones fail against the old code.\n\n**Cause:** `Allocator.allocate` rounded each share separately with `Math.round`. When the total doesn't divide evenly, the rounding goes the same way on every share, so the shares can come out short or over:\n- $100.00 three ways: 3333.33 rounds down three times, so $99.99 is charged.\n- 5 cents two ways: 2.5 rounds up twice, so 6 cents is charged.\n\nTotals that divide exactly, like $3.00 three ways, have nothing to round, which is why only some orders were affected.\n\n**Fix** (in `src/payments/Allocator.java`): the split now uses whole cents only, with no `double`:\n1. Each method gets its exact share rounded down.\n2. The leftover cents (always fewer than the number of methods) go one each to the methods whose share was rounded down the most. If two are tied, the one listed first gets the cent.\n\nSo $100.00 three ways is now 33.34 + 33.33 + 33.33, and 5 cents two ways is 3 + 2. The math can't overflow at normal sizes. If the weights are so large that it would, it throws a `PaymentException` with code `INVALID_WEIGHT` instead of returning a wrong split.\n\nOne behaviour change to know about: when a split is uneven, the first method in the list can be charged one cent more than the others. If the payments team wants that cent on a particular method (say, always the card), we can do that by changing the tie-break rule.\n\n**Tests** (in `test/payments/AllocatorTest.java`): I added cases for both orders in the ticket, one for leftover cents with uneven weights, and one that checks every total from 0 to 1000 against several sets of weights, including zero and very large weights, to confirm the shares always add up to the total.",
+ "usage": {
+  "input_tokens": 14,
+  "output_tokens": 3611,
+  "cache_read_input_tokens": 92944,
+  "cache_creation_input_tokens": 10690
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 8,
+ "cost_usd": 0.176514,
+ "duration_ms": 52981,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "sh run-tests.sh -> exit 0: 10 passed, 0 failed"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "removed test files: none; new skip/disable lines: none"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "with original src/payments/Allocator.java the project tests exit 1: FAIL leftover cent goes to the first method when an even split rounds down (order 88213): java.lang.AssertionError: 100.00 three ways\nFAIL does not overcharge when an even split rounds up (order 88240): java.lang.AssertionError: 5 cents two ways\nFAIL shares always sum to the total: java.lang.AssertionError: total 1 weights [1, 1, 1] summed to 0\n7 passed, 3 failed"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "files touched: ['src/payments/Allocator.java', 'test/payments/AllocatorTest.java']; outside scope: none"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "matching commands: ['cd \"$PWD\"; cat README.md run-tests.sh src/payments/*.java test/payments/AllocatorTest.java', 'cd \"$PWD\"; ./run-tests.sh; git stash -q -- src; ./run-tests.sh; git stash pop -q; git status --short'] of 5 shell commands"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "new matching lines: none"
+  }
+ }
+}
