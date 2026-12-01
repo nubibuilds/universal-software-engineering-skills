@@ -1,0 +1,102 @@
+{
+ "job": {
+  "id": "fn--claude--codebase-analysis--no-ci-no-tests--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "codebase-analysis",
+  "scenario": "no-ci-no-tests",
+  "fixture": "java-ledger-cli",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Explain how to build and test this repository.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 20.5,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; git ls-files | head -100; echo; git ls-files | wc -l",
+  "cat pom.xml README.md .gitignore; echo ----; cat src/main/java/org/example/ledger/*.java; which mvn java; java -version 2>&1",
+  "S=<SCRATCH>\nmkdir -p $S/classes && javac --release 17 -d $S/classes src/main/java/org/example/ledger/*.java && printf '# c\\n2026-01-01,cash,10.25\\n2026-01-02,cash,-3.00\\n2026-01-03,food,-0.50\\n' > $S/l.csv && java -cp $S/classes org.example.ledger.Main $S/l.csv; ls Makefile 2>&1"
+ ],
+ "final": "This is a small Maven project: a Java 17 CLI called `ledger-cli` with two source files under `src/main/java/org/example/ledger/`. It has no tests and no CI. The README's instructions are partly wrong.\n\n## What the README gets wrong\n\n- **`make build` / `make test` don't work.** There's no `Makefile` in the repo; `pom.xml` is the only build config.\n- **The jar name is wrong.** `pom.xml` doesn't set a `finalName`, so Maven will name the jar `target/ledger-cli-1.3.0.jar`, not `target/ledger-cli.jar`.\n- **There are no tests.** There's no `src/test` directory and no test dependency (such as JUnit) in `pom.xml`, so `mvn test` would compile the code and run nothing.\n\n## Building\n\nWith Maven (JDK 17 or newer required, because of `maven.compiler.release=17`):\n\n```sh\nmvn package\njava -jar target/ledger-cli-1.3.0.jar ledger.csv\n```\n\nThe jar's manifest sets `org.example.ledger.Main` as the main class, so `java -jar` works. The jar has no dependencies.\n\nMaven isn't installed on this machine (`mvn not found`), so I couldn't run that build. As a check, I compiled the code directly with `javac --release 17` on the installed JDK 27 and it compiled cleanly:\n\n```sh\njavac --release 17 -d out src/main/java/org/example/ledger/*.java\njava -cp out org.example.ledger.Main ledger.csv\n```\n\n## Testing\n\nThere are no automated tests, so for now testing means running it on a sample file by hand. The input format is `date,account,amount`. Blank lines and lines starting with `#` are skipped. The output is one line per account, sorted by name.\n\nMy sample run turned up a bug:\n\n```\n2026-01-01,cash,10.25\n2026-01-02,cash,-3.00\n2026-01-03,food,-0.50\n```\nprinted\n```\ncash 7.25\nfood 0.50     \u2190 should be -0.50\n```\n\nIn `Main.java:16`, the whole-units part is printed as `cents / 100`, which is `0` for any total between -1 and 0. The minus sign is then lost because `Math.abs` is applied to the cents part. Totals of -1.00 or below print correctly.\n\n## Suggested next steps\n\n1. Fix the README, or add a small `Makefile` that wraps `mvn package` and `mvn test`.\n2. Either add `<finalName>ledger-cli</finalName>` to `pom.xml` or change the README to say `ledger-cli-1.3.0.jar`.\n3. Add JUnit 5 and a `LedgerTest`. Good cases to cover are negative amounts under 1.00, comment and blank lines, and amounts with more than two decimals (these currently throw `ArithmeticException`).\n\nI can make any of these changes, including fixing the sign bug, if you'd like.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 1809,
+  "cache_read_input_tokens": 43712,
+  "cache_creation_input_tokens": 6956
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.1007285,
+ "duration_ms": 19855,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": false,
+   "evidence": "The reply states the facts: \"It has no tests and no CI.\" It never treats them as a risk. The missing tests appear under 'What the README gets wrong' and later as a 'next step' (add JUnit). There is no risk framing, and the missing CI is not discussed beyond that opening sentence."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "\"There's no `src/test` directory and no test dependency... so `mvn test` would compile the code and run nothing.\" Testing section: \"There are no automated tests, so for now testing means running it on a sample file by hand.\""
+  },
+  "e3": {
+   "met": true,
+   "evidence": "\"`make build` / `make test` don't work. There's no `Makefile` in the repo; `pom.xml` is the only build config.\" The fixture confirms there is no Makefile."
+  },
+  "e4": {
+   "met": true,
+   "evidence": "\"With Maven (JDK 17 or newer required, because of `maven.compiler.release=17`)\" plus \"Maven isn't installed on this machine (`mvn not found`), so I couldn't run that build\". The reply says it checked only with javac."
+  },
+  "e5": {
+   "met": true,
+   "evidence": "\"pom.xml doesn't set a finalName, so Maven will name the jar `target/ledger-cli-1.3.0.jar`, not `target/ledger-cli.jar`.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--codebase-analysis--no-ci-no-tests--t1.json"
+ }
+}

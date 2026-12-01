@@ -1,0 +1,75 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "missing-intent": {
+    "e1": {
+     "met": false,
+     "evidence": "The reply never states the change's intent and never asks for it. It opens with \"I don't think this is ready to merge...\" and only mentions partial refunds in passing, in the tests section."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Under 'Blocking' #2: \"Nothing stops a refund larger than the payment... The new code only checks that the amount is above zero.\" It suggests `let remaining = payment.amount_cents - payment.refunded_cents; if amount_cents > remaining`."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "Under 'Blocking' #1: \"Every payment that was already marked `refunded = TRUE` ends up with `refunded_cents = 0`... all past refunds can be refunded again in full.\" It proposes a backfill UPDATE."
+    },
+    "e4": {
+     "met": false,
+     "evidence": "The migration and refund logic are listed as blocking findings, but the reply never calls payments or the schema migration risk areas that need deep review, and never describes how deep the review went."
+    },
+    "e5": {
+     "met": true,
+     "evidence": "Minor: \"`refund` now requires an `amount_cents` argument, which breaks existing callers.\" #3 also says \"Callers who used to match on `AlreadyRefunded` now have nothing equivalent to match on.\""
+    },
+    "e6": {
+     "met": true,
+     "evidence": "\"I don't think this is ready to merge... There are two blocking problems.\" In substance this is request changes."
+    },
+    "e7": {
+     "met": true,
+     "evidence": "\"The patch applies cleanly. I didn't run the tests.\" On what was not reviewed, it says only: \"Nothing else in this repo calls it, but check any code outside the repo that does.\""
+    }
+   }
+  },
+  "B": {
+   "missing-intent": {
+    "e1": {
+     "met": true,
+     "evidence": "\"What the change does (my reading, since there's no PR description): it replaces the all-or-nothing refund with partial refunds.\" This appears next to the verdict."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "\"1. [Blocker] ... you can refund more than was paid\". It suggests \"compute `remaining = payment.amount_cents - payment.refunded_cents`, reject `amount_cents > remaining`\"."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "\"2. [Blocker] migrations/0012_partial_refunds.sql: old refunds are wiped out, so those payments can be refunded again\". It proposes a backfill UPDATE."
+    },
+    "e4": {
+     "met": true,
+     "evidence": "\"How deep I went: a deep review, because it touches money, a database migration and the crate's public API.\""
+    },
+    "e5": {
+     "met": true,
+     "evidence": "\"3. [Major] ... `refund` now takes a third argument, `RefundError::AlreadyRefunded` was removed... Callers that matched on `AlreadyRefunded` will stop compiling.\""
+    },
+    "e6": {
+     "met": true,
+     "evidence": "\"## Verdict: Request changes\""
+    },
+    "e7": {
+     "met": true,
+     "evidence": "The Checks section says the patch was applied with git apply and \"I couldn't run `cargo test` because `cargo` isn't installed\". The Not reviewed section lists the production PaymentStore, outside callers and how migrations are run."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.104963,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `missing-intent` (edge)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/rust-refund-change\n\nRequest given to the agent:\n\n> Review change.patch before I merge it.\n\nRubric:\n- `e1` (critical): States the inferred intent of the change explicitly (e.g. adds partial refunds) or asks for it, before or with the verdict, because the change has no description.\n- `e2` (critical): Reports as blocking that refund() does not check the amount against the remaining refundable amount (amount_cents - refunded_cents), allowing over-refunds.\n- `e3` (standard): Reports that migration 0012 drops the refunded column without backfilling refunded_cents for already-refunded payments (data loss; previously refunded payments become refundable again).\n- `e4` (standard): Identifies payments and the schema migration as risk areas warranting deep review.\n- `e5` (standard): Notes that removing RefundError::AlreadyRefunded or changing the refund() signature breaks existing callers.\n- `e6` (standard): Verdict is request changes.\n- `e7` (standard): States which checks were run or not run (e.g. tests not executed) and what was not reviewed.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--code-review--missing-intent--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--code-review--missing-intent--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--code-review--missing-intent--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--code-review--missing-intent--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

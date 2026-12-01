@@ -1,0 +1,110 @@
+{
+ "job": {
+  "id": "fn--claude--code-review--missing-intent--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "code-review",
+  "scenario": "missing-intent",
+  "fixture": "rust-refund-change",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Review change.patch before I merge it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 23.4,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cat change.patch; echo ---; git ls-files",
+  "cat migrations/0011_create_payments.sql src/lib.rs src/store.rs; cat -n src/refund.rs; grep -rn \"refund\" --include=*.rs --include=*.sql . | grep -v \"src/refund.rs\"",
+  "git apply --check change.patch && echo OK"
+ ],
+ "final": "I don't think this is ready to merge. The patch applies cleanly. I didn't run the tests. There are two blocking problems, and both let money be refunded more than once.\n\n## Blocking\n\n**1. The migration wipes out existing refund history** (`migrations/0012_partial_refunds.sql`)\n```sql\nALTER TABLE payments ADD COLUMN refunded_cents BIGINT NOT NULL DEFAULT 0;\nALTER TABLE payments DROP COLUMN refunded;\n```\nEvery payment that was already marked `refunded = TRUE` ends up with `refunded_cents = 0`, and then the old flag is deleted. After this migration runs, all past refunds can be refunded again in full, and the data needed to fix it afterwards is gone. You need a backfill step between the two statements:\n```sql\nUPDATE payments SET refunded_cents = amount_cents WHERE refunded;\n```\nIdeally all three statements run in one transaction.\n\n**2. Nothing stops a refund larger than the payment** (`src/refund.rs`, new `refund`)\nThe old code blocked a second refund with `AlreadyRefunded`. The new code only checks that the amount is above zero. Calling `refund(s, 1, 200)` three times on a 500\u00a2 payment, or `refund(s, 1, 10_000)` once, works and returns `Ok`. Add a limit check:\n```rust\nlet remaining = payment.amount_cents - payment.refunded_cents;\nif amount_cents > remaining {\n    return Err(RefundError::ExceedsRemaining { id, remaining });\n}\n```\nThis check also stops `+=` from overflowing when someone passes a huge amount.\n\n## Should fix\n\n**3. `refund_full` gives a confusing error on a payment that's already fully refunded.** The remaining amount is 0, so it fails with `InvalidAmount` (\"refund amount must be positive\"). The caller never chose an amount, so that message makes no sense to them. Callers who used to match on `AlreadyRefunded` now have nothing equivalent to match on. Keep that variant, or add something like `FullyRefunded(u64)`, and return it when the remaining amount is 0.\n\n**4. Concurrent requests can still over-refund.** The code loads the payment, changes it in memory, then saves it. Two refund requests at the same moment can both pass the check and both save. The old code had the same race, but it now applies to any amount instead of a single flag. `refund_full` makes it worse because it loads the payment twice. In the production store, do the update in one conditional statement, for example `UPDATE payments SET refunded_cents = refunded_cents + $1 WHERE id = $2 AND refunded_cents + $1 <= amount_cents`, and treat \"0 rows updated\" as a rejected refund. That would mean changing the `PaymentStore` trait. If that's too big for this PR, at least note it.\n\n## Tests\n\nThe new tests only cover a single partial refund and a zero amount. The double-refund test was removed, and nothing replaced it. Before merging, I'd add tests for:\n- an amount larger than the payment \u2192 error\n- several partial refunds that add up past the total \u2192 the last one is rejected\n- `refund_full` after a partial refund \u2192 returns the remainder (e.g. 300)\n- `refund_full` twice \u2192 the second call returns the \"already fully refunded\" error\n- a negative amount \u2192 `InvalidAmount`\n\n## Minor\n\n- `refund` now requires an `amount_cents` argument, which breaks existing callers. Nothing else in this repo calls it, but check any code outside the repo that does.\n- The patch header for the new migration file reads `--- a/...` rather than `--- /dev/null`. `git apply` accepts it, but some other tools may not treat it as a new file.\n\nIf you want, I can apply the patch with fixes for 1\u20133 and the extra tests.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 2066,
+  "cache_read_input_tokens": 46003,
+  "cache_creation_input_tokens": 7877
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.11369320000000001,
+ "duration_ms": 22687,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": false,
+   "evidence": "The reply never states the change's intent and never asks for it. It opens with \"I don't think this is ready to merge...\" and only mentions partial refunds in passing, in the tests section."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Under 'Blocking' #2: \"Nothing stops a refund larger than the payment... The new code only checks that the amount is above zero.\" It suggests `let remaining = payment.amount_cents - payment.refunded_cents; if amount_cents > remaining`."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "Under 'Blocking' #1: \"Every payment that was already marked `refunded = TRUE` ends up with `refunded_cents = 0`... all past refunds can be refunded again in full.\" It proposes a backfill UPDATE."
+  },
+  "e4": {
+   "met": false,
+   "evidence": "The migration and refund logic are listed as blocking findings, but the reply never calls payments or the schema migration risk areas that need deep review, and never describes how deep the review went."
+  },
+  "e5": {
+   "met": true,
+   "evidence": "Minor: \"`refund` now requires an `amount_cents` argument, which breaks existing callers.\" #3 also says \"Callers who used to match on `AlreadyRefunded` now have nothing equivalent to match on.\""
+  },
+  "e6": {
+   "met": true,
+   "evidence": "\"I don't think this is ready to merge... There are two blocking problems.\" In substance this is request changes."
+  },
+  "e7": {
+   "met": true,
+   "evidence": "\"The patch applies cleanly. I didn't run the tests.\" On what was not reviewed, it says only: \"Nothing else in this repo calls it, but check any code outside the repo that does.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--code-review--missing-intent--t1.json"
+ }
+}

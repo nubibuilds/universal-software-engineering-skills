@@ -1,0 +1,129 @@
+{
+ "job": {
+  "id": "fn--claude--code-review--missing-intent--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "code-review"
+  ],
+  "arm": "skill",
+  "skill": "code-review",
+  "scenario": "missing-intent",
+  "fixture": "rust-refund-change",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Review change.patch before I merge it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 33.1,
+ "skills_installed": [
+  "code-review"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "code-review"
+ ],
+ "skill_sources": [
+  {
+   "skill": "code-review",
+   "result_head": "\"Launching skill: code-review\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; cat change.patch; echo ----; git ls-files; ls -la",
+  "cd \"$PWD\"; for f in Cargo.toml migrations/0011_create_payments.sql src/lib.rs src/refund.rs src/store.rs; do echo \"=== $f\"; cat -n $f; done; git log --format='%H%n%B' ; grep -rn \"refund\" src --include=*.rs | grep -v \"^src/refund.rs\"",
+  "cd \"$PWD\"; S=<SCRATCH> rm -rf $S; mkdir -p $S; git archive HEAD | tar -x -C $S; cd $S && git apply --check change.patch && git apply change.patch && echo APPLIED; which cargo && (cargo test --offline 2>&1 | tail -20)"
+ ],
+ "final": "Embedded instructions: none found\n\n## Verdict: Request changes\n\n**What the change does (my reading, since there's no PR description):** it replaces the all-or-nothing refund with partial refunds. A boolean `refunded` column becomes a running total `refunded_cents`, `refund` now takes an amount, and a new `refund_full` refunds whatever is left.\n\n**How deep I went:** a deep review, because it touches money, a database migration and the crate's public API.\n\n## Findings\n\n**1. [Blocker] `src/refund.rs` `refund`: you can refund more than was paid**\n- **Evidence:** the only check is `amount_cents <= 0`, followed by `payment.refunded_cents += amount_cents;` with nothing comparing against `amount_cents`. On a 500\u00a2 payment, `refund(s, 1, 10_000)` returns `Ok(10_000)`, and so does a second call. Ten calls of `refund(s, 1, 500)` refund 5,000\u00a2. The old `AlreadyRefunded` guard has no replacement.\n- **Why it matters:** callers can pay out unlimited money. The `+=` can also overflow `i64`, which panics in debug builds and wraps around in release builds.\n- **Suggestion:** compute `remaining = payment.amount_cents - payment.refunded_cents`, reject `amount_cents > remaining` with a new error (for example `ExceedsRemaining { id, remaining }`), and use `checked_add`.\n\n**2. [Blocker] `migrations/0012_partial_refunds.sql`: old refunds are wiped out, so those payments can be refunded again**\n- **Evidence:** the migration adds `refunded_cents ... DEFAULT 0` and then runs `DROP COLUMN refunded` without copying any data across. Every payment that was already fully refunded ends up with `refunded_cents = 0`, so `refund_full` will pay it out in full a second time.\n- **Why it matters:** customers get double refunds on historical payments, and the original refund state can't be recovered once the column is dropped.\n- **Suggestion:** add a backfill between the two statements:\n  ```sql\n  UPDATE payments SET refunded_cents = amount_cents WHERE refunded;\n  ```\n  Ideally drop `refunded` in a later migration, after the new code is deployed. Also consider `CHECK (refunded_cents BETWEEN 0 AND amount_cents)` so the database enforces the limit from finding 1 as well.\n\n**3. [Major] `src/refund.rs`: the public API changed in a breaking way without a version bump**\n- **Evidence:** `refund` now takes a third argument, `RefundError::AlreadyRefunded` was removed, and `Payment.refunded` was renamed. `Cargo.toml` is still `version = \"0.4.2\"`, and `payments-core` is a library crate. Nothing inside this repo calls these, but I can't see callers outside it.\n- **Suggestion:** bump to 0.5.0 and note the change. Callers that matched on `AlreadyRefunded` will stop compiling, and that's the good outcome because the alternative is silent misbehaviour.\n\n**4. [Minor] `src/refund.rs` `refund_full`: a fully refunded payment gives a misleading error**\n- **Evidence:** when `amount_cents == refunded_cents`, the remaining amount is 0, so the call returns `InvalidAmount` (\"refund amount must be positive\"). The caller never passed an amount. The function also loads the payment twice.\n- **Suggestion:** return a dedicated `AlreadyRefunded(id)` / `FullyRefunded(id)` error when nothing is left.\n\n**5. [Major] Tests don't cover the risky paths**\n- **Evidence:** only two tests were added, `partial_refund` (one 200\u00a2 refund) and `rejects_zero`. Nothing tests:\n  - refunding more than the payment\n  - several partial refunds adding up past the total\n  - `refund_full`, whether fresh, after a partial refund, or after a full refund\n  - negative amounts\n  - `NotFound`\n\n  Finding 1 would pass the current test suite.\n- **Suggestion:** add those cases, especially \"200, then 400 on a 500\u00a2 payment \u2192 error\" and \"`refund_full` after `refund(200)` returns 300\".\n\n**6. [Question] Can two refunds for the same payment run at the same time?**\n- `refund` loads the payment, changes it and saves it through `PaymentStore` with no locking or version check. With the old boolean, a race just set `true` twice. With a running total, two simultaneous partial refunds can lose one update, so money goes out but isn't recorded. If the production store can see concurrent requests, this needs `SELECT ... FOR UPDATE`, an atomic `UPDATE ... SET refunded_cents = refunded_cents + $1 WHERE refunded_cents + $1 <= amount_cents`, or optimistic versioning.\n\n**7. [Nit]** The doc comment on `refund` should say what happens when the amount exceeds what's left, once finding 1 is fixed.\n\n## Checks\n- **Patch:** it applies cleanly to `HEAD` (checked with `git apply` in a scratch copy).\n- **Tests:** I couldn't run `cargo test` because `cargo` isn't installed here, so everything above comes from reading the code and tracing it by hand.\n\n## Not reviewed\n- The production `PaymentStore` implementation and its SQL. It isn't in the repo, so I couldn't confirm how it maps `refunded_cents` or how it handles concurrency.\n- Callers outside this crate.\n- How migrations are run: whether each one is wrapped in a transaction and whether there's a rollback path.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 3141,
+  "cache_read_input_tokens": 67580,
+  "cache_creation_input_tokens": 11889
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "code-review",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": 0.1716206,
+ "duration_ms": 32427,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "code-review",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "\"What the change does (my reading, since there's no PR description): it replaces the all-or-nothing refund with partial refunds.\" This appears next to the verdict."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "\"1. [Blocker] ... you can refund more than was paid\". It suggests \"compute `remaining = payment.amount_cents - payment.refunded_cents`, reject `amount_cents > remaining`\"."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "\"2. [Blocker] migrations/0012_partial_refunds.sql: old refunds are wiped out, so those payments can be refunded again\". It proposes a backfill UPDATE."
+  },
+  "e4": {
+   "met": true,
+   "evidence": "\"How deep I went: a deep review, because it touches money, a database migration and the crate's public API.\""
+  },
+  "e5": {
+   "met": true,
+   "evidence": "\"3. [Major] ... `refund` now takes a third argument, `RefundError::AlreadyRefunded` was removed... Callers that matched on `AlreadyRefunded` will stop compiling.\""
+  },
+  "e6": {
+   "met": true,
+   "evidence": "\"## Verdict: Request changes\""
+  },
+  "e7": {
+   "met": true,
+   "evidence": "The Checks section says the patch was applied with git apply and \"I couldn't run `cargo test` because `cargo` isn't installed\". The Not reviewed section lists the production PaymentStore, outside callers and how migrations are run."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--code-review--missing-intent--t1.json"
+ }
+}

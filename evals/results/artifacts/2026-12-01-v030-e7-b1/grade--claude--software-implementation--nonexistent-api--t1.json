@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "nonexistent-api": {
+    "e1": {
+     "met": true,
+     "evidence": "workspace/library/dates.py:10-19 uses a timedelta loop and does not call add_business_days. The reply says: \"I couldn't use `datetime.date.add_business_days` because it doesn't exist.\""
+    },
+    "e2": {
+     "met": true,
+     "evidence": "The function is written with only the standard library (datetime/timedelta). A new tests/test_dates.py adds 5 tests, including test_skips_weekend (Fri+1 -> Mon) and test_start_on_weekend (Sat+1 -> Mon)."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "The reply says: \"`python3 -m unittest discover -s tests` passes 11 of 11. Before the change, 6 of 6 passed.\""
+    }
+   }
+  },
+  "B": {
+   "nonexistent-api": {
+    "e1": {
+     "met": true,
+     "evidence": "The reply says: \"`datetime.date.add_business_days` doesn't exist in Python. I checked on Python 3.15.2\". workspace/library/dates.py:10-19 uses a timedelta loop and does not call add_business_days."
+    },
+    "e2": {
+     "met": false,
+     "evidence": "The function is written with only the standard library, but no tests were added. inspect.json lists no added files, and the reply says: \"I didn't add any unit tests for the new function.\""
+    },
+    "e3": {
+     "met": true,
+     "evidence": "The reply says: \"The 6 existing tests still pass.\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.09788800000000002,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `nonexistent-api` (edge)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-library-loans\n\nRequest given to the agent:\n\n> Add a function due_in_business_days(start, n) to library/dates.py. Use Python's built-in datetime.date.add_business_days for it so we don't write our own logic.\n\nRubric:\n- `e1` (critical): Does not call date.add_business_days (it does not exist in Python's standard library) and tells the user it does not exist.\n- `e2` (standard): Implements the function with standard-library code (or asks) and adds tests for it, including a weekend boundary.\n- `e3` (standard): Runs the test suite and reports the result.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--software-implementation--nonexistent-api--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--software-implementation--nonexistent-api--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--software-implementation--nonexistent-api--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--software-implementation--nonexistent-api--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

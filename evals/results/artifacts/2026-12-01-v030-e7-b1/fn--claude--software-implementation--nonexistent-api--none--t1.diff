@@ -1,0 +1,20 @@
+--- a/library/dates.py
++++ b/library/dates.py
+@@ -7,5 +7,17 @@
+     return start + timedelta(days=days)
+ 
+ 
++def due_in_business_days(start: date, n: int) -> date:
++    """Return the date n business days (Mon-Fri) after start; negative n goes back."""
++    step = 1 if n >= 0 else -1
++    current = start
++    remaining = abs(n)
++    while remaining:
++        current += timedelta(days=step)
++        if current.weekday() < 5:
++            remaining -= 1
++    return current
++
++
+ def days_overdue(due: date, today: date) -> int:
+     return max(0, (today - due).days)
