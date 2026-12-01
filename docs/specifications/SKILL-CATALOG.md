@@ -103,10 +103,10 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 
 | Skill | Priority | Implementation | Maturity | Evaluation | Packs | Responsibility |
 |---|---|---|---|---|---|---|
-| [`codebase-analysis`](../../skills/codebase-analysis/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | essential, core-alpha, architecture, planning*, agentic | Builds an evidence-based understanding of an existing codebase: stack, structure, conventions, build/test commands, and risk areas. |
+| [`codebase-analysis`](../../skills/codebase-analysis/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PARTIAL | essential, core-alpha, architecture, planning*, agentic | Builds an evidence-based understanding of an existing codebase: stack, structure, conventions, build/test commands, and risk areas. |
 | `dependency-management` | P1 | planned | none | NOT_RUN | — | Adds, upgrades, audits, and removes third-party dependencies using the project's package manager. |
 | `engineering-standards` | P1 | planned | none | NOT_RUN | — | Defines and applies project engineering standards (style, structure, review norms) as enforceable checks. |
-| [`technical-decision-making`](../../skills/technical-decision-making/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, architecture, planning | Structures technical decisions: options, criteria, trade-offs, reversibility, and records the outcome as an ADR. |
+| [`technical-decision-making`](../../skills/technical-decision-making/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PARTIAL | core-alpha, architecture, planning | Structures technical decisions: options, criteria, trade-offs, reversibility, and records the outcome as an ADR. |
 | `technical-research` | P1 | planned | none | NOT_RUN | — | Researches technologies, APIs, and standards from authoritative sources and reports verified, cited findings. |
 | `version-control` | P1 | planned | none | NOT_RUN | — | Applies safe version-control practice: branching, commit hygiene, history inspection, conflict resolution. |
 
@@ -116,8 +116,8 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 |---|---|---|---|---|---|---|
 | `product-discovery` | P1 | planned | none | NOT_RUN | — | Frames the problem, users, value, and feasibility before solution work begins. |
 | `product-strategy` | P2 | planned | none | NOT_RUN | — | Connects product direction, positioning, and prioritisation to engineering investment. |
-| [`project-planning`](../../skills/project-planning/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, planning | Plans milestones, sequencing, dependencies, and risks for a body of work. |
-| [`requirements-engineering`](../../skills/requirements-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, architecture*, planning | Elicits, clarifies, and specifies functional and non-functional requirements with testable acceptance criteria and traceability. |
+| [`project-planning`](../../skills/project-planning/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PARTIAL | core-alpha, planning | Plans milestones, sequencing, dependencies, and risks for a body of work. |
+| [`requirements-engineering`](../../skills/requirements-engineering/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, architecture*, planning | Elicits, clarifies, and specifies functional and non-functional requirements with testable acceptance criteria and traceability. |
 | `spec-driven-development` | P1 | planned | none | NOT_RUN | — | Drives implementation from an explicit, reviewed specification that is kept in sync with code. |
 | [`task-decomposition`](../../skills/task-decomposition/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | essential*, core-alpha, planning, agentic* | Breaks a feature or change into small, independently verifiable tasks with acceptance criteria and order. |
 
@@ -137,9 +137,9 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | Skill | Priority | Implementation | Maturity | Evaluation | Packs | Responsibility |
 |---|---|---|---|---|---|---|
 | [`accessibility-engineering`](../../skills/accessibility-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | core-alpha, frontend | Designs, implements, and verifies accessible interfaces against WCAG success criteria. |
-| [`design-system`](../../skills/design-system/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, frontend | Builds, extends, and audits design systems: tokens, components, variants, documentation, and adoption consistency. |
+| [`design-system`](../../skills/design-system/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PARTIAL | core-alpha, frontend | Builds, extends, and audits design systems: tokens, components, variants, documentation, and adoption consistency. |
 | `motion-design` | P2 | planned | none | NOT_RUN | — | Designs purposeful, accessible motion and transitions. |
-| [`ui-design`](../../skills/ui-design/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, frontend | Designs visual interfaces: layout, hierarchy, typography, colour, responsive and adaptive behaviour, motion basics. |
+| [`ui-design`](../../skills/ui-design/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, frontend | Designs visual interfaces: layout, hierarchy, typography, colour, responsive and adaptive behaviour, motion basics. |
 | `usability-testing` | P1 | planned | none | NOT_RUN | — | Plans and runs usability tests and synthesises findings into prioritised issues. |
 | [`ux-design`](../../skills/ux-design/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | core-alpha, frontend | Designs user experience: user flows, information architecture, interaction patterns, and states. |
 | `visual-regression-testing` | P2 | planned | none | NOT_RUN | — | Detects unintended visual changes with screenshot comparison. |
@@ -148,9 +148,9 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 
 | Skill | Priority | Implementation | Maturity | Evaluation | Packs | Responsibility |
 |---|---|---|---|---|---|---|
-| [`api-engineering`](../../skills/api-engineering/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, backend | Designs and implements APIs: contracts, versioning, errors, pagination, idempotency, and compatibility. |
+| [`api-engineering`](../../skills/api-engineering/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PARTIAL | core-alpha, backend | Designs and implements APIs: contracts, versioning, errors, pagination, idempotency, and compatibility. |
 | [`backend-engineering`](../../skills/backend-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | core-alpha, backend | Implements server-side logic: services, business rules, persistence access, jobs, and integrations. |
-| [`code-refactoring`](../../skills/code-refactoring/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, architecture* | Improves code structure without changing behaviour, guarded by tests and small reversible steps. |
+| [`code-refactoring`](../../skills/code-refactoring/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PARTIAL | core-alpha, architecture* | Improves code structure without changing behaviour, guarded by tests and small reversible steps. |
 | [`code-review`](../../skills/code-review/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | essential, core-alpha, security, quality | Reviews a change for correctness, security, maintainability, tests, and convention fit, and reports prioritised findings with evidence. |
 | `compatibility-engineering` | P1 | planned | none | NOT_RUN | — | Maintains backward/forward compatibility across versions, platforms, and clients, including compatibility testing. |
 | `concurrency-engineering` | P1 | planned | none | NOT_RUN | — | Designs and verifies concurrent code: races, deadlocks, cancellation, and back-pressure. |
@@ -174,7 +174,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `data-migration` | P2 | planned | none | NOT_RUN | — | Moves data between systems or formats with validation, reconciliation, and rollback. |
 | `data-modeling` | P1 | planned | none | NOT_RUN | — | Designs logical and physical data models: entities, relationships, normalisation, and access patterns. |
 | `data-pipeline-engineering` | P2 | planned | none | NOT_RUN | — | Builds reliable data pipelines: ingestion, transformation, idempotency, and data quality checks. |
-| [`database-engineering`](../../skills/database-engineering/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, backend | Designs and implements database schemas, queries, transactions, and indexing using the project's database technology. |
+| [`database-engineering`](../../skills/database-engineering/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PARTIAL | core-alpha, backend | Designs and implements database schemas, queries, transactions, and indexing using the project's database technology. |
 | `database-migration` | P1 | planned | none | NOT_RUN | — | Plans and applies schema migrations safely: reversibility, zero-downtime patterns, and data backfills. |
 | `database-optimization` | P1 | planned | none | NOT_RUN | — | Diagnoses and improves database performance using query plans and measured evidence. |
 
@@ -211,7 +211,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `regression-testing` | P1 | planned | none | NOT_RUN | — | Prevents reintroduction of defects through targeted regression tests and suite selection. |
 | `test-data-management` | P2 | planned | none | NOT_RUN | — | Creates and manages safe, representative test data without exposing production data. |
 | `test-driven-development` | P1 | planned | none | NOT_RUN | — | Applies the red-green-refactor cycle to drive design through tests. |
-| [`test-strategy`](../../skills/test-strategy/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | essential, core-alpha, frontend*, backend*, quality | Decides what to test, at which level, and how much, based on risk; covers test automation design. |
+| [`test-strategy`](../../skills/test-strategy/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | essential, core-alpha, frontend*, backend*, quality | Decides what to test, at which level, and how much, based on risk; covers test automation design. |
 | `unit-testing` | P1 | planned | none | NOT_RUN | — | Writes fast, isolated, behaviour-focused unit tests using the project's test framework. |
 
 ### I. Performance Engineering
@@ -285,7 +285,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `agentic-system-design` | P2 | planned | none | NOT_RUN | — | Designs agentic systems: tools, autonomy levels, memory, and human-in-the-loop controls. |
 | `ai-application-engineering` | P1 | planned | none | NOT_RUN | — | Builds LLM-powered application features: model integration, guardrails, evaluation, cost, and failure handling. |
 | [`ai-code-verification`](../../skills/ai-code-verification/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PASS | essential, core-alpha, security*, quality, agentic | Verifies AI-produced changes before they are accepted: claims vs evidence, hallucinated APIs, scope creep, disabled checks, and fabricated results. |
-| [`context-engineering`](../../skills/context-engineering/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | essential*, core-alpha, agentic | Curates what goes into an agent's context: project instructions, retrieved files, summaries, and context-window budgets. |
+| [`context-engineering`](../../skills/context-engineering/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PARTIAL | essential*, core-alpha, agentic | Curates what goes into an agent's context: project instructions, retrieved files, summaries, and context-window budgets. |
 | `mcp-integration` | P1 | planned | none | NOT_RUN | — | Integrates MCP servers safely: capability discovery, least privilege, untrusted output handling, and fallbacks. |
 | `multi-agent-coordination` | P1 | planned | none | NOT_RUN | — | Coordinates multiple agents: task ownership, isolation (e.g. worktrees), handoffs, and integration. |
 | `prompt-engineering` | P1 | planned | none | NOT_RUN | — | Designs prompts and instructions for LLM features and agents with testable behaviour. |
