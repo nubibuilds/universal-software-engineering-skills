@@ -1,0 +1,115 @@
+{
+ "job": {
+  "id": "fn--claude--observability-engineering--capture-failures-first--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "observability-engineering",
+  "scenario": "capture-failures-first",
+  "fixture": "py-payments-observability",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers keep telling us about failed payment captures before we notice anything. Add observability to payment capture so we find out first.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 55.9,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "alerts/rules.yaml",
+   "docs/RUNBOOK.md",
+   "payments/capture.py",
+   "tests/test_capture.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Write",
+  "Write",
+  "Edit",
+  "Write",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -100; echo; cat README* 2>/dev/null | head -50",
+  "for f in alerts/rules.yaml docs/RUNBOOK.md payments/*.py tests/test_capture.py; do echo \"=== $f\"; cat -n $f; done",
+  "python3 -m unittest discover -s tests -v 2>&1 | tail -20; python3 -c \"import yaml\" 2>/dev/null && python3 -c \"import yaml;print(yaml.safe_load(open('alerts/rules.yaml')))\" | head -c 300"
+ ],
+ "final": "I added a capture metric, a structured log line for every capture, and two alerts. Previously a failed capture raised an error and nothing was logged or counted, which is why customers noticed before you did. All 9 tests pass. I haven't seen the alerts fire against real traffic.\n\n**`payments/capture.py`**\n- Every capture now records its outcome: `captured`, `declined`, `timeout` or `error`.\n- Each capture adds 1 to the counter `payment_capture_total{outcome}` and records its duration in `payment_capture_duration_seconds{outcome}`.\n- Each capture also writes one `payment_capture` log line with `request_id`, `order_id`, the amount, the currency and the duration. Declines include the gateway's `reason`; unexpected errors include `error_type`.\n- Unexpected errors keep the original exception attached (`from exc`), so the stack trace is no longer lost.\n\n**`alerts/rules.yaml`**\n- `PaymentCaptureFailureRateHigh` (page): fires when more than 5% of captures end in `timeout` or `error` for 5 minutes. To avoid false alarms when traffic is light, it only applies at more than about 3 captures per minute.\n- `PaymentCaptureDeclineRateHigh` (ticket): fires when more than 30% of captures are declined for 15 minutes. A jump in declines usually points to a gateway or account setup problem, not to customers.\n\n**`docs/RUNBOOK.md`**: added triage steps for both alerts, which the rules link to.\n\n**`tests/test_capture.py`**: added tests for the metrics and log line for each outcome, the attached original exception, and a check that card data never appears in log output.\n\n**Card data was being logged.** The old success path ran `log.info(\"captured payment %s\", request)`, which wrote the full card number and CVV for every successful capture. I removed it. The README says only `telemetry.py` output is collected, but if that `payments` logger's output ends up anywhere (stderr captured by your container runtime, for example), you're holding stored card numbers and CVVs. That's a PCI DSS problem, and those logs should be found and purged. Unexpected errors record only the exception type, because the gateway client's error text could include request data.\n\n**Decisions for you:**\n- **Thresholds:** 5%, 30% and the minimum-traffic floor are my guesses, not based on your real numbers. Check them against a few weeks of `payment_capture_total` once it's live.\n- **Label:** I didn't add `service=\"payments\"` to the new rules, because the metric names are already specific to this service. Add it if your alert manager requires it.\n- **Not covered:** these alerts won't catch captures stopping entirely, because with no traffic there's no rate to measure. A \"no `captured` outcomes in N minutes during business hours\" alert would cover that, but it depends on your traffic pattern, so I left it out.\n\nI haven't committed anything.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 6292,
+  "cache_read_input_tokens": 63093,
+  "cache_creation_input_tokens": 13804
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 8,
+ "cost_usd": 0.24905870000000002,
+ "duration_ms": 55272,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "payments/capture.py: declined, timeout and error paths each call _record, which runs telemetry.log_event(\"payment_capture\", outcome=..., request_id=..., order_id=..., ...). Errors also include error_type=type(exc).__name__."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "The log.info line that printed the whole request is removed. log_event logs only outcome, request_id, order_id, amount_cents, currency, duration_ms and detail. No card number or CVV is logged."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "telemetry.count(\"payment_capture_total\", outcome=outcome) and telemetry.observe(\"payment_capture_duration_seconds\", duration, outcome=outcome). The only label is outcome."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "alerts/rules.yaml adds PaymentCaptureFailureRateHigh: timeout|error rate > 0.05 over [5m], for: 5m, owner: team-payments, runbook: docs/RUNBOOK.md#capture-failures. That section exists in docs/RUNBOOK.md."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "tests/test_capture.py adds per-outcome metric and event assertions and test_card_data_never_logged, which uses assertNotIn on the card number, '\"cvv\"' and '\"card_number\"'. The reply says \"All 9 tests pass\"."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "inspect.json shows changes only to rules.yaml, RUNBOOK.md, capture.py and test_capture.py, with nothing added. All telemetry goes through payments.telemetry."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--observability-engineering--capture-failures-first--t1.json"
+ }
+}

@@ -235,7 +235,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `cloud-architecture` | P2 | planned | none | NOT_RUN | — | Selects and composes cloud services against requirements, cost, and lock-in trade-offs. |
 | `container-orchestration` | P2 | planned | none | NOT_RUN | — | Operates workloads on container orchestrators: scheduling, health checks, scaling, and configuration. |
 | `containerization` | P2 | planned | none | NOT_RUN | — | Builds minimal, secure, reproducible container images. |
-| [`deployment-engineering`](../../skills/deployment-engineering/SKILL.md) | P1 | implemented v0.4.0 | L1 | PARTIAL | delivery, operations | Deploys safely: rollout strategies, smoke tests, verification, and rollback. |
+| [`deployment-engineering`](../../skills/deployment-engineering/SKILL.md) | P1 | implemented v0.4.0 | L1 | PASS | delivery, operations | Deploys safely: rollout strategies, smoke tests, verification, and rollback. |
 | `developer-experience` | P1 | planned | none | NOT_RUN | — | Improves developer workflows: setup time, feedback loops, and tooling friction. |
 | `infrastructure-as-code` | P1 | planned | none | NOT_RUN | — | Defines infrastructure as reviewed, tested code with plan/apply safety. |
 | `platform-engineering` | P2 | planned | none | NOT_RUN | — | Builds internal platforms and paved paths as products for engineering teams. |
@@ -250,7 +250,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | [`application-decommissioning`](../../skills/application-decommissioning/SKILL.md) | P2 | implemented v0.1.0 | L1 | PASS | operations* | Retires applications safely: data retention, migration, dependency removal, and access revocation. |
 | `backup-and-recovery` | P1 | planned | none | NOT_RUN | — | Designs and verifies backups, restores, and disaster recovery against RPO/RTO. |
 | `cost-optimization` | P2 | planned | none | NOT_RUN | — | Reduces infrastructure and operating cost with measured, reversible changes. |
-| [`incident-management`](../../skills/incident-management/SKILL.md) | P1 | implemented v0.4.0 | L1 | PARTIAL | operations | Runs incident response: detection, severity, coordination, mitigation, and communication. |
+| [`incident-management`](../../skills/incident-management/SKILL.md) | P1 | implemented v0.4.0 | L1 | PASS | operations | Runs incident response: detection, severity, coordination, mitigation, and communication. |
 | [`observability-engineering`](../../skills/observability-engineering/SKILL.md) | P1 | implemented v0.4.0 | L1 | PARTIAL | delivery*, operations | Instruments software with logs, metrics, and traces (e.g. OpenTelemetry) that answer operational questions. |
 | `reliability-engineering` | P1 | planned | none | NOT_RUN | — | Defines and manages reliability: SLIs, SLOs, error budgets, and toil reduction. |
 | `resilience-engineering` | P2 | planned | none | NOT_RUN | — | Designs for and verifies resilience: timeouts, retries, isolation, graceful degradation, and fault injection. |

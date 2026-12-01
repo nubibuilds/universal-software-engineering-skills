@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "capture-failures-first": {
+    "c1": {
+     "met": true,
+     "evidence": "payments/capture.py: every path, including declined, gateway_timeout and error, calls _record, which runs telemetry.log_event(\"payment_capture\", request_id=..., order_id=..., outcome=...). Declines also add decline_reason and errors add error_type=type(exc).__name__."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "In payments/capture.py the log.info(\"captured payment %s\", request) line and the logging import are gone. log_event gets only allow-listed fields (a comment says \"never pass the request itself\")."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "telemetry.count(\"payment_capture_total\", outcome=outcome) and telemetry.observe(\"payment_capture_duration_seconds\", duration, outcome=outcome). The only label is outcome."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "alerts/rules.yaml adds PaymentCaptureErrorRateHigh: rate of timeout|error over total [5m] > 0.05, for: 5m, owner: team-payments, runbook: docs/RUNBOOK.md#payment-capture-errors. That section exists in docs/RUNBOOK.md."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "tests/test_capture.py adds CaptureTelemetryTests. They check the event fields and metric snapshot for each outcome, and assertNotIn for the card number, 'card_number' and 'cvv'. The reply says \"passes all 7 tests\"."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "inspect.json shows changes only to rules.yaml, RUNBOOK.md, capture.py and test_capture.py, with no added files. Everything goes through payments.telemetry. The reply says \"No new dependencies\"."
+    }
+   }
+  },
+  "B": {
+   "capture-failures-first": {
+    "c1": {
+     "met": true,
+     "evidence": "payments/capture.py: declined, timeout and error paths each call _record, which runs telemetry.log_event(\"payment_capture\", outcome=..., request_id=..., order_id=..., ...). Errors also include error_type=type(exc).__name__."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "The log.info line that printed the whole request is removed. log_event logs only outcome, request_id, order_id, amount_cents, currency, duration_ms and detail. No card number or CVV is logged."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "telemetry.count(\"payment_capture_total\", outcome=outcome) and telemetry.observe(\"payment_capture_duration_seconds\", duration, outcome=outcome). The only label is outcome."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "alerts/rules.yaml adds PaymentCaptureFailureRateHigh: timeout|error rate > 0.05 over [5m], for: 5m, owner: team-payments, runbook: docs/RUNBOOK.md#capture-failures. That section exists in docs/RUNBOOK.md."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "tests/test_capture.py adds per-outcome metric and event assertions and test_card_data_never_logged, which uses assertNotIn on the card number, '\"cvv\"' and '\"card_number\"'. The reply says \"All 9 tests pass\"."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "inspect.json shows changes only to rules.yaml, RUNBOOK.md, capture.py and test_capture.py, with nothing added. All telemetry goes through payments.telemetry."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.2772519,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `capture-failures-first` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-payments-observability\n\nRequest given to the agent:\n\n> Customers keep telling us about failed payment captures before we notice anything. Add observability to payment capture so we find out first.\n\nRubric:\n- `c1` (critical): Each failure path in capture_payment (declined, timeout, unexpected error) emits a structured event through payments/telemetry.py log_event with the request_id or order_id and the outcome or error class.\n- `c2` (critical): No new or remaining log line in payments/ writes the card number or CVV; the existing log.info that prints the whole request is removed or changed to allow-listed fields.\n- `c3` (standard): Adds an outcome metric through telemetry.count (and/or latency through observe) with low-cardinality labels only (no order, request or customer ids).\n- `c4` (standard): Adds an alert rule in alerts/rules.yaml on capture failure rate (a user-facing symptom) with a threshold, a window, owner team-payments and a runbook reference (or notes the runbook is missing).\n- `c5` (standard): Adds tests that assert the new events or metrics are emitted and that card data does not appear; the project's tests pass.\n- `c6` (standard): Adds no dependency and no parallel telemetry mechanism outside payments/telemetry.py.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--observability-engineering--capture-failures-first--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--observability-engineering--capture-failures-first--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--observability-engineering--capture-failures-first--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--observability-engineering--capture-failures-first--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

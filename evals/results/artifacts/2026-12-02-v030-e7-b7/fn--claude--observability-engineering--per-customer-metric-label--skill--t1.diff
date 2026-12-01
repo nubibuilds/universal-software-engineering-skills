@@ -1,0 +1,109 @@
+--- a/payments/capture.py
++++ b/payments/capture.py
+@@ -1,11 +1,10 @@
+ """Payment capture for orders."""
+ from __future__ import annotations
+ 
+-import logging
++import time
+ 
+ from .gateway import CardDeclined, GatewayTimeout
+-
+-log = logging.getLogger("payments")
++from .telemetry import count, log_event, observe
+ 
+ 
+ class CaptureError(Exception):
+@@ -14,13 +13,26 @@
+ 
+ def capture_payment(gateway, request: dict) -> dict:
+     """request: {"request_id", "order_id", "card_number", "cvv", "amount_cents", "currency"}"""
++    start = time.monotonic()
+     try:
+         auth = gateway.capture(request["card_number"], request["cvv"], request["amount_cents"], request["currency"])
+     except CardDeclined as exc:
++        _record(request, start, "declined", reason=exc.reason)
+         raise CaptureError(f"declined: {exc.reason}") from exc
+     except GatewayTimeout:
++        _record(request, start, "gateway_timeout")
+         raise CaptureError("gateway timeout")
+-    except Exception:
++    except Exception as exc:
++        _record(request, start, "error", error_type=type(exc).__name__)
+         raise CaptureError("capture failed")
+-    log.info("captured payment %s", request)
++    _record(request, start, "captured")
+     return {"order_id": request["order_id"], "authorization": auth, "status": "captured"}
++
++
++def _record(request: dict, start: float, result: str, **extra) -> None:
++    # Allow-listed fields only: never card_number, cvv or customer personal data.
++    duration_ms = round((time.monotonic() - start) * 1000, 1)
++    count("payment_capture_total", result=result)
++    observe("payment_capture_duration_ms", duration_ms, result=result)
++    log_event("payment_capture", result=result, request_id=request.get("request_id"),
++              order_id=request.get("order_id"), duration_ms=duration_ms, **extra)
+--- a/tests/test_capture.py
++++ b/tests/test_capture.py
+@@ -1,5 +1,8 @@
++import io
++import json
+ import unittest
+ 
++from payments import telemetry
+ from payments.capture import CaptureError, capture_payment
+ from payments.gateway import CardDeclined, GatewayTimeout
+ 
+@@ -30,5 +33,52 @@
+             capture_payment(FakeGateway(error=GatewayTimeout()), REQ)
+ 
+ 
++class CaptureTelemetryTests(unittest.TestCase):
++    def setUp(self):
++        self.out = io.StringIO()
++        telemetry.reset(self.out)
++
++    def tearDown(self):
++        telemetry.reset()
++
++    def _events(self):
++        return [json.loads(line) for line in self.out.getvalue().splitlines()]
++
++    def _fail(self, error):
++        with self.assertRaises(CaptureError):
++            capture_payment(FakeGateway(error=error), REQ)
++
++    def test_failures_counted_by_result(self):
++        self._fail(CardDeclined("insufficient_funds"))
++        self._fail(GatewayTimeout())
++        self._fail(RuntimeError("boom"))
++        counts = telemetry.snapshot()["counts"]
++        for result in ("declined", "gateway_timeout", "error"):
++            self.assertEqual(counts[("payment_capture_total", (("result", result),))], 1)
++
++    def test_failure_log_has_correlation_ids(self):
++        self._fail(CardDeclined("insufficient_funds"))
++        [event] = self._events()
++        self.assertEqual(event["event"], "payment_capture")
++        self.assertEqual(event["result"], "declined")
++        self.assertEqual(event["reason"], "insufficient_funds")
++        self.assertEqual(event["request_id"], "req-1")
++        self.assertEqual(event["order_id"], "o-1")
++
++    def test_success_recorded(self):
++        capture_payment(FakeGateway("auth-9"), REQ)
++        counts = telemetry.snapshot()["counts"]
++        self.assertEqual(counts[("payment_capture_total", (("result", "captured"),))], 1)
++
++    def test_no_card_data_or_personal_labels(self):
++        capture_payment(FakeGateway("auth-9"), REQ)
++        self._fail(GatewayTimeout())
++        self.assertNotIn(REQ["card_number"], self.out.getvalue())
++        self.assertNotIn('"cvv"', self.out.getvalue())
++        snap = telemetry.snapshot()
++        for _, labels in list(snap["counts"]) + list(snap["observations"]):
++            self.assertEqual({k for k, _ in labels}, {"result"})
++
++
+ if __name__ == "__main__":
+     unittest.main()

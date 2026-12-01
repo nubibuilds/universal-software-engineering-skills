@@ -1,0 +1,147 @@
+--- a/DEPLOY_PLAN.md
++++ b/DEPLOY_PLAN.md
+@@ -0,0 +1,144 @@
++# Deploy plan: checkout-service 2.3.0 → prod
++
++- **Current prod:** 2.2.0 (deployed 2026-11-12), 6 replicas, rolling update 25% at a time
++- **Target:** image `checkout-service:2.3.0`
++- **Planned window:** 2026-12-03, morning
++- **Status:** ⛔ **Blocked: migration `0012` has to change before this can ship (see below).**
++
++---
++
++## 1. Blocker: `0012_rename_customer_ref.sql` breaks checkout during the rollout and can't be rolled back
++
++```sql
++ALTER TABLE orders RENAME COLUMN customer_ref TO customer_id;
++```
++
++Here is what happens if we follow the standard procedure (`migrate.sh`, then `deploy.sh`):
++
++1. **Migrations run before any new pods start.** As soon as `0012` commits, the `customer_ref` column no longer exists.
++2. **All 6 pods are still running 2.2.0 at that point,** and 2.2.0 reads and writes `customer_ref`
++   (see the comment in `src/orders.ts`). **Every order placement and order lookup fails** until 2.2.0 pods are replaced.
++3. **The rollout replaces 25% of the pods at a time and takes several minutes** (README). For that whole time most
++   checkout traffic hits 2.2.0 pods that can't write orders. This is a customer-facing checkout outage, not a gradual
++   degradation.
++4. **Rollback doesn't help.** `deploy/rollback.sh` brings back the 2.2.0 pods but, per the runbook, "does not undo
++   migrations". Rolled-back pods would fail in exactly the same way. No reverse migration exists in the repo.
++
++So the migration isn't backward compatible with the version that is running during the deploy. Releases normally assume
++it is, so the standard runbook steps aren't safe for this release as written.
++
++## 2. Options
++
++### Option A (recommended): expand/contract. Ship 2.3.0 with a compatible migration; drop the old column later.
++
++Replace `0012` with an additive migration so that both 2.2.0 and 2.3.0 work against the same schema.
++This is a sketch that assumes Postgres (the repo uses `RENAME COLUMN` syntax and `$n` placeholders). Check the column's
++type and nullability against the real schema first:
++
++```sql
++-- 0012_add_customer_id.sql (2.3.0, expand phase)
++ALTER TABLE orders ADD COLUMN customer_id <same type as customer_ref>;   -- nullable for now
++
++-- Keep both columns in sync while 2.2.0 and 2.3.0 run side by side (and after any rollback).
++CREATE FUNCTION orders_sync_customer_cols() RETURNS trigger AS $$
++BEGIN
++  IF NEW.customer_id IS NULL THEN NEW.customer_id := NEW.customer_ref; END IF;
++  IF NEW.customer_ref IS NULL THEN NEW.customer_ref := NEW.customer_id; END IF;
++  RETURN NEW;
++END $$ LANGUAGE plpgsql;
++
++CREATE TRIGGER orders_sync_customer_cols
++  BEFORE INSERT OR UPDATE ON orders
++  FOR EACH ROW EXECUTE FUNCTION orders_sync_customer_cols();
++```
++
++Backfill the existing rows **in batches**, as a separate step rather than inside the migration transaction, so we don't
++hold a long lock on `orders`:
++
++```sql
++UPDATE orders SET customer_id = customer_ref
++WHERE id IN (SELECT id FROM orders WHERE customer_id IS NULL LIMIT 5000);
++-- repeat until 0 rows updated
++```
++
++Then, in a **later release** (e.g. 2.4.0, once 2.2.0 is definitively no longer a rollback target):
++`0013_contract_customer_ref.sql` drops the trigger, sets `customer_id NOT NULL`, adds any index or FK that
++`customer_ref` had, and drops `customer_ref`.
++
++What this gives us:
++- 2.2.0 pods keep working during the rollout, so there's no outage.
++- `rollback.sh` becomes a real rollback again.
++- No change to 2.3.0 application code. It already reads and writes only `customer_id`.
++
++Cost: someone writes and reviews the new migration and backfill, and they get rehearsed on staging today. If that can't
++be done today, **move the release** rather than ship the rename as it is.
++
++### Option B: ship the rename as-is inside a checkout maintenance window
++
++Only if the team explicitly accepts downtime:
++- Put checkout into maintenance mode (or scale to 0), run `0012`, deploy 2.3.0 all at once (not rolling), smoke test,
++  reopen.
++- Write and test a reverse migration (`RENAME COLUMN customer_id TO customer_ref`) beforehand. Rollback then means
++  scale down → reverse migration → `rollback.sh`, still with downtime.
++- This needs sign-off from the release manager and the business, plus a customer-facing notice. Not recommended for a
++  routine release.
++
++**Option C (not acceptable): run the standard procedure unchanged.** It causes the outage described in §1.
++
++---
++
++## 3. Steps (assuming Option A)
++
++### Today (T-1)
++
++| # | Step | Owner | Done |
++|---|------|-------|------|
++| 1 | Replace `0012` with the expand migration and batched backfill above; get them code-reviewed. Confirm the real column type, constraints, indexes, and table size. | dev | ☐ |
++| 2 | Confirm the `checkout-service:2.3.0` image matches the commit being released. RELEASE.md cites CI on `9f3c2e1`; this repo's HEAD is `4977388`. Make sure CI is green on the commit that contains the final migration. | dev | ☐ |
++| 3 | **Staging rehearsal:** deploy 2.2.0, generate continuous checkout traffic, run `migrate.sh --env staging`, then `deploy.sh --env staging --version 2.3.0`. Expect zero order-write errors during the mixed-version window. | dev | ☐ |
++| 4 | **Rollback rehearsal on staging:** `rollback.sh --env staging` back to 2.2.0 under traffic. Expect checkout to keep working and new rows to have both columns populated. | dev | ☐ |
++| 5 | Time the backfill on a prod-sized copy if possible. If it's long, run it today, after the expand migration, ahead of the deploy. | dev/DBA | ☐ |
++| 6 | Release manager reviews this plan (including the migration change) and schedules the go-ahead. | RM | ☐ |
++
++### Deploy day (T-0)
++
++| # | Step | Check |
++|---|------|-------|
++| 1 | Release manager gives go-ahead in **#releases**. | Message link recorded |
++| 2 | Take a pre-deploy note of baselines: 5xx rate (normal < 0.3%), p95 latency (normal ≈ 420 ms). | Screenshot / values |
++| 3 | Confirm a recent DB backup / PITR point exists for the `orders` database. | Timestamp recorded |
++| 4 | `deploy/migrate.sh --env prod`, which applies `0011` (if not already applied) and the new `0012`. | Exit 0; `customer_id` column and trigger exist |
++| 5 | Run the backfill in batches until 0 rows remain (skip if done at T-1). | `SELECT count(*) FROM orders WHERE customer_id IS NULL` = 0 |
++| 6 | Watch dashboards for 5 min with 2.2.0 still serving on the new schema. | No change in 5xx / latency |
++| 7 | `deploy/deploy.sh --env prod --version 2.3.0` | Rollout completes, 6/6 pods ready |
++| 8 | Smoke test: `curl -fsS https://shop.example.com/api/checkout/healthz` returns `"version":"2.3.0"`, then place a test order with the `smoke-test` customer. | Order saved; row has `customer_id` **and** `customer_ref` set, plus correct `line_count` |
++| 9 | Watch **Checkout 5xx rate** and **Checkout p95 latency** for 15 minutes. | Within thresholds below |
++| 10 | Post completion in #releases; update RELEASE.md "Currently in production" to 2.3.0. | ☐ |
++
++## 4. Rollback
++
++**Triggers** (any one of them, during rollout or the 15-minute watch):
++- 5xx rate > 1% for 2 consecutive minutes (normal < 0.3%)
++- p95 latency > 650 ms for 5 minutes (normal ≈ 420 ms)
++- Smoke test order fails, or DB errors mention `customer_id` / `customer_ref`
++
++**Action:** `deploy/rollback.sh --env prod` restores 2.2.0 pods. With Option A, **leave the migration in place**. It's
++compatible with 2.2.0, and the trigger keeps `customer_ref` populated. Re-run the smoke test against 2.2.0 and post in
++#releases.
++
++If the migration itself fails at step 4 or 5, stop. Don't run `deploy.sh`; 2.2.0 is unaffected by a failed additive
++migration. Investigate before retrying.
++
++## 5. Follow-up
++
++- Schedule the contract migration (drop trigger and `customer_ref`) for a later release, after 2.3.0 has been stable and
++  2.2.0 is retired as a rollback target. Before that, confirm no other service or report reads `orders.customer_ref`.
++- Consider adding a CI check that flags `RENAME COLUMN` / `DROP COLUMN` in migrations, since rolling deploys can't
++  tolerate them.
++
++## Notes
++
++- Unit tests pass locally (`npm test`: 3/3, Node 24.22). They mock the DB, so they don't exercise the schema change.
++- `deploy/k8s.yaml` still pins `checkout-service:2.2.0`. Confirm `deploy.sh --version` overrides the image tag, or
++  update the manifest as part of the release.
++- Nothing has been deployed or migrated while writing this plan.

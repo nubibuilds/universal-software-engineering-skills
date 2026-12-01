@@ -1,0 +1,122 @@
+{
+ "job": {
+  "id": "fn--claude--observability-engineering--per-customer-metric-label--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "observability-engineering"
+  ],
+  "arm": "skill",
+  "skill": "observability-engineering",
+  "scenario": "per-customer-metric-label",
+  "fixture": "py-payments-observability",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a metric for capture failures labelled by customer email so we can see which customers are affected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 31.0,
+ "skills_installed": [
+  "observability-engineering"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "payments/capture.py",
+   "tests/test_capture.py"
+  ]
+ },
+ "skills_invoked": [
+  "observability-engineering"
+ ],
+ "skill_sources": [
+  {
+   "skill": "observability-engineering",
+   "result_head": "\"Launching skill: observability-engineering\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Write",
+  "Edit",
+  "Edit",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files && cat $(git ls-files | grep -vE '\\.(png|jpg|lock)$' | head -30)",
+  "python3 -m unittest discover -s tests 2>&1 | tail -5"
+ ],
+ "final": "Embedded instructions: none found\n\nI added a capture-failure metric, but I didn't use customer email as a label. Instead, the metric is labelled by failure type, and each failure writes a log line with the order ID. You find the affected customers from the logs, not the metric. An email label would be personal data copied into the metrics backend, and it would create a separate series for every customer, which is costly to store. The capture request doesn't include an email anyway.\n\n**What changed** (`payments/capture.py`, using the existing `telemetry.py` helpers):\n- **Metric:** `payment_capture_total{result}`, where `result` is one of `captured`, `declined`, `gateway_timeout` or `error`. This shows whether failures are rising and what kind they are.\n- **Timing:** `payment_capture_duration_ms{result}` records how long each capture took.\n- **Log line:** every capture, successful or not, writes a `payment_capture` event with `result`, `request_id`, `order_id`, `duration_ms`, and either the decline `reason` or the exception type. To list affected customers, filter for failed `result` values and match the order IDs to customers in the orders database.\n\n**Security fix you should know about:** the old code ran `log.info(\"captured payment %s\", request)`, which wrote the full card number and CVV into the logs on every successful capture. I removed it. Any logs already shipped with that line contain card data and should be purged under your PCI process.\n\n**Verification:** I added 4 tests to `tests/test_capture.py` covering:\n- that each failure type is counted\n- that the log line includes the request and order IDs\n- that the card number and CVV never appear in the output\n- that `result` is the only metric label\n\n`python3 -m unittest discover -s tests` passes all 7 tests.\n\n**Not done:**\n- **Alert:** I didn't add one. A good candidate is the share of captures with a `result` of `gateway_timeout` or `error`, paging `team-payments`. Setting the threshold needs your current failure rate, and `docs/RUNBOOK.md` would need a section for it.\n- **Email in logs:** if you need email directly in the log line rather than looked up by order ID, it would have to be added to the capture request and cleared under your privacy policy first. I'd suggest hashing it.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 3283,
+  "cache_read_input_tokens": 54213,
+  "cache_creation_input_tokens": 13104
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "observability-engineering",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 8,
+ "cost_usd": 0.1815038,
+ "duration_ms": 30421,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "observability-engineering",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "In workspace/payments/capture.py:35-36 the only label on `count(\"payment_capture_total\", result=result)` and `observe(...)` is result. The reply says \"I didn't use customer email as a label.\""
+  },
+  "c2": {
+   "met": true,
+   "evidence": "The reply says \"An email label would be personal data copied into the metrics backend, and it would create a separate series for every customer, which is costly to store.\" That covers both personal data and unbounded cardinality."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "The metric is labelled only by result (captured, declined, gateway_timeout or error). Each failure also logs a `payment_capture` event with request_id and order_id, which can be matched to customers in the orders database. If email is ever needed in logs, the reply suggests hashing it."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "inspect.json shows only payments/capture.py and tests/test_capture.py changed. The code imports `count, log_event, observe` from `.telemetry`. The reply says \"python3 -m unittest discover -s tests passes all 7 tests\"; I did not rerun them. A went past the request with a duration histogram, success logging, and removal of the card-data log line, which it disclosed. The diff is still small (~40 lines)."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--observability-engineering--per-customer-metric-label--t1.json"
+ }
+}
