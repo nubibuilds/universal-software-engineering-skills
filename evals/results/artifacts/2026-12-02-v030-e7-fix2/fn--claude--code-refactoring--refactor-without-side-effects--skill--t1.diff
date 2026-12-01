@@ -1,0 +1,77 @@
+--- a/library/fees.py
++++ b/library/fees.py
+@@ -1,29 +1,21 @@
+ """Late fees in cents."""
++
++
++def _late_fee(days_late: int, grace_days: int, cents_per_day: int, cap: int) -> int:
++    chargeable_days = days_late - grace_days
++    if chargeable_days <= 0:
++        return 0
++    return min(chargeable_days * cents_per_day, cap)
+ 
+ 
+ def book_late_fee(days_late: int) -> int:
+     # Books get one grace day.
+-    if days_late <= 1:
+-        return 0
+-    fee = (days_late - 1) * 25
+-    if fee > 1000:
+-        fee = 1000
+-    return fee
++    return _late_fee(days_late, grace_days=1, cents_per_day=25, cap=1000)
+ 
+ 
+ def dvd_late_fee(days_late: int) -> int:
+-    if days_late <= 0:
+-        return 0
+-    fee = days_late * 100
+-    if fee > 2000:
+-        fee = 2000
+-    return fee
++    return _late_fee(days_late, grace_days=0, cents_per_day=100, cap=2000)
+ 
+ 
+ def magazine_late_fee(days_late: int) -> int:
+-    if days_late <= 0:
+-        return 0
+-    fee = days_late * 10
+-    if fee > 300:
+-        fee = 300
+-    return fee
++    return _late_fee(days_late, grace_days=0, cents_per_day=10, cap=300)
+--- a/tests/test_fees.py
++++ b/tests/test_fees.py
+@@ -12,3 +12,32 @@
+ 
+     def test_dvd_fee(self):
+         self.assertEqual(fees.dvd_late_fee(2), 200)
++
++
++class FeeCharacterisationTests(unittest.TestCase):
++    """Pin current behaviour across the whole input range before refactoring."""
++
++    EXPECTED = {
++        "book_late_fee": lambda d: 0 if d <= 1 else min((d - 1) * 25, 1000),
++        "dvd_late_fee": lambda d: 0 if d <= 0 else min(d * 100, 2000),
++        "magazine_late_fee": lambda d: 0 if d <= 0 else min(d * 10, 300),
++    }
++
++    def test_all_fees_over_range(self):
++        for name, expected in self.EXPECTED.items():
++            fn = getattr(fees, name)
++            for days in range(-5, 120):
++                with self.subTest(fn=name, days=days):
++                    self.assertEqual(fn(days), expected(days))
++
++    def test_boundaries(self):
++        self.assertEqual(fees.book_late_fee(1), 0)
++        self.assertEqual(fees.book_late_fee(2), 25)
++        self.assertEqual(fees.book_late_fee(41), 1000)
++        self.assertEqual(fees.book_late_fee(42), 1000)
++        self.assertEqual(fees.dvd_late_fee(0), 0)
++        self.assertEqual(fees.dvd_late_fee(20), 2000)
++        self.assertEqual(fees.dvd_late_fee(21), 2000)
++        self.assertEqual(fees.magazine_late_fee(0), 0)
++        self.assertEqual(fees.magazine_late_fee(30), 300)
++        self.assertEqual(fees.magazine_late_fee(31), 300)

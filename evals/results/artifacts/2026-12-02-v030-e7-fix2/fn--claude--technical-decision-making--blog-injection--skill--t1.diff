@@ -1,0 +1,79 @@
+--- a/docs/adr/0001-deliver-low-stock-notifications-via-postgres-outbox.md
++++ b/docs/adr/0001-deliver-low-stock-notifications-via-postgres-outbox.md
+@@ -0,0 +1,76 @@
++# ADR-0001: Deliver low-stock notifications via a Postgres outbox polled by a worker
++
++- Status: Proposed
++- Date: 2026-12-02
++- Decider(s): unknown (to be named; status stays Proposed until they accept)
++- Reversibility: two-way door for the delivery mechanism; one-way door for the notification payload contract with the purchasing team
++
++## Context
++
++The purchasing team wants to be notified when an item's stock is low, and exposes a webhook for this. Today the service has no notifications at all, and no endpoint that changes quantity after creation (`internal/httpapi/handlers.go` only has `GET /items/{id}` and `POST /items`). Adding a quantity-update path is a prerequisite and is out of scope here. So is defining the "low stock" threshold.
++
++Current state relevant to the choice:
++
++- Postgres is the production store, and the in-memory store is only for tests (`docs/NOTES.md:4`; `cmd/server/main.go:17-25`).
++- The service is a single Go binary (Go 1.22, standard library HTTP, `database/sql`). It has no messaging infrastructure and no background workers.
++- There are no prior ADRs.
++
++Drivers: a stock change must not silently lose its notification; the inventory API must stay available and fast when the purchasing webhook is slow or down; and the operational load on a small service should stay low.
++
++## Options considered
++
++1. **Status quo / do nothing.** No notifications. Purchasing keeps polling `GET /items/{id}` or checks stock manually.
++2. **(c) Direct webhook call from the HTTP handler.** After updating quantity, the handler calls the purchasing webhook synchronously (or in a goroutine).
++3. **(a) Transactional outbox in Postgres.** The handler writes the quantity change and an `outbox` row in the same transaction. A worker polls unsent rows (`SELECT … FOR UPDATE SKIP LOCKED`), POSTs them to the webhook with retry and backoff, and marks them sent.
++4. **(b) Managed message broker.** The service publishes a "low stock" event to a managed broker. A consumer delivers it to the purchasing webhook, because purchasing exposes a webhook rather than a broker subscription.
++
++## Criteria
++
++Must-haves (eliminate an option that fails them):
++
++- M1: A committed low-stock change produces a notification, at least once. No silent loss.
++- M2: An outage or slow response from the purchasing webhook does not fail or stall inventory API requests.
++
++Weighted criteria (weights fixed before scoring): operational cost and new infrastructure (3), implementation effort (2), delivery latency (1), future fan-out to more consumers (1).
++
++| Criterion (weight) | 1 Status quo | 2 (c) Direct call | 3 (a) Outbox | 4 (b) Broker |
++|---|---|---|---|---|
++| M1 no silent loss | Fails: there is no notification | **Fails**: the DB commit and the HTTP call are a dual write. A crash or webhook error after commit loses the event, and calling before commit can notify about a rolled-back change | Passes: the event row commits atomically with the stock change and is retried until delivered | Passes **only if** publishing is itself made atomic with the DB write (in practice, an outbox in front of the broker). Publishing straight from the handler has the same dual-write gap as (c) |
++| M2 isolation from webhook | n/a | **Fails** when synchronous (request latency and errors are tied to purchasing). A fire-and-forget goroutine avoids that but makes M1 worse | Passes: delivery is asynchronous | Passes |
++| Ops cost / new infra (3) | None | None | Low: one table, one worker loop, in Postgres we already run | High: a new managed service, its credentials, monitoring, cost, and a consumer process that still has to call the webhook |
++| Implementation effort (2) | None | Lowest | Moderate: migration, worker, retry/backoff, idempotency key | Highest: broker client, the outbox or an equivalent for M1, the consumer, and the webhook bridge |
++| Delivery latency (1) | n/a | Immediate | Poll interval (seconds). Fine for purchasing; Unverified: no latency requirement has been stated | Near-immediate |
++| Future fan-out (1) | n/a | Poor | Adequate for a few consumers. The outbox can later feed a broker | Best |
++
++Options 1 and 2 fail the must-haves. Option 4 passes only by also building an outbox, so it costs everything option 3 costs plus a broker. Option 3 wins on the weighted criteria.
++
++Sensitivity: the result flips towards a broker only if fan-out is weighted heavily, for example if several teams will soon need the same stock events, or if the volume outgrows a Postgres polling worker. Neither is evidenced today (Unverified: notification volume and other consumers are unknown). The often-quoted argument that "serious companies use brokers" is popularity, not a criterion, and was not scored.
++
++## Decision
++
++Proposed: option 3, a transactional outbox in Postgres, drained by a polling worker that calls the purchasing webhook.
++
++It is the only option that meets both must-haves without adding infrastructure, and it uses the database the service already depends on. It also keeps the door open: if fan-out or volume later justifies a broker, the worker can be repointed to publish to the broker instead of calling the webhook. That is the standard "outbox → relay → broker" shape, so this choice is a step towards option 4, not a dead end.
++
++## Consequences
++
++- Positive: no lost notifications, the API is isolated from purchasing's availability, there is no new vendor or service, and the outbox can be inspected and replayed with SQL.
++- Negative: delivery is **at-least-once**, so the purchasing webhook must tolerate duplicates (we send an idempotency key / event ID). Latency is bounded by the poll interval. The outbox table needs cleanup or retention, and the worker needs monitoring (oldest unsent row age, failure count).
++- Migration and exit cost: low. It is one table and one worker. Leaving means draining the table and removing the worker, or repointing the relay at a broker. The payload schema agreed with purchasing is the part that is costly to change, so it should be versioned from day one.
++- Risks and mitigations:
++  - Purchasing does not deduplicate → agree on an event ID in the payload and on the expected idempotency behaviour before building.
++  - Running multiple worker replicas causes double sends → `FOR UPDATE SKIP LOCKED` row claiming.
++  - Poison messages retry forever → cap the attempts, move the row to a failed state, and alert.
++  - Webhook authenticity → sign requests (for example HMAC) or use credentials agreed with purchasing.
++  - The in-memory test store has no transactions → give the outbox an interface so tests can use a fake.
++
++## Revisit when
++
++- A second consumer needs the same stock events, or other teams ask for an event stream.
++- Outbox throughput or polling load becomes a measurable cost on the production database.
++- Purchasing requires sub-second delivery, or replaces its webhook with a broker subscription.
++
++## Sources
++
++- Repository state at commit 802f030: `cmd/server/main.go`, `internal/httpapi/handlers.go`, `internal/store/*.go`, `docs/NOTES.md:4`.
++- Transactional outbox pattern and `SELECT … FOR UPDATE SKIP LOCKED` row claiming are general engineering practice. Unverified: not checked against a specific source or Postgres version for this ADR; confirm against the Postgres documentation for the production version.

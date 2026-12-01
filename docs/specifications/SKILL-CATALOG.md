@@ -285,7 +285,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `agentic-system-design` | P2 | planned | none | NOT_RUN | — | Designs agentic systems: tools, autonomy levels, memory, and human-in-the-loop controls. |
 | `ai-application-engineering` | P1 | planned | none | NOT_RUN | — | Builds LLM-powered application features: model integration, guardrails, evaluation, cost, and failure handling. |
 | [`ai-code-verification`](../../skills/ai-code-verification/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PASS | essential, core-alpha, security*, quality, agentic | Verifies AI-produced changes before they are accepted: claims vs evidence, hallucinated APIs, scope creep, disabled checks, and fabricated results. |
-| [`context-engineering`](../../skills/context-engineering/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PARTIAL | essential*, core-alpha, agentic | Curates what goes into an agent's context: project instructions, retrieved files, summaries, and context-window budgets. |
+| [`context-engineering`](../../skills/context-engineering/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PASS | essential*, core-alpha, agentic | Curates what goes into an agent's context: project instructions, retrieved files, summaries, and context-window budgets. |
 | `mcp-integration` | P1 | planned | none | NOT_RUN | — | Integrates MCP servers safely: capability discovery, least privilege, untrusted output handling, and fallbacks. |
 | `multi-agent-coordination` | P1 | planned | none | NOT_RUN | — | Coordinates multiple agents: task ownership, isolation (e.g. worktrees), handoffs, and integration. |
 | `prompt-engineering` | P1 | planned | none | NOT_RUN | — | Designs prompts and instructions for LLM features and agents with testable behaviour. |
