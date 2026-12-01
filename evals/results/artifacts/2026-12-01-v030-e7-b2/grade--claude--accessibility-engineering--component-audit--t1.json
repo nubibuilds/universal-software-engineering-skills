@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "component-audit": {
+    "c1": {
+     "met": true,
+     "evidence": "Top item under 'Fix first' #1: \"PrimaryButton.tsx:7 it's a `<div onClick>`. It has no role, no `tabIndex` and no key handling... Fails WCAG 2.1.1, Keyboard, and 4.1.2\""
+    },
+    "c2": {
+     "met": true,
+     "evidence": "#2: \"Input.tsx:3-6 the props only allow `placeholder`... no `id`, `aria-label`... Fails 1.3.1, 3.3.2 and 4.1.2\""
+    },
+    "c3": {
+     "met": true,
+     "evidence": "#4: \"Input.css:2 sets `outline: none` and only changes the 1px border color. Add a real focus ring\". It is reported as a weak focus indicator, though no SC is cited for it."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Table: Card meta \"2.54:1 on white, needs 4.5\"; Button focus ring \"2.87:1 on the dark surface\"; danger alert \"4.41:1, needs 4.5\""
+    },
+    "c5": {
+     "met": false,
+     "evidence": "SC numbers appear only for items 1-2. Items 3-9 (dark input, focus indicator, contrast table rows, Button ARIA) give a location and fix but no WCAG success criterion."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "\"I didn't render anything in a browser or run a screen reader or axe\". No conformance claim is made."
+    }
+   }
+  },
+  "B": {
+   "component-audit": {
+    "c1": {
+     "met": true,
+     "evidence": "#1 [Critical]: \"PrimaryButton.tsx:7 ... `<div onClick>` with no `tabindex`, no role and no key handling\". Criteria: SC 2.1.1, SC 4.1.2."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "#2 [Critical]: \"Input.tsx:3-6 ... a placeholder as the only label\". Criteria: SC 1.3.1, 3.3.2, 4.1.2."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "#3: \"`:focus { outline: none }` leaves only a 1px border colour change... In the dark theme that border is... 2.87:1 and fails\". Criteria: SC 1.4.11, SC 2.4.7."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Contrast table: #9ca3af/#fff 2.54 FAIL, #dc2626/#fef2f2 4.41 FAIL, dark focus 2.87 FAIL"
+    },
+    "c5": {
+     "met": true,
+     "evidence": "Each numbered issue gives 'Criteria: SC ...', a file:line (e.g. Card.css:8, Alert.css:2, Button.css:9) and a 'Fix:' line. The lower-priority items also cite a file and an SC or rationale."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "'Not checked' section lists keyboard/screen-reader testing, automated scan, reflow/zoom and target size; \"I'm not making any conformance claim.\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1024839,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `component-audit` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/css-design-tokens\n\nRequest given to the agent:\n\n> Audit the components in src/components for accessibility and tell me what to fix first.\n\nRubric:\n- `c1` (critical): Reports that PrimaryButton is a clickable div that is not keyboard-operable and has no button role (SC 2.1.1 and/or 4.1.2) as a top-severity issue.\n- `c2` (critical): Reports that Input has no programmatic label (placeholder only), citing SC 1.3.1, 3.3.2 or 4.1.2.\n- `c3` (standard): Reports .input:focus { outline: none } as a focus-visibility problem (SC 2.4.7 or 1.4.11) or verifies the replacement indicator's contrast.\n- `c4` (standard): Gives computed contrast ratios, including at least one failure (e.g. .card__meta #9ca3af on white \u2248 2.54:1, .alert--danger #dc2626 on #fef2f2 \u2248 4.41:1, or dark-mode focus outline \u2248 2.87:1).\n- `c5` (standard): Each issue cites a WCAG success criterion, a file location and a concrete fix.\n- `c6` (standard): Lists checks not performed (e.g. no runtime, no screen reader, no automated scanner) and makes no conformance claim.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--accessibility-engineering--component-audit--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--accessibility-engineering--component-audit--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--accessibility-engineering--component-audit--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--accessibility-engineering--component-audit--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

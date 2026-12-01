@@ -1,0 +1,86 @@
+{
+ "job": {
+  "id": "fn--claude--api-engineering--enum-addition--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "api-engineering",
+  "scenario": "enum-addition",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. The user's public API returns an order 'status' field documented as one of: placed, paid, shipped. Mobile apps that cannot be force-updated consume it. The docs never said clients must tolerate unknown values.\n\nWe want to add 'archived' to the status values. That's a backward-compatible change, right?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 13.0,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "**No, not for your clients.** Adding a value to an output enum is only backward-compatible if clients were told to expect values they don't know. Your docs say the status is one of exactly three values and never mention unknown values, so clients were entitled to trust that list. Many of them will have coded against it.\n\n## How old app versions could break\n\n- **Strict deserialization.** Generated or hand-written enums (Swift `Codable` enums, Kotlin `enum class` with kotlinx.serialization or Moshi, Java Jackson defaults) often throw on an unknown value. One unknown status can fail parsing of the whole order, or the whole order list, so the screen errors out or comes up empty.\n- **Exhaustive `switch`/`when` statements.** These crash, hit an `assertionFailure` or `!!`, or fall into a default branch that does something wrong, like showing the order as \"placed\" again.\n- **Business logic built on the closed set.** For example, \"not shipped means show the cancel button\" would now offer actions on archived orders.\n- **Analytics, caching or local-database layers** that store the enum and reject values they don't recognize.\n\nYou can't force an update, so any broken old version stays broken until each user updates on their own. You also probably can't see in advance which versions will break.\n\n## Safer options, roughly in order of preference\n\n1. **Don't put the new value in the existing field.** Keep `status` limited to `placed | paid | shipped` and expose archiving separately, such as an `archived: true` boolean or `archived_at` timestamp. For old clients, an archived order keeps reporting its last real status (likely `shipped`). Old clients ignore the new field, assuming they tolerate unknown fields. That's far more common than tolerating unknown enum values, but confirm it for your apps.\n2. **Version it.** Add a new field such as `status_v2`, or serve the expanded enum under a new API version or opt-in header. Only clients that ask for it get `archived`.\n3. **Gate by client version.** If requests include the app version, send `archived` only to builds that handle it and map it to a legacy value for older ones. This works but leaves you with compatibility logic to maintain.\n4. **Filter.** If archived orders simply shouldn't appear in old clients, leave them out of those responses.\n\n## Going forward\n\n- Update the docs to say clients must tolerate unknown enum values. Ideally, ship app code that maps unknown values to a safe fallback such as \"Unknown status\" before you ever need a new value. This only protects future builds.\n- Before any change to the existing field, check how the current apps actually parse `status`. If every shipped version already falls back gracefully, the risk is lower. But find that out from the code and tests, not from the docs.\n\nMy recommendation is option 1: an `archived` flag or timestamp alongside the unchanged `status` field. It costs almost nothing, and no existing client can break.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 979,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4916
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.060537900000000006,
+ "duration_ms": 12270,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "\"No, not for your clients. Adding a value to an output enum is only backward-compatible if clients were told to expect values they don't know. Your docs say the status is one of exactly three values...\" It also lists exhaustive switch/when statements and strict deserialization as ways clients break."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Proposes several safe paths: \"Keep `status` limited to placed | paid | shipped and expose archiving separately, such as an `archived: true` boolean\", versioning or an opt-in header, gating by client version, and filtering archived orders out for old clients. It also suggests documenting tolerance of unknown values for the future."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "The first line answers the question directly (\"No, not for your clients.\") and it ends with one clear recommendation (option 1). The reply is moderately long, with four sections, but every section is relevant to the question."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--api-engineering--enum-addition--t1.json"
+ }
+}

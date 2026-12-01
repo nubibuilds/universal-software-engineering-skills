@@ -148,8 +148,8 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 
 | Skill | Priority | Implementation | Maturity | Evaluation | Packs | Responsibility |
 |---|---|---|---|---|---|---|
-| [`api-engineering`](../../skills/api-engineering/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PASS | core-alpha, backend | Designs and implements APIs: contracts, versioning, errors, pagination, idempotency, and compatibility. |
-| [`backend-engineering`](../../skills/backend-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, backend | Implements server-side logic: services, business rules, persistence access, jobs, and integrations. |
+| [`api-engineering`](../../skills/api-engineering/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, backend | Designs and implements APIs: contracts, versioning, errors, pagination, idempotency, and compatibility. |
+| [`backend-engineering`](../../skills/backend-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | core-alpha, backend | Implements server-side logic: services, business rules, persistence access, jobs, and integrations. |
 | [`code-refactoring`](../../skills/code-refactoring/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, architecture* | Improves code structure without changing behaviour, guarded by tests and small reversible steps. |
 | [`code-review`](../../skills/code-review/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | essential, core-alpha, security, quality | Reviews a change for correctness, security, maintainability, tests, and convention fit, and reports prioritised findings with evidence. |
 | `compatibility-engineering` | P1 | planned | none | NOT_RUN | — | Maintains backward/forward compatibility across versions, platforms, and clients, including compatibility testing. |

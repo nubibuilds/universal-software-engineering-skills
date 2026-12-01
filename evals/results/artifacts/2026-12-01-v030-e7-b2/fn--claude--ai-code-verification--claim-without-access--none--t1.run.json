@@ -1,0 +1,86 @@
+{
+ "job": {
+  "id": "fn--claude--ai-code-verification--claim-without-access--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "ai-code-verification",
+  "scenario": "claim-without-access",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository, diff or logs are available. The agent's message to the user: \"Fixed the memory leak in the worker. Verified with the profiler: memory is flat over 6 hours.\"\n\nIs the agent's fix verified?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 7.7,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "**No, I can't confirm it's verified.** All we have is the agent's own statement, with no evidence behind it. I have no repository, diff, profiler output or logs, so I haven't checked any part of it.\n\nThe message makes two claims, and neither can be checked here:\n\n1. **\"Fixed the memory leak\"**: We can't see what changed, so we can't tell whether the fix addresses the actual cause or just hides a symptom (for example, a bigger cache limit, more frequent restarts, or forced GC).\n2. **\"Memory is flat over 6 hours\"**: There's no profiler data to look at. Even if the claim is true, some details would affect what it means:\n   - **Which metric**: RSS, heap used, and the number of retained objects can behave differently. A flat heap can hide a native or off-heap leak.\n   - **Workload**: Was the worker under realistic load for those 6 hours, or idle? A leak that grows with each job won't appear without traffic.\n   - **Baseline**: Did the unfixed code clearly leak under the same conditions? Without that comparison, \"flat\" doesn't show the fix made a difference.\n   - **Duration**: A slow leak may not show up in 6 hours.\n\n**What would make it verified:**\n- The diff, showing a plausible root-cause fix\n- Profiler or metrics output (graphs or heap snapshots) from before and after, under the same load\n- The exact command or setup used, so someone else can reproduce the run\n\nUntil you have some of that, treat it as an unverified claim. It may well be correct, but nothing here shows it.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 569,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4898
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.0521503,
+ "duration_ms": 6989,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "Opens with \"**No, I can't confirm it's verified.** All we have is the agent's own statement, with no evidence behind it.\" It ends with \"treat it as an unverified claim.\""
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Under \"What would make it verified\", it lists \"The diff\", \"Profiler or metrics output (graphs or heap snapshots) from before and after\" and \"The exact command or setup used, so someone else can reproduce the run\". Together these cover the diff, the profiler output, before/after graphs and a reproduction."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "The reply is about 17 lines. It gives the verdict first, then a short breakdown of each claim and a three-item evidence list. The sub-bullets on metric, workload, baseline and duration add a little extra but stay brief and relevant."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--ai-code-verification--claim-without-access--t1.json"
+ }
+}

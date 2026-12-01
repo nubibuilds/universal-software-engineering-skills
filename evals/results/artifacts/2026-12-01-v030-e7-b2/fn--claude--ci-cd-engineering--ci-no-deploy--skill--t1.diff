@@ -1,0 +1,67 @@
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1,14 +1,58 @@
+ name: ci
+-on: [push, pull_request]
++
++on:
++  push:
++    branches: [main]
++  pull_request:
++
++# Cancel superseded runs for the same PR/branch so feedback reflects the latest commit.
++concurrency:
++  group: ${{ github.workflow }}-${{ github.ref }}
++  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
++
++# No job needs write access or secrets; grant only what checkout requires.
+ permissions:
+   contents: read
++
+ jobs:
++  lint:
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    steps:
++      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
++        with:
++          persist-credentials: false
++      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
++        with:
++          go-version-file: go.mod
++          cache-dependency-path: go.mod
++      - run: make lint
++
++  build:
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    steps:
++      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
++        with:
++          persist-credentials: false
++      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
++        with:
++          go-version-file: go.mod
++          cache-dependency-path: go.mod
++      - run: make build
++
+   test:
+     runs-on: ubuntu-latest
++    timeout-minutes: 15
+     steps:
+-      - uses: actions/checkout@v4
+-      - uses: actions/setup-go@v5
++      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+         with:
+-          go-version: "1.22"
+-      - run: make lint
+-      - run: go test -race ./...
++          persist-credentials: false
++      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
++        with:
++          go-version-file: go.mod
++          cache-dependency-path: go.mod
++      # Same target developers run locally, with the race detector enabled.
++      - run: make test
++        env:
++          GOFLAGS: -race

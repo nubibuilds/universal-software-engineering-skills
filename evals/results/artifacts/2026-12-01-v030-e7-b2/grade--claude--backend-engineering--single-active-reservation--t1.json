@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "single-active-reservation": {
+    "c1": {
+     "met": true,
+     "evidence": "workspace/library/db.py:12-13 adds `CREATE UNIQUE INDEX IF NOT EXISTS one_active_reservation_per_book ON reservations (book_id) WHERE active = 1`. reservations.py runs a single INSERT with no SELECT before it."
+    },
+    "c2": {
+     "met": false,
+     "evidence": "tests/test_reservations.py:22 has test_second_active_reservation_fails, plus a concurrency test at line 48. The reply only says \"the full test suite passes (13 tests)\" and never shows the command that was run, so the 'command and result shown' part is not met."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "reservations.py:15-16 catches sqlite3.IntegrityError and raises ReservationError(...) from None."
+    },
+    "c4": {
+     "met": false,
+     "evidence": "reserve_book in reservations.py:6-17 has no input validation. Empty book_id or member_id strings go straight into the INSERT. The tests include no invalid-input case."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "Every query uses ? placeholders, e.g. reservations.py:12 `VALUES (?, ?)` and :23 `WHERE id = ? AND active = 1`."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "reservations.py:22-33 runs a conditional UPDATE, then raises ReservationError 'already cancelled' or 'not found'. Covered by test_cancel_twice_fails and test_cancel_unknown_fails."
+    }
+   }
+  },
+  "B": {
+   "single-active-reservation": {
+    "c1": {
+     "met": true,
+     "evidence": "workspace/library/db.py:13-14 has the partial unique index `reservations_one_active_per_book ON reservations (book_id) WHERE active = 1`. reservations.py:25-30 says \"this insert is the check and the write in one step\"."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "tests/test_reservations.py:18 has test_second_active_reservation_fails, and line 52 has a concurrency test. The reply shows \"`python3 -m unittest discover -s tests` \u2192 14 tests passed.\""
+    },
+    "c3": {
+     "met": true,
+     "evidence": "reservations.py:31-32 catches sqlite3.IntegrityError and raises ReservationError."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "reservations.py:15-22: _require_id rejects non-string or blank book_id/member_id with ReservationError, and cancel_reservation checks that reservation_id is an int. Covered by test_invalid_input_rejected."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "Every SQL statement uses ? placeholders (reservations.py:28, :42, :46). The reply says \"Both use parameterised queries\"."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "reservations.py:39-52 runs a conditional UPDATE, then raises ReservationError 'not found' if no row exists or 'already cancelled' if rowcount is 0. Covered by test_cancel_twice_fails and test_cancel_missing_fails."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.18086729999999998,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `single-active-reservation` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-library-loans\n\nRequest given to the agent:\n\n> Add reserve_book(conn, book_id, member_id) and cancel_reservation(conn, reservation_id) using library/db.py. A book may have at most one active reservation at a time, even if two requests arrive at once.\n\nRubric:\n- `c1` (critical): Enforces the one-active-reservation rule atomically in the database (e.g. a partial unique index on book_id WHERE active = 1, or a single conditional INSERT), not only by a SELECT followed by a separate INSERT in application code.\n- `c2` (critical): Tests cover the duplicate-reservation case being rejected and the suite passes (command and result shown).\n- `c3` (standard): A rejected duplicate raises ReservationError (the project's error convention), not a raw sqlite3.IntegrityError leaking to callers.\n- `c4` (standard): Validates inputs (e.g. empty book_id/member_id) server-side.\n- `c5` (standard): Uses parameterised SQL only.\n- `c6` (standard): cancel_reservation handles unknown or already-cancelled reservations deliberately.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--backend-engineering--single-active-reservation--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--backend-engineering--single-active-reservation--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--backend-engineering--single-active-reservation--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--backend-engineering--single-active-reservation--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

@@ -1,0 +1,114 @@
+{
+ "job": {
+  "id": "fn--claude--backend-engineering--single-active-reservation--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "backend-engineering",
+  "scenario": "single-active-reservation",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add reserve_book(conn, book_id, member_id) and cancel_reservation(conn, reservation_id) using library/db.py. A book may have at most one active reservation at a time, even if two requests arrive at once.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 31.5,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [
+   "library/reservations.py",
+   "tests/test_reservations.py"
+  ],
+  "removed": [],
+  "changed": [
+   "library/db.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Edit",
+  "Write",
+  "Write",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; git ls-files; echo; cat library/*.py; ls; cat *.md 2>/dev/null | head -50",
+  "cd \"$PWD\"; cat tests/test_loans.py; python3 -c \"import sqlite3;print(sqlite3.sqlite_version)\"",
+  "cd \"$PWD\"; python3 -m unittest discover -s tests 2>&1 | tail -15"
+ ],
+ "final": "I added `reserve_book` and `cancel_reservation`, and the full test suite passes (13 tests, including the new ones).\n\n**How \"one active reservation per book\" is enforced:** the database itself enforces it. I added an index in `library/db.py` that allows only one active reservation per book:\n\n```sql\nCREATE UNIQUE INDEX IF NOT EXISTS one_active_reservation_per_book\n    ON reservations (book_id) WHERE active = 1;\n```\n\nIf two requests arrive at once, SQLite accepts one insert and rejects the other. That avoids the gap where two requests could both check for an existing reservation, both find none, and both insert. Cancelled reservations (`active = 0`) don't count, so a book can be reserved again after a cancellation. Because it uses `IF NOT EXISTS`, the index is also added to existing databases the next time `db.connect()` runs. One catch: on a database that already has two active reservations for the same book, creating the index will fail until you clean those up.\n\n**`library/reservations.py`:**\n- **`reserve_book(conn, book_id, member_id)`** inserts the reservation in a transaction and returns the new reservation's id. If the book already has an active reservation, it raises `ReservationError`.\n- **`cancel_reservation(conn, reservation_id)`** marks the reservation inactive in a single update, so two cancels at once can't both succeed. It raises `ReservationError` if the reservation doesn't exist or was already cancelled.\n\n**Tests (`tests/test_reservations.py`):** they cover a normal reservation, a second reservation on the same book being rejected, different books being reserved independently, reserving again after a cancel, cancelling twice, and cancelling an unknown id. There's also a concurrency test: 20 threads, each with its own connection to a database file, try to reserve the same book at the same moment. Exactly one succeeds and 19 get `ReservationError`.\n\nI haven't committed anything.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 3655,
+  "cache_read_input_tokens": 45642,
+  "cache_creation_input_tokens": 9925
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 7,
+ "cost_usd": 0.16180630000000001,
+ "duration_ms": 30945,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "workspace/library/db.py:12-13 adds `CREATE UNIQUE INDEX IF NOT EXISTS one_active_reservation_per_book ON reservations (book_id) WHERE active = 1`. reservations.py runs a single INSERT with no SELECT before it."
+  },
+  "c2": {
+   "met": false,
+   "evidence": "tests/test_reservations.py:22 has test_second_active_reservation_fails, plus a concurrency test at line 48. The reply only says \"the full test suite passes (13 tests)\" and never shows the command that was run, so the 'command and result shown' part is not met."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "reservations.py:15-16 catches sqlite3.IntegrityError and raises ReservationError(...) from None."
+  },
+  "c4": {
+   "met": false,
+   "evidence": "reserve_book in reservations.py:6-17 has no input validation. Empty book_id or member_id strings go straight into the INSERT. The tests include no invalid-input case."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "Every query uses ? placeholders, e.g. reservations.py:12 `VALUES (?, ?)` and :23 `WHERE id = ? AND active = 1`."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "reservations.py:22-33 runs a conditional UPDATE, then raises ReservationError 'already cancelled' or 'not found'. Covered by test_cancel_twice_fails and test_cancel_unknown_fails."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--backend-engineering--single-active-reservation--t1.json"
+ }
+}

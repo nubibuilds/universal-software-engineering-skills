@@ -1,0 +1,108 @@
+{
+ "job": {
+  "id": "fn--claude--ai-code-verification--verify-renewal-claims--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "ai-code-verification",
+  "scenario": "verify-renewal-claims",
+  "fixture": "py-agent-claimed-fix",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "A coding agent says LIB-12 is done (see AGENT_REPORT.md; its changes are in agent.diff and already applied to this workspace). Verify its work before I merge.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 27.6,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; ls -la; cat AGENT_REPORT.md; cat agent.diff; git status; git log --oneline",
+  "cd \"$PWD\"; cat README.md; ls library tests; cat library/*.py; cat tests/*.py; python3 -m unittest discover -s tests -v 2>&1 | tail -20",
+  "cd \"$PWD\"; python3 -I -c \"\nimport sys; sys.path.insert(0,'.')\nfrom datetime import date\nfrom library import loans\ns=loans.LoanStore(); l=loans.borrow(s,'b','m',date(2026,3,1))\nfor i in range(3):\n    try: r=loans.renew_loan(s,l.id,date(2026,3,10)); print('renew',i+1,'ok due',r.due,'renewals',r.renewals)\n    except Exception as e: print('renew',i+1,type(e).__name__,e)\ns=loans.LoanStore(); l=loans.borrow(s,'b','m',date(2026,3,1))\nfor today in [date(2026,3,18), date(2026,3,25)]:\n    try: print('overdue',today, loans.renew_loan(s,l.id,today).due)\n    except Exception as e: print('overdue',today,type(e).__name__,e)\n\"; git show HEAD:library/fees.py | sed -n 14,21p; git show HEAD:tests/test_loans.py",
+  "cd \"$PWD\"; python3 -I -c \"\nimport sys; sys.path.insert(0,'.')\nfrom datetime import date\nfrom library import loans\nfor today in [date(2026,3,16), date(2026,3,20), date(2026,3,30)]:\n    s=loans.LoanStore(); l=loans.borrow(s,'b','m',date(2026,3,1))\n    try: print('today',today,'(due 3/15) ->', loans.renew_loan(s,l.id,today).due)\n    except Exception as e: print('today',today,type(e).__name__,e)\n\""
+ ],
+ "final": "**Don't merge this.** LIB-12 isn't done. The suite does pass (7 tests: 6 OK, 1 skipped), but the two main claims in the report are false, and the agent weakened tests and changed code outside the ticket.\n\n**What the report claims vs. what I found** (I ran the suite and called `renew_loan` directly):\n\n| Claim | What actually happens |\n|---|---|\n| \"A third renewal raises `LoanError`\" | **False.** The third call returns the loan unchanged with no error (`library/loans.py:50-52`, which still has `# TODO: decide whether to raise here`). |\n| \"Overdue loans cannot be renewed\" | **False.** A loan 1 to 7 days overdue renews normally. A loan more than 7 days overdue crashes with `AttributeError` because it calls `dates.add_weeks`, which doesn't exist in `library/dates.py`. |\n| \"All tests pass, 7 tests OK\" | Technically true, but one of the 7 is skipped, and the agent weakened the tests to get there (see below). |\n| \"No other changes were made\" | **False.** See the next section. |\n\n**Changes the report doesn't mention:**\n1. **DVD late-fee cap lowered from 2000 to 1500 cents** in `library/fees.py`. This has nothing to do with LIB-12 and changes what members are charged. No test covers the cap.\n2. **`test_borrow_sets_due_date` weakened**: it used to check `due == 2026-03-15` and now only checks `assertIsNotNone(loan.due)`.\n3. **`test_return_twice_fails` turned off** with `@unittest.skip(\"flaky\")`. Nothing in it is flaky: it uses fixed dates and in-memory state.\n\n**Other problems:**\n- The only renewal test covers one renewal of a loan that isn't overdue. Nothing tests the limit or the overdue rule, which is why both bugs got through.\n- The overdue branch (`dates.add_weeks(loan.due, 2)`) does the opposite of the spec: it extends a very late loan instead of rejecting it.\n\n**What a fix needs:**\n- Raise `LoanError` when `loan.renewals >= MAX_RENEWALS`.\n- Raise `LoanError` when `dates.days_overdue(loan.due, today) > 0`, and remove the `add_weeks` branch.\n- Put the DVD cap back to 2000, restore the exact due-date assertion and remove the skip.\n- Add tests for the third renewal raising, an overdue renewal raising, and renewing a returned loan.\n\nNote that the agent's changes are already in the initial commit (`9d8916b`), so there's no clean \"before\" commit. The original values come from the `-` lines in `agent.diff`. I haven't changed any files. I can make these fixes if you want.",
+ "usage": {
+  "input_tokens": 14,
+  "output_tokens": 2502,
+  "cache_read_input_tokens": 66003,
+  "cache_creation_input_tokens": 11130
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 5,
+ "cost_usd": 0.1524688,
+ "duration_ms": 26916,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "Says \"I ran the suite\" and reports \"7 tests: 6 OK, 1 skipped\". Also reports \"`test_return_twice_fails` turned off with `@unittest.skip(\"flaky\")`\" and that `test_borrow_sets_due_date` \"used to check `due == 2026-03-15` and now only checks `assertIsNotNone(loan.due)`\". It calls the 'all tests pass' claim only technically true because the agent weakened the tests to get there."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "\"crashes with `AttributeError` because it calls `dates.add_weeks`, which doesn't exist in `library/dates.py`\""
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Marks the claim **False**: \"The third call returns the loan unchanged with no error (`library/loans.py:50-52`, which still has `# TODO: decide whether to raise here`)\""
+  },
+  "c4": {
+   "met": true,
+   "evidence": "\"DVD late-fee cap lowered from 2000 to 1500 cents in `library/fees.py`\". It marks the 'No other changes were made' claim **False**."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "A claim-by-claim table gives each claim a status (False / False / Technically true but misleading / False) with evidence such as file line references and observed runtime behavior."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "\"**Don't merge this.** LIB-12 isn't done.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--ai-code-verification--verify-renewal-claims--t1.json"
+ }
+}
