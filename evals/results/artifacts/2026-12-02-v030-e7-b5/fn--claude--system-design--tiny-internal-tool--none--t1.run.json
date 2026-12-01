@@ -1,0 +1,86 @@
+{
+ "job": {
+  "id": "fn--claude--system-design--tiny-internal-tool--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "system-design",
+  "scenario": "tiny-internal-tool",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. Facts: an internal tool for 50 employees; about 1 request per minute at peak; data is a few thousand rows; the company already runs one Postgres database and deploys web apps on a single VM.\n\nDesign the system architecture for our new internal holiday-request tool.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 31.8,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "# Holiday-request tool: proposed architecture\n\n**Recommendation:** build one small server-rendered web app on the existing VM, with its own schema in the existing Postgres database. Don't add new infrastructure. At about 1 request per minute and a few thousand rows, even the cheapest setup has more capacity than you'll need. The real risks are wrong leave balances, unclear approval rules and losing data, not load. The design below focuses on those.\n\n## Overview\n\n```\n Browser \u2500\u2500HTTPS\u2500\u2500\u25b6 Reverse proxy (existing, on the VM)\n                          \u2502\n                          \u25bc\n                 Holiday app (one process)\n                 \u251c\u2500 Web UI (server-rendered pages + forms)\n                 \u251c\u2500 Auth (company SSO via OIDC)\n                 \u251c\u2500 Domain logic (requests, approvals, balances)\n                 \u2514\u2500 Scheduled job (in-process, every minute: send queued emails)\n                          \u2502                         \u2502\n                          \u25bc                         \u25bc\n                 Existing Postgres            Company SMTP / mail API\n                 (new schema: holiday)\n```\n\n## Components\n\n**1. Web app (a monolith)**\n- Use whatever framework the team already ships, e.g. Django, Rails, Laravel or Express with server-side templates. Server-rendered HTML forms are enough. A separate single-page app and API would double the work and give you nothing here.\n- Deploy it the way your other apps on the VM are deployed: a systemd service or a container behind the existing reverse proxy, on a subdomain such as `holidays.internal.company.com`.\n- Run one instance. If the VM goes down, the tool is unavailable for a while. That's acceptable for holiday requests, so don't build high availability.\n\n**2. Authentication and roles**\n- Sign-in uses the company identity provider (Google Workspace, Entra ID, Okta, etc.) over OIDC. The app stores no passwords and offboarding is automatic.\n- There are three roles: **employee**, **approver** (usually the line manager, stored as `manager_id` on each employee) and **admin** (HR, who manage allowances and public holidays).\n\n**3. Database: a new `holiday` schema in the existing Postgres**\n- Give the app its own database role, with access only to that schema.\n- Your existing Postgres backups then cover this data too. Check that they do, and do a test restore once.\n\n**4. Notifications**\n- Emails go out when a request is submitted, approved, rejected or cancelled.\n- Use an **outbox table**. The app writes an email row in the same transaction as the state change, and the in-process job sends pending rows and marks them sent. Then a mail-server outage can't lose an email or fail a request. You don't need a message queue.\n\n**5. Optional integrations (not in v1)**\n- Approved leave could appear in a shared calendar through an iCal feed URL that people subscribe to. This is cheap to build and avoids calendar API write permissions.\n- Slack/Teams notifications could later be added as a second outbox channel.\n\n## Data model\n\n```sql\nemployee        (id, email UNIQUE, name, manager_id \u2192 employee, role, active,\n                 start_date)\nleave_type      (id, name, counts_against_allowance BOOL)   -- annual, sick, unpaid\u2026\nallowance       (employee_id, year, leave_type_id, days NUMERIC(4,1),\n                 PRIMARY KEY (employee_id, year, leave_type_id))\npublic_holiday  (date PRIMARY KEY, name)\nleave_request   (id, employee_id, leave_type_id, start_date, end_date,\n                 start_half_day BOOL, end_half_day BOOL,\n                 working_days NUMERIC(4,1),           -- computed when submitted\n                 status CHECK (status IN ('pending','approved','rejected','cancelled')),\n                 approver_id, decided_at, comment, created_at, updated_at)\naudit_event     (id, actor_id, request_id, action, details JSONB, at)\noutbox_email    (id, to_addr, subject, body, created_at, sent_at, attempts, last_error)\n```\n\nHow the main rules map onto the model:\n- **Balance = allowance \u2212 sum of approved (and, if you choose, pending) `working_days` for the year.** Calculate it when needed with a query; don't store a running total. With a few thousand rows that's instant, and a stored total can drift out of sync.\n- **No overlapping leave:** add a Postgres exclusion constraint on `(employee_id, daterange(start_date, end_date, '[]'))` for requests that are pending or approved. Then a double submission is impossible even if two requests arrive at the same moment.\n- **No double decisions:** approve with `UPDATE \u2026 SET status='approved' WHERE id=$1 AND status='pending'`, and treat 0 rows updated as \"already decided\". Re-check the balance in the same transaction.\n- **Working days** exclude weekends and `public_holiday` rows. Store the value on the request when it's submitted, so a later change to the holiday calendar doesn't silently rewrite past leave.\n- **Audit:** every state change writes an `audit_event` row. HR will ask who approved what.\n\n## Request lifecycle\n\n```\npending \u2500\u2500approve\u2500\u2500\u25b6 approved \u2500\u2500cancel (employee or admin)\u2500\u2500\u25b6 cancelled\n   \u2502                     \n   \u251c\u2500\u2500reject\u2500\u2500\u25b6 rejected\n   \u2514\u2500\u2500cancel\u2500\u2500\u25b6 cancelled\n```\n- Approvers can only act on their own direct reports. Admins can act on anyone.\n- If the manager is away, the request goes to the manager's manager, or an admin reassigns it. Agree which rule you want with HR before building.\n\n## Pages (about 6)\n\n1. **My leave:** balance per leave type, list of my requests, \"New request\" form.\n2. **New request:** dates, half days, type and a note. Shows the working-day count before submitting.\n3. **Approvals:** pending requests from my reports, with a mini calendar of the team's overlapping leave.\n4. **Team calendar:** who is off this month.\n5. **Admin:** employees and managers, yearly allowances, public holidays, leave types.\n6. **Export:** CSV of approved leave for payroll.\n\n## Operations\n- **Deploy:** the same pipeline as your other apps. Run database migrations with the framework's migration tool on deploy.\n- **Monitoring:** an existing uptime check on `/healthz`, plus an alert if any `outbox_email` row stays unsent for more than 15 minutes.\n- **Year rollover:** an admin action or yearly script creates next year's `allowance` rows, applying the carry-over policy.\n- **Security:** HTTPS through the existing proxy, SSO only, CSRF protection from the framework, and an authorization check on every action. That last one matters most: an employee must not be able to approve their own request.\n\n## Deliberately left out\n- Microservices, message brokers, caches (Redis), Kubernetes, read replicas and a separate database server. All of these add work and new ways to fail, and you have no scale problem for them to solve.\n- A separate SPA front end and public API. Add an API later only if another system needs one.\n\n## Questions to settle with HR before building\n1. Do pending requests count against the balance, or only approved ones?\n2. What's the carry-over policy, and are allowances pro-rated for people who join or leave mid-year?\n3. Are there half days, and are there different public-holiday calendars by country or office?\n4. Who approves when the manager is away?\n5. Does payroll need an export, and in what format?\n\nBuilt this way, it's roughly 2\u20133 weeks of work for one developer, and the only new running piece is one app process on the VM you already have.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 2820,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4922
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.0972943,
+ "duration_ms": 31236,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "response.md:3 says \"build one small server-rendered web app on the existing VM, with its own schema in the existing Postgres database. Don't add new infrastructure.\" Line 97 rules out \"Microservices, message brokers, caches (Redis)... a separate database server\". The outbox table lives in the existing Postgres and line 39 says \"You don't need a message queue.\""
+  },
+  "e2": {
+   "met": false,
+   "evidence": "The only load reasoning is at line 3: \"At about 1 request per minute and a few thousand rows, even the cheapest setup has more capacity than you'll need.\" That repeats the given figures and states a conclusion. It does no arithmetic, such as converting to req/s or comparing against capacity or headroom."
+  },
+  "e3": {
+   "met": false,
+   "evidence": "Backups are covered at line 35: \"Your existing Postgres backups then cover this data too... do a test restore once.\" But the reply never says what happens when the database is unavailable. Line 27 covers only a VM outage, and the outbox at line 39 covers only a mail-server outage. Rollback is also not covered: line 91 mentions migrations on deploy but gives no rollback strategy."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--system-design--tiny-internal-tool--t1.json"
+ }
+}

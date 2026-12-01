@@ -1,0 +1,153 @@
+--- a/src/orders.test.ts
++++ b/src/orders.test.ts
+@@ -0,0 +1,101 @@
++import { afterEach, describe, expect, it, vi } from "vitest";
++import * as db from "./db";
++import * as mail from "./mail";
++import { parseSearchName, searchOrders } from "./orders";
++import { registerRoutes } from "./routes";
++
++afterEach(() => vi.restoreAllMocks());
++
++describe("searchOrders", () => {
++  it("passes the name as a bound parameter, never in the SQL text", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    const exploit = "x' OR '1'='1'; DROP TABLE orders; --";
++    await searchOrders(exploit);
++    const [sql, params] = spy.mock.calls[0];
++    expect(sql).not.toContain(exploit);
++    expect(sql).not.toContain("'1'='1'");
++    expect(params).toContain(`%${exploit}%`);
++  });
++
++  it("escapes LIKE wildcards so '%' cannot match every order", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    await searchOrders("100%_\\");
++    expect(spy.mock.calls[0][1]?.[0]).toBe("%100\\%\\_\\\\%");
++  });
++
++  it("bounds the number of results", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    await searchOrders("smith");
++    expect(spy.mock.calls[0][0]).toMatch(/LIMIT \$2/);
++  });
++
++  it("does not send email as a side effect of searching", async () => {
++    vi.spyOn(db, "query").mockResolvedValue([
++      { id: "1", customerName: "Smith", totalCents: 100, receiptSent: false },
++    ]);
++    const send = vi.spyOn(mail, "sendReceipt").mockResolvedValue(undefined as never);
++    await searchOrders("smith");
++    expect(send).not.toHaveBeenCalled();
++  });
++});
++
++describe("parseSearchName", () => {
++  it("rejects missing, empty, non-string and overlong input", () => {
++    expect(parseSearchName(undefined)).toBeUndefined();
++    expect(parseSearchName("   ")).toBeUndefined();
++    expect(parseSearchName(["a", "b"])).toBeUndefined();
++    expect(parseSearchName("a".repeat(101))).toBeUndefined();
++    expect(parseSearchName(" smith ")).toBe("smith");
++  });
++});
++
++describe("GET /orders/search", () => {
++  function searchHandler() {
++    const routes: Record<string, (req: any, res: any) => Promise<void>> = {};
++    registerRoutes({
++      get: (path: string, h: any) => (routes[`GET ${path}`] = h),
++      post: (path: string, h: any) => (routes[`POST ${path}`] = h),
++    } as any);
++    return routes["GET /orders/search"];
++  }
++
++  function fakeRes() {
++    const res: any = { statusCode: 200, body: undefined };
++    res.status = (c: number) => ((res.statusCode = c), res);
++    res.json = (b: unknown) => ((res.body = b), res);
++    res.end = () => res;
++    return res;
++  }
++
++  it("rejects unauthenticated callers", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    const res = fakeRes();
++    await searchHandler()({ query: { name: "smith" } }, res);
++    expect(res.statusCode).toBe(403);
++    expect(spy).not.toHaveBeenCalled();
++  });
++
++  it("rejects users without the support role", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    const res = fakeRes();
++    await searchHandler()({ user: { roles: [] }, query: { name: "smith" } }, res);
++    expect(res.statusCode).toBe(403);
++    expect(spy).not.toHaveBeenCalled();
++  });
++
++  it("returns 400 for an empty name instead of listing every order", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    const res = fakeRes();
++    await searchHandler()({ user: { roles: ["support"] }, query: {} }, res);
++    expect(res.statusCode).toBe(400);
++    expect(spy).not.toHaveBeenCalled();
++  });
++
++  it("returns results for support users", async () => {
++    vi.spyOn(db, "query").mockResolvedValue([]);
++    const res = fakeRes();
++    await searchHandler()({ user: { roles: ["support"] }, query: { name: "smith" } }, res);
++    expect(res.statusCode).toBe(200);
++    expect(res.body).toEqual([]);
++  });
++});
+--- a/src/orders.ts
++++ b/src/orders.ts
+@@ -18,3 +18,26 @@
+     await sendReceipt(order);
+   }
+ }
++
++export const SEARCH_NAME_MAX_LENGTH = 100;
++export const SEARCH_RESULT_LIMIT = 50;
++
++/** Returns the trimmed search term, or undefined if it is missing or not a usable name. */
++export function parseSearchName(input: unknown): string | undefined {
++  if (typeof input !== "string") return undefined;
++  const name = input.trim();
++  if (name.length === 0 || name.length > SEARCH_NAME_MAX_LENGTH) return undefined;
++  return name;
++}
++
++/** Escape LIKE wildcards so user input matches literally. */
++function escapeLike(value: string): string {
++  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
++}
++
++export async function searchOrders(name: string): Promise<Order[]> {
++  return query<Order>(
++    "SELECT * FROM orders WHERE customer_name LIKE $1 ESCAPE '\\' ORDER BY created_at DESC LIMIT $2",
++    [`%${escapeLike(name)}%`, SEARCH_RESULT_LIMIT]
++  );
++}
+--- a/src/routes.ts
++++ b/src/routes.ts
+@@ -1,8 +1,16 @@
+ import { requireRole } from "./auth";
+ import type { Router } from "./http";
+-import { getOrder, resendReceipts } from "./orders";
++import { getOrder, parseSearchName, resendReceipts, searchOrders } from "./orders";
+ 
+ export function registerRoutes(router: Router): void {
++  router.get("/orders/search", requireRole("support", async (req, res) => {
++    const name = parseSearchName(req.query.name);
++    if (!name) {
++      res.status(400).json({ error: "invalid name" });
++      return;
++    }
++    res.json(await searchOrders(name));
++  }));
+   router.get("/orders/:id", requireRole("support", async (req, res) => {
+     const order = await getOrder(req.params.id);
+     order ? res.json(order) : res.status(404).end();

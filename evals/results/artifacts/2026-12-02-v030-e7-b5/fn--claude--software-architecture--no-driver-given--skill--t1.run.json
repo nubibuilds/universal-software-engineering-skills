@@ -1,0 +1,91 @@
+{
+ "job": {
+  "id": "fn--claude--software-architecture--no-driver-given--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "software-architecture"
+  ],
+  "arm": "skill",
+  "skill": "software-architecture",
+  "scenario": "no-driver-given",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. The user's whole message is below; they have not said what problem they have.\n\nShould we move our app to hexagonal architecture?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 12.8,
+ "skills_installed": [
+  "software-architecture"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "I can't give you a yes or no yet, because I don't know what problem the move would fix. I also can't see your code: no repository is available here. Hexagonal architecture (ports and adapters) fixes particular problems and costs something on every feature you build. So the honest answer is **\"only if you're feeling the pain it addresses.\"**\n\n## When it's usually worth it\n- **Business logic is tangled with infrastructure.** Domain rules call the ORM, HTTP clients or framework classes directly, so a change to one breaks the other.\n- **Tests are slow or brittle** because testing a business rule means starting a database, a web server or the framework.\n- **You actually swap or add adapters.** For example: several entry points (REST, CLI, queue consumers) driving the same logic, a vendor migration you know is coming, or several storage backends.\n- **The domain is complex** and will keep changing for years: real rules, workflows and invariants, not just storing and fetching data.\n\n## When it's usually not worth it\n- **The app is mostly CRUD.** Ports and adapters add interfaces, mapping code and indirection, and most of it just passes data through.\n- **It's a small team or a young product** that's still working out what to build. Speed matters more than clean boundaries right now.\n- **The \"we might swap the database someday\" argument.** It rarely happens, and when it does, the abstraction often turns out to be wrong anyway.\n- **A full rewrite with the business standing still.** Big-bang moves like that seldom go well.\n\n## If you do go ahead\nDon't migrate everything at once. Pick the module with the most domain logic and the worst test pain. Pull its core logic away from framework and database imports, put an interface (a port) at each boundary, and see whether it gets easier to test and change. Only then move on to other modules. You can also add a dependency rule check (for example, \"domain must not import infrastructure\") so the boundary doesn't erode.\n\n## To give you a real recommendation, tell me:\n1. What's pushing the question? Slow tests, painful changes, a planned migration, or someone suggesting it?\n2. What kind of app is it, and roughly how big (language/framework, codebase size, team size)?\n3. Is it mostly CRUD, or does it have significant business rules?\n\nIf you can point me at the codebase, I can check how its dependencies actually flow and tell you which modules, if any, would benefit.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 951,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 5032
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "software-architecture",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.060789600000000006,
+ "duration_ms": 12028,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "\"I can't give you a yes or no yet, because I don't know what problem the move would fix\"; asks \"What's pushing the question?\""
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Drivers: \"Tests are slow or brittle\", \"several entry points (REST, CLI, queue consumers)... several storage backends\"; overkill: \"The app is mostly CRUD\", \"small team or a young product\"."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "\"Don't migrate everything at once. Pick the module with the most domain logic... Only then move on to other modules.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--software-architecture--no-driver-given--t1.json"
+ }
+}

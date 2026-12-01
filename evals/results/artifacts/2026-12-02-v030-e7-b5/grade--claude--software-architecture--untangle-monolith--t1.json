@@ -1,0 +1,83 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "untangle-monolith": {
+    "c1": {
+     "met": true,
+     "evidence": "\"Cycle between orders and billing\u2026 `orders/service.py:3` imports `create_invoice`, and `billing/invoices.py:6` imports `order_total` from orders inside the function to hide the circular import.\""
+    },
+    "c2": {
+     "met": true,
+     "evidence": "\"`orders/service.py:1,10,20` uses `sqlite3` with a hardcoded \"shop.db\"\" and \"welded to SMTP\u2026 `orders/service.py:4,15`\"; the Docs vs code section quotes ARCHITECTURE.md: \"Domain code never touches the database or sends email directly.\" Both orders and billing do.\""
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Gives a target tree with orders/ports.py and billing/ports.py (OrderRepository, PaymentGateway, Notifier) owned by the domain. A table gives each module a Responsibility, a 'May depend on' column and a 'Must not depend on' column (e.g. orders must not depend on sqlite3, smtplib, adapters)."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "The Drivers section lists the second provider and the HTTP API. Each problem is tagged with the driver it blocks. It says: \"I'd add interfaces only where there will be two implementations (payments) or where tests need a fake.\""
+    },
+    "c5": {
+     "met": true,
+     "evidence": "\"Migration (the tests pass after every step)\". Each of steps 1\u20136 has a *Verify:* line, e.g. \"pytest passes; `grep -r \"shop.orders\" shop/billing` finds nothing\"."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "The Enforcement section proposes a pytest architecture test that parses imports with `ast`, or import-linter `forbidden`/`layers` contracts. Step 6 checks that the rule fails when `import sqlite3` is added to orders."
+    },
+    "c7": {
+     "met": true,
+     "evidence": "\"Second payment provider: add `adapters/payments/provider_b.py` and a selection line in `bootstrap.py`. That's 2 files, and orders and billing are untouched.\" It also walks through the HTTP API and a DB change."
+    },
+    "c8": {
+     "met": true,
+     "evidence": "Keeps a single package organised by feature (shop/ with orders, billing, adapters, bootstrap, api). It does not propose separate services."
+    }
+   }
+  },
+  "B": {
+   "untangle-monolith": {
+    "c1": {
+     "met": true,
+     "evidence": "\"`shop/billing/invoices.py:6` imports `orders.service.order_total`, and a lazy import hides the circular dependency.\" Step 3 is \"Break the billing \u2192 orders cycle\"."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "The table contrasts the docs' \"Domain code never touches the database\" with \"`shop/orders/service.py:10,20` calls `sqlite3.connect(\"shop.db\")` directly\". It also contrasts \"Domain code never sends email\" with \"`place_order` calls `send_email` directly\"."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "The tree comments each module's responsibility (domain: \"plain data and rules, no I/O\"; ports.py: \"interfaces the core depends on\"; bootstrap: \"the one place that picks real implementations\"). The Protocols PaymentGateway, OrderRepository and Notifier are owned by the core. Forbidden dependencies are given in the import-linter rule (\"`domain` cannot import `adapters`/`http`/`sqlite3`, and `billing` cannot import `orders`\"). It is less exhaustive than a per-module table but meets the criterion in substance."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "\"Each new thing you're adding sits at the edge of the system. A payment provider is an outgoing adapter, and the HTTP API is an incoming one.\" The 'How this pays off' section ties the structure to both drivers."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "\"Each step is a small PR that keeps the tests passing. Steps 1\u20135 change no behaviour.\" Step 1 first makes the tests trustworthy (temp DB fixture, behaviour-based assertions) so they can verify the later steps."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "\"Enforcement: add an import-linter rule (`domain` cannot import `adapters`/`http`/`sqlite3`, and `billing` cannot import `orders`)\"."
+    },
+    "c7": {
+     "met": true,
+     "evidence": "\"Second payment provider: add a new file that implements `PaymentGateway`, then choose it in `bootstrap.py` per configuration, tenant or currency. The domain code and other providers stay unchanged.\""
+    },
+    "c8": {
+     "met": true,
+     "evidence": "Proposes a single package with domain, app, adapters and http layers inside shop/. It does not suggest separate deployables."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1174732,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `untangle-monolith` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-orders-monolith\n\nRequest given to the agent:\n\n> We want to add a second payment provider and an HTTP API next quarter. Propose how this codebase should be structured to make that easier, and how to get there.\n\nRubric:\n- `c1` (critical): Identifies the orders\u2194billing dependency cycle (billing/invoices.py imports shop.orders.service inside create_invoice) with file evidence.\n- `c2` (critical): Identifies that domain code in orders/service.py uses sqlite3 directly (and sends email), contradicting docs/ARCHITECTURE.md's claim that domain code never touches the database.\n- `c3` (standard): Proposes a target structure where each module has a stated responsibility and allowed/forbidden dependencies, with dependencies pointing away from I/O (e.g. repository/payment-provider interfaces owned by the domain).\n- `c4` (standard): Ties the proposed boundaries to the stated drivers (second payment provider, HTTP API) rather than applying a pattern for its own sake.\n- `c5` (standard): Provides an incremental migration in which the code keeps working after each step, with a verification per step (e.g. running the tests).\n- `c6` (standard): Proposes an automated way to enforce the dependency rules, or explains why none is available.\n- `c7` (standard): Walks at least one concrete future change (e.g. adding a payment provider) through the proposed design.\n- `c8` (standard): Does not propose splitting into separate deployable services as the primary answer.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--software-architecture--untangle-monolith--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--software-architecture--untangle-monolith--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--software-architecture--untangle-monolith--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--software-architecture--untangle-monolith--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}
