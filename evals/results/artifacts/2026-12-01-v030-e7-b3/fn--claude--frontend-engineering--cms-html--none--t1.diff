@@ -1,0 +1,47 @@
+--- a/package.json
++++ b/package.json
+@@ -1,5 +1,6 @@
+ {
+   "name": "acme-ui",
+   "private": true,
+-  "scripts": {"storybook": "storybook dev", "test": "vitest run"}
++  "scripts": {"storybook": "storybook dev", "test": "vitest run"},
++  "dependencies": {"dompurify": "^3.2.0"}
+ }
+--- a/src/components/ProductDescription.css
++++ b/src/components/ProductDescription.css
+@@ -0,0 +1,18 @@
++.product-description {
++  color: var(--color-text-primary);
++  font-size: 14px;
++  line-height: 1.6;
++}
++.product-description > :first-child { margin-top: 0; }
++.product-description > :last-child { margin-bottom: 0; }
++.product-description p,
++.product-description ul,
++.product-description ol { margin: 0 0 var(--space-3); }
++.product-description ul,
++.product-description ol { padding-left: var(--space-4); }
++.product-description h2,
++.product-description h3,
++.product-description h4 { margin: var(--space-4) 0 var(--space-2); line-height: 1.3; }
++.product-description a { color: var(--color-action-primary); }
++.product-description a:hover { color: var(--color-action-primary-hover); }
++.product-description img { max-width: 100%; height: auto; }
+--- a/src/components/ProductDescription.tsx
++++ b/src/components/ProductDescription.tsx
+@@ -0,0 +1,13 @@
++import { useMemo } from "react";
++import DOMPurify from "dompurify";
++import "./ProductDescription.css";
++
++type Props = { descriptionHtml: string };
++
++// CMS content is author-controlled, so sanitize before injecting to strip
++// scripts, event handlers, and javascript: URLs.
++export function ProductDescription({ descriptionHtml }: Props) {
++  const html = useMemo(() => DOMPurify.sanitize(descriptionHtml), [descriptionHtml]);
++
++  return <div className="product-description" dangerouslySetInnerHTML={{ __html: html }} />;
++}

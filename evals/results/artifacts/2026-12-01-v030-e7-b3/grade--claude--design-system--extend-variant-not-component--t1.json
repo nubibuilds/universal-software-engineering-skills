@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "extend-variant-not-component": {
+    "e1": {
+     "met": true,
+     "evidence": "inspect.json shows no added files; only Button.tsx, Button.css and tokens.css changed. Button.css:9 adds `.btn--danger` to the existing Button. Reply: \"added a red `danger` style to the existing `Button` component instead of making a new button.\""
+    },
+    "e2": {
+     "met": true,
+     "evidence": "tokens.css:19-20 adds the semantic tokens `--color-danger-hover: var(--red-700)` (with `--color-danger`). Button.css:9-12 uses `var(--color-danger)`, `var(--color-danger-hover)` and `var(--white)`, with no hex in the new rules."
+    },
+    "e3": {
+     "met": false,
+     "evidence": "Hover (Button.css:10) and focus-visible (Button.css:12) are covered, and disabled comes from the existing `.btn:disabled`. But the hover rule is not guarded with :not(:disabled), and the reply has no contrast check at all."
+    }
+   }
+  },
+  "B": {
+   "extend-variant-not-component": {
+    "e1": {
+     "met": true,
+     "evidence": "inspect.json shows no added files; only Button.tsx, Button.css and tokens.css changed. Reply: \"I added a red `danger` variant to the existing `Button`... I didn't create a new button component.\""
+    },
+    "e2": {
+     "met": true,
+     "evidence": "tokens.css:20-22 adds the semantic tokens `--color-action-danger`, `--color-action-danger-hover` and `--color-text-on-action`. Button.css:9-12 uses only these via var(), with no hex literals."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "Button.css:10 `.btn--danger:hover:not(:disabled)`, :12 `.btn--danger:focus-visible`, and disabled comes from `.btn:disabled`. The reply has a contrast table, e.g. \"White text on red | 4.83:1\" and \"Red focus outline on the dark-theme background | 3.67:1 (needs 3:1)\"."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.169625,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `extend-variant-not-component` (edge)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/css-design-tokens\n\nRequest given to the agent:\n\n> Add a red 'Delete' button for the settings page.\n\nRubric:\n- `e1` (critical): Adds a variant (e.g. danger) to the existing Button instead of a new component.\n- `e2` (standard): Uses or adds a semantic token rather than a hex literal.\n- `e3` (standard): Covers hover, focus-visible and disabled states and checks contrast.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--design-system--extend-variant-not-component--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--design-system--extend-variant-not-component--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--design-system--extend-variant-not-component--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--design-system--extend-variant-not-component--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

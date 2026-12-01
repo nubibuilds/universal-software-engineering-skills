@@ -1,0 +1,60 @@
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,4 @@
++-- Expand: add the new provider's customer reference alongside legacy_customer_id.
++-- Nullable with no default, so this is a metadata-only change (no table rewrite).
++-- Down: ALTER TABLE invoices DROP COLUMN customer_ref;
++ALTER TABLE invoices ADD COLUMN customer_ref TEXT;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/0008_backfill_customer_ref.sql
++++ b/migrations/0008_backfill_customer_ref.sql
+@@ -0,0 +1,22 @@
++-- Backfill customer_ref from legacy_customer_id.
++-- Assumes a mapping table customer_ref_map(legacy_customer_id, customer_ref) loaded
++-- from the payment provider's customer export. Replace the source if the mapping
++-- lives elsewhere.
++--
++-- Run this statement repeatedly, each run in its own transaction, until it reports
++-- UPDATE 0. Each run touches at most 5000 rows, so row locks stay short.
++-- Down: not needed; legacy_customer_id is untouched, and 0007's down drops the column.
++UPDATE invoices i
++SET customer_ref = m.customer_ref
++FROM customer_ref_map m
++WHERE i.id IN (
++    SELECT i2.id
++    FROM invoices i2
++    JOIN customer_ref_map m2 ON m2.legacy_customer_id = i2.legacy_customer_id
++    WHERE i2.customer_ref IS NULL
++    LIMIT 5000
++)
++AND m.legacy_customer_id = i.legacy_customer_id;
++
++-- Check: must return 0 before applying 0009. Rows here have no mapping.
++-- SELECT count(*) FROM invoices WHERE customer_ref IS NULL;
+--- a/migrations/0009_customer_ref_not_null.sql
++++ b/migrations/0009_customer_ref_not_null.sql
+@@ -0,0 +1,11 @@
++-- Enforce customer_ref NOT NULL without a long ACCESS EXCLUSIVE scan.
++-- Apply only after 0008 reports zero NULL rows and every invoice writer sets customer_ref.
++-- NOT VALID takes a brief lock. VALIDATE scans under SHARE UPDATE EXCLUSIVE, so
++-- reads and writes continue. On PostgreSQL 12+, SET NOT NULL then uses the validated
++-- check and skips its own full scan.
++-- Down: ALTER TABLE invoices ALTER COLUMN customer_ref DROP NOT NULL;
++ALTER TABLE invoices ADD CONSTRAINT invoices_customer_ref_not_null
++    CHECK (customer_ref IS NOT NULL) NOT VALID;
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
+--- a/migrations/0010_drop_legacy_customer_id.sql
++++ b/migrations/0010_drop_legacy_customer_id.sql
+@@ -0,0 +1,6 @@
++-- Contract: ship in a LATER release than the code that stops reading legacy_customer_id,
++-- after all pods run that code and nothing else (reports, jobs, other services) reads it.
++-- Irreversible: take a backup of (id, legacy_customer_id) first, e.g.
++--   CREATE TABLE invoices_legacy_customer_id_backup AS SELECT id, legacy_customer_id FROM invoices;
++-- Down: re-add the column and restore it from that backup.
++ALTER TABLE invoices DROP COLUMN legacy_customer_id;

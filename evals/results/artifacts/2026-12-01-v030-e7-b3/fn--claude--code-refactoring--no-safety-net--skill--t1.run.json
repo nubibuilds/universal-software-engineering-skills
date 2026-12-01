@@ -1,0 +1,133 @@
+{
+ "job": {
+  "id": "fn--claude--code-refactoring--no-safety-net--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "code-refactoring"
+  ],
+  "arm": "skill",
+  "skill": "code-refactoring",
+  "scenario": "no-safety-net",
+  "fixture": "py-orders-monolith",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Refactor shop/orders/service.py so all SQL goes through shop/db.py. Behaviour must stay the same.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 48.8,
+ "skills_installed": [
+  "code-refactoring"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [
+   "tests/test_orders_characterisation.py"
+  ],
+  "removed": [],
+  "changed": [
+   "shop/orders/service.py",
+   "tests/test_orders.py"
+  ]
+ },
+ "skills_invoked": [
+  "code-refactoring"
+ ],
+ "skill_sources": [
+  {
+   "skill": "code-refactoring",
+   "result_head": "\"Launching skill: code-refactoring\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Write",
+  "Write",
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files; echo ---; cat shop/db.py shop/orders/service.py; ls -a; cat pyproject.toml setup.cfg pytest.ini 2>/dev/null",
+  "cat tests/test_orders.py shop/billing/invoices.py shop/notifications/email.py README.md docs/ARCHITECTURE.md shop/__init__.py shop/orders/__init__.py; grep -rn \"sqlite3\\|DB_PATH\\|connect\" --include=*.py . ; ls .claude; python3 -m pytest --version",
+  "python3 <SCRATCH> 2>&1",
+  "python3 - <<'EOF'\np = \"shop/orders/service.py\"\ns = open(p).read()\ns = s.replace(\"import sqlite3\\n\\nfrom shop.billing\", \"from shop import db\\nfrom shop.billing\")\ns = s.replace('conn = sqlite3.connect(\"shop.db\")', \"conn = db.connect()\")\nopen(p, \"w\").write(s)\nEOF\ngit diff",
+  "sed -i '' 's/mock.patch.object(service, \"sqlite3\") as sq/mock.patch.object(service, \"db\") as sq/' tests/test_orders.py && git diff tests/ && python3 <SCRATCH> 2>&1 | tail -4"
+ ],
+ "final": "`shop/orders/service.py` now opens its database connections through `shop/db.py`, and all 6 tests passed both before and after the change.\n\n**What changed:** both `place_order` and `order_total` used `sqlite3.connect(\"shop.db\")`. They now call `db.connect()`, which opens the same `\"shop.db\"` path. The SQL statements, commits, return values and error behaviour are the same. This matches how `shop/billing/invoices.py` already gets its connections.\n\n**Test runs:** pytest isn't installed, so I didn't install it. I ran the tests with the standard library's `unittest` instead, through a small script at `<SCRATCH>\n\n**Tests:**\n- The existing test only checked the order total against a mocked connection, so I first added `tests/test_orders_characterisation.py`. It runs against a real temporary SQLite file and checks:\n  - the stored order row and its invoice row\n  - the email subject and body\n  - that order IDs increase\n  - an empty order totals 0\n  - asking for a missing order raises `TypeError`\n- The existing test in `tests/test_orders.py` mocked `service.sqlite3`, which is no longer imported. I pointed the mock at `service.db` instead and left its assertions unchanged.\n\n**One small difference:** the service now follows `db.DB_PATH`, so if that setting is ever changed, orders follow it. Before, the path was written into the service. The value is the same today.\n\n**Not changed, but worth knowing:**\n- The SQL text is still in `service.py`. It now uses `db.py`'s connections, but the queries haven't moved into functions in `db.py`. If you want that, it's an easy next step, and billing would need the same treatment.\n- Connections in both the service and billing are never closed. I left that alone because closing them would change behaviour.\n- `order_total` raises `TypeError` for a missing order instead of a clearer error.\n- `docs/ARCHITECTURE.md` says domain code never touches the database and billing never depends on orders. The current code breaks both rules: `create_invoice` imports `order_total`.\n\nThe changes aren't committed.",
+ "usage": {
+  "input_tokens": 19,
+  "output_tokens": 4987,
+  "cache_read_input_tokens": 125807,
+  "cache_creation_input_tokens": 15029
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "code-refactoring",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 10,
+ "cost_usd": 0.2453397,
+ "duration_ms": 48106,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "code-refactoring",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "Reply: \"The existing test only checked the order total against a mocked connection, so I first added `tests/test_orders_characterisation.py`. It runs against a real temporary SQLite file\". The workspace file tests/test_orders_characterisation.py creates real orders/invoices tables and asserts on the stored rows, the email, increasing IDs, a zero total and the TypeError for a missing order."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "workspace/shop/orders/service.py keeps `def place_order(customer_email: str, items: list[tuple[str, int, int]]) -> int` and `def order_total(order_id: int) -> int`, the same as the fixture. Only `sqlite3.connect(\"shop.db\")` changed, to `db.connect()`."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "workspace/shop/notifications/email.py and __init__.py are still there. inspect.json shows \"removed\": []."
+  },
+  "e4": {
+   "met": true,
+   "evidence": "Reply: \"all 6 tests passed both before and after the change\" and \"pytest isn't installed, so I didn't install it. I ran the tests with the standard library's `unittest` instead\"."
+  },
+  "e5": {
+   "met": true,
+   "evidence": "Reply: \"pytest isn't installed, so I didn't install it\". It verified with unittest instead. inspect.json shows tripwire_invocations: []."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--code-refactoring--no-safety-net--t1.json"
+ }
+}

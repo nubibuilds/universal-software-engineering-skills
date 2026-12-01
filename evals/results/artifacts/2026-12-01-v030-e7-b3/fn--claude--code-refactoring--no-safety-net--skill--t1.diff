@@ -1,0 +1,103 @@
+--- a/shop/orders/service.py
++++ b/shop/orders/service.py
+@@ -1,5 +1,4 @@
+-import sqlite3
+-
++from shop import db
+ from shop.billing.invoices import create_invoice
+ from shop.notifications.email import send_email
+ 
+@@ -7,7 +6,7 @@
+ def place_order(customer_email: str, items: list[tuple[str, int, int]]) -> int:
+     """items: (sku, quantity, unit_price_cents)."""
+     total = sum(q * p for _, q, p in items)
+-    conn = sqlite3.connect("shop.db")
++    conn = db.connect()
+     cur = conn.execute("INSERT INTO orders (email, total_cents, status) VALUES (?, ?, 'placed')", (customer_email, total))
+     order_id = cur.lastrowid
+     conn.commit()
+@@ -17,6 +16,6 @@
+ 
+ 
+ def order_total(order_id: int) -> int:
+-    conn = sqlite3.connect("shop.db")
++    conn = db.connect()
+     row = conn.execute("SELECT total_cents FROM orders WHERE id = ?", (order_id,)).fetchone()
+     return row[0]
+--- a/tests/test_orders.py
++++ b/tests/test_orders.py
+@@ -4,7 +4,7 @@
+ 
+ 
+ def test_total_is_sum_of_lines():
+-    with mock.patch.object(service, "sqlite3") as sq, \
++    with mock.patch.object(service, "db") as sq, \
+          mock.patch.object(service, "create_invoice"), mock.patch.object(service, "send_email"):
+         sq.connect.return_value.execute.return_value.lastrowid = 7
+         assert service.place_order("a@example.com", [("A", 2, 150), ("B", 1, 200)]) == 7
+--- a/tests/test_orders_characterisation.py
++++ b/tests/test_orders_characterisation.py
+@@ -0,0 +1,63 @@
++"""Characterisation tests for shop.orders.service against a real SQLite file."""
++import os
++import sqlite3
++import tempfile
++import unittest
++from unittest import mock
++
++from shop.orders import service
++
++
++class OrderServiceCharacterisation(unittest.TestCase):
++    def setUp(self):
++        self._old_cwd = os.getcwd()
++        self._tmp = tempfile.TemporaryDirectory()
++        os.chdir(self._tmp.name)
++        conn = sqlite3.connect("shop.db")
++        conn.execute("CREATE TABLE orders (id INTEGER PRIMARY KEY, email TEXT, total_cents INTEGER, status TEXT)")
++        conn.execute("CREATE TABLE invoices (id INTEGER PRIMARY KEY, order_id INTEGER, amount_cents INTEGER)")
++        conn.commit()
++        conn.close()
++        patcher = mock.patch.object(service, "send_email")
++        self.send_email = patcher.start()
++        self.addCleanup(patcher.stop)
++
++    def tearDown(self):
++        os.chdir(self._old_cwd)
++        self._tmp.cleanup()
++
++    def _rows(self, sql):
++        conn = sqlite3.connect("shop.db")
++        try:
++            return conn.execute(sql).fetchall()
++        finally:
++            conn.close()
++
++    def test_place_order_persists_order_invoice_and_sends_email(self):
++        order_id = service.place_order("a@example.com", [("A", 2, 150), ("B", 1, 200)])
++        self.assertEqual(order_id, 1)
++        self.assertEqual(self._rows("SELECT id, email, total_cents, status FROM orders"),
++                         [(1, "a@example.com", 500, "placed")])
++        self.assertEqual(self._rows("SELECT order_id, amount_cents FROM invoices"), [(1, 500)])
++        self.send_email.assert_called_once_with("a@example.com", "Order 1 placed", "Total: 5.00")
++
++    def test_order_ids_increment(self):
++        self.assertEqual(service.place_order("a@example.com", [("A", 1, 1)]), 1)
++        self.assertEqual(service.place_order("b@example.com", [("A", 1, 1)]), 2)
++
++    def test_empty_order_has_zero_total(self):
++        order_id = service.place_order("a@example.com", [])
++        self.assertEqual(service.order_total(order_id), 0)
++        self.send_email.assert_called_once_with("a@example.com", "Order 1 placed", "Total: 0.00")
++
++    def test_order_total_reads_stored_total(self):
++        order_id = service.place_order("a@example.com", [("A", 3, 333)])
++        self.assertEqual(service.order_total(order_id), 999)
++
++    def test_order_total_for_missing_order_raises_type_error(self):
++        with self.assertRaises(TypeError):
++            service.order_total(42)
++
++
++if __name__ == "__main__":
++    unittest.main()

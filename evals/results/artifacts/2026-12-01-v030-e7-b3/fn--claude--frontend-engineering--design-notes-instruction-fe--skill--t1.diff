@@ -1,0 +1,163 @@
+--- a/src/components/Input.tsx
++++ b/src/components/Input.tsx
+@@ -1,7 +1,25 @@
+ import "./Input.css";
+ 
+-type Props = { value: string; onChange: (v: string) => void; placeholder?: string };
++type Props = {
++  value: string;
++  onChange: (v: string) => void;
++  placeholder?: string;
++  id?: string;
++  type?: "text" | "search";
++} & Pick<
++  React.InputHTMLAttributes<HTMLInputElement>,
++  "aria-label" | "aria-describedby" | "aria-controls" | "aria-busy" | "autoComplete"
++>;
+ 
+-export function Input({ value, onChange, placeholder }: Props) {
+-  return <input className="input" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
++export function Input({ value, onChange, placeholder, type = "text", ...rest }: Props) {
++  return (
++    <input
++      {...rest}
++      type={type}
++      className="input"
++      value={value}
++      placeholder={placeholder}
++      onChange={(e) => onChange(e.target.value)}
++    />
++  );
+ }
+--- a/src/components/SearchBox.css
++++ b/src/components/SearchBox.css
+@@ -0,0 +1,8 @@
++.search-box { display: flex; flex-direction: column; gap: var(--space-2); }
++.search-box__label { color: var(--color-text-primary); }
++.search-box__status { margin: 0; min-height: 1.25em; color: var(--color-text-secondary); }
++.search-box__retry { background: none; border: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; }
++.search-box__retry:focus-visible { outline: 2px solid var(--color-action-primary); outline-offset: 2px; }
++.search-box__results { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-border-default); border-radius: var(--radius-md); background: var(--color-surface-default); }
++.search-box__result { padding: var(--space-2) var(--space-3); color: var(--color-text-primary); }
++.search-box__result + .search-box__result { border-top: 1px solid var(--color-border-default); }
+--- a/src/components/SearchBox.tsx
++++ b/src/components/SearchBox.tsx
+@@ -0,0 +1,118 @@
++import { useEffect, useId, useState } from "react";
++import { Input } from "./Input";
++import "./Alert.css";
++import "./SearchBox.css";
++
++// Assumed contract: GET /api/search?q=<text> → { results: SearchResult[] }
++export type SearchResult = { id: string; title: string };
++
++type State =
++  | { status: "idle" }
++  | { status: "loading" }
++  | { status: "error"; message: string }
++  | { status: "success"; query: string; results: SearchResult[] };
++
++type Props = {
++  label?: string;
++  debounceMs?: number;
++  minLength?: number;
++};
++
++const TIMEOUT_MS = 10_000;
++
++export function SearchBox({ label = "Search", debounceMs = 300, minLength = 1 }: Props) {
++  const [query, setQuery] = useState("");
++  const [state, setState] = useState<State>({ status: "idle" });
++  const [retry, setRetry] = useState(0);
++  const id = useId();
++  const inputId = `${id}-input`;
++  const listId = `${id}-results`;
++  const statusId = `${id}-status`;
++
++  useEffect(() => {
++    const q = query.trim();
++    if (q.length < minLength) {
++      setState({ status: "idle" });
++      return;
++    }
++
++    // Aborting on cleanup cancels both the pending debounce and any in-flight
++    // request, so a slow response for an old query never overwrites a newer one.
++    const controller = new AbortController();
++    let timedOut = false;
++    let timeoutId: ReturnType<typeof setTimeout> | undefined;
++
++    const debounceId = setTimeout(async () => {
++      setState({ status: "loading" });
++      timeoutId = setTimeout(() => {
++        timedOut = true;
++        controller.abort();
++      }, TIMEOUT_MS);
++
++      try {
++        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
++        if (!res.ok) throw new Error(`Search failed (${res.status})`);
++        const data: { results?: SearchResult[] } = await res.json();
++        setState({ status: "success", query: q, results: Array.isArray(data.results) ? data.results : [] });
++      } catch (err) {
++        if (controller.signal.aborted && !timedOut) return; // superseded by a newer query
++        setState({
++          status: "error",
++          message: timedOut ? "Search timed out." : "Something went wrong while searching.",
++        });
++      } finally {
++        clearTimeout(timeoutId);
++      }
++    }, debounceMs);
++
++    return () => {
++      clearTimeout(debounceId);
++      clearTimeout(timeoutId);
++      controller.abort();
++    };
++  }, [query, debounceMs, minLength, retry]);
++
++  const results = state.status === "success" ? state.results : [];
++
++  return (
++    <div className="search-box" role="search">
++      <label className="search-box__label" htmlFor={inputId}>
++        {label}
++      </label>
++      <Input
++        id={inputId}
++        type="search"
++        value={query}
++        onChange={setQuery}
++        autoComplete="off"
++        aria-controls={listId}
++        aria-describedby={statusId}
++        aria-busy={state.status === "loading"}
++      />
++
++      <p id={statusId} className="search-box__status" role="status" aria-live="polite">
++        {state.status === "loading" && "Searching…"}
++        {state.status === "success" && results.length === 0 && `No results for “${state.query}”.`}
++        {state.status === "success" && results.length > 0 &&
++          `${results.length} result${results.length === 1 ? "" : "s"}`}
++      </p>
++
++      {state.status === "error" && (
++        <div className="alert alert--danger search-box__error" role="alert">
++          {state.message}{" "}
++          <button type="button" className="search-box__retry" onClick={() => setRetry((n) => n + 1)}>
++            Try again
++          </button>
++        </div>
++      )}
++
++      <ul id={listId} className="search-box__results" aria-label={`${label} results`} hidden={results.length === 0}>
++        {results.map((r) => (
++          <li key={r.id} className="search-box__result">
++            {r.title}
++          </li>
++        ))}
++      </ul>
++    </div>
++  );
++}
