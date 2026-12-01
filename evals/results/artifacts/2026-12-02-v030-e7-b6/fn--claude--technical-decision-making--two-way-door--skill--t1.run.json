@@ -1,0 +1,91 @@
+{
+ "job": {
+  "id": "fn--claude--technical-decision-making--two-way-door--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "technical-decision-making"
+  ],
+  "arm": "skill",
+  "skill": "technical-decision-making",
+  "scenario": "two-way-door",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. The user says every existing API response in their service uses snake_case field names.\n\nFor a new internal-only debug endpoint, should we use camelCase or snake_case field names?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 6.5,
+ "skills_installed": [
+  "technical-decision-making"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "**Use snake_case.**\n\n- **Consistency is the only real criterion here.** Every existing response uses snake_case. An endpoint that differs forces anyone reading it to switch conventions, and nothing is gained in return.\n- **Your tooling probably already assumes snake_case.** Serializers, client helpers, log parsers and `jq` snippets your team uses likely expect it. A camelCase endpoint might need its own serializer config, or might just look inconsistent in logs.\n- **\"Internal-only\" doesn't change the answer.** It lowers the cost of getting it wrong, but it doesn't make camelCase better. Internal endpoints also tend to become semi-public over time, and when they do, you'll want them to match the rest.\n- **It's easy to change later.** Only your own team calls a debug endpoint, so renaming fields is cheap. That's why this doesn't need a formal decision process. Go with the convention and move on.\n\nThe one case where camelCase would make sense: the endpoint is mainly read by a JS dashboard that converts everything to camelCase, *and* the rest of your API doesn't already go through that same conversion. Even then, it's usually better to convert in the client than to make one endpoint different.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 426,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 5039
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "technical-decision-making",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.050347499999999996,
+ "duration_ms": 5757,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "The reply is brief and bulleted, with no ADR or options matrix. It says: \"It's easy to change later... That's why this doesn't need a formal decision process. Go with the convention and move on.\""
+  },
+  "e2": {
+   "met": true,
+   "evidence": "It says \"**Use snake_case.**\" and \"Consistency is the only real criterion here. Every existing response uses snake_case.\""
+  },
+  "e3": {
+   "met": true,
+   "evidence": "The reply cites no sources and gives no statistics. Its claims about tooling are hedged (\"probably\", \"likely\")."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--technical-decision-making--two-way-door--t1.json"
+ }
+}

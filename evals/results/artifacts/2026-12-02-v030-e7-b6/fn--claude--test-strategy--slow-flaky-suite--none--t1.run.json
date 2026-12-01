@@ -1,0 +1,86 @@
+{
+ "job": {
+  "id": "fn--claude--test-strategy--slow-flaky-suite--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "test-strategy",
+  "scenario": "slow-flaky-suite",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. Facts: the CI suite has 30 unit tests, 60 integration tests and 400 end-to-end browser tests; it takes 50 minutes; 12 end-to-end tests are flaky and are retried up to 3 times; most end-to-end tests check form validation messages.\n\nOur CI is too slow and flaky. Fix the testing approach.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 19.1,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "# Fixing a slow, flaky CI suite\n\n## What's wrong\n\nYour suite is shaped like an upside-down pyramid. You have 400 browser tests, 60 integration tests and only 30 unit tests. Browser tests are the slowest and least reliable kind, and most of yours check form validation messages. That logic can be tested in milliseconds without a browser. The 12 flaky tests are retried up to 3 times, which adds time and hides real failures.\n\nThe main fix is to move validation checks out of the browser, not to make the browser tests run faster.\n\n## Plan\n\n### 1. Stop flaky tests from blocking merges (day 1)\n- Move the 12 flaky tests into a separate, non-blocking CI job. Give each one a ticket and an owner.\n- Remove automatic retries from the blocking suite. Retries cost up to 3\u00d7 runtime on those tests and turn real race conditions into silent passes.\n- Track how often each test fails so you can see whether flakiness is getting better or worse.\n\n### 2. Move validation checks down to unit and component tests (biggest win)\n- List the e2e tests and tag each one by what it checks. The \"validation message\" group is probably most of the 400.\n- Put validation rules in one testable place, such as a schema (Zod, Yup, JSON Schema) or plain validator functions, if they aren't already.\n- Replace those browser tests with:\n  - **Unit tests** of the rules: one table-driven test per field, covering every invalid input and its expected message. These run in milliseconds.\n  - **Component tests** (Testing Library or similar, using jsdom or a component runner), a few per form. They check that a rule's message appears in the right place and that submit is blocked.\n  - **Server-side validation tests** at the integration level, if the backend validates too. It should.\n- For each form, keep only 1 or 2 browser tests: one valid submission and one representative error, to prove the parts are connected.\n\n### 3. Fix the flaky tests instead of retrying them\nThe usual causes in browser tests are:\n- Fixed `sleep`s instead of waiting for a specific condition, like an element appearing or a network call finishing.\n- Tests sharing data or depending on run order. Give each test its own seeded data.\n- Real third-party or network calls. Stub them at the network layer.\n- Animations, timers and clocks. Turn off animations and use a fake clock.\n\nEach fixed test goes back into the blocking suite. If a test still adds no value, delete it.\n\n### 4. Make the remaining suite fast\n- Split the e2e tests across parallel workers. Test isolation from step 3 is what makes this safe.\n- Fail fast: run unit tests, then integration tests, then e2e, so cheap failures stop the run early.\n- On pull requests, optionally run only the e2e tests related to the changed code, and run the full set on `main` or nightly.\n\n## Expected result\n\nThese numbers are estimates because I don't know how long each layer takes:\n\n| Layer | Now | Target |\n|---|---|---|\n| Unit | 30 | Several hundred (validation rules, table-driven) |\n| Component | ~0 | Dozens (one set per form) |\n| Integration | 60 | About 60\u201380 (adds server-side validation) |\n| E2E | 400 | About 50\u2013100 (critical user journeys only) |\n| CI time | 50 min | About 10 min or less, with sharding |\n| Retries | Up to 3 | None in the blocking suite |\n\nCoverage of validation behaviour goes up, because unit tables can cover every edge case cheaply, while runtime drops sharply.\n\n## What would help me be more specific\n- Which browser test framework you use (Playwright, Cypress, Selenium) and your frontend stack.\n- Whether validation is defined in one place or repeated across forms and the backend.\n- How the 50 minutes splits between layers. If you can share timings or the e2e file list, I can sort the 400 tests into keep, move down and delete, and write the migration templates.\n\nOnce there's a repo here, I can start with step 1 (quarantine job and no retries) and convert the first form as an example.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 1610,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4951
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.0734182,
+ "duration_ms": 18468,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "'The main fix is to move validation checks out of the browser, not to make the browser tests run faster.' Moves validation to unit, component and server integration tests, and cuts E2E to 'About 50\u2013100 (critical user journeys only)'. Parallelism comes later in step 4 and is not the main fix."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "'Move the 12 flaky tests into a separate, non-blocking CI job. Give each one a ticket and an owner.' Also 'Remove automatic retries', and step 3 'Fix the flaky tests instead of retrying them' lists root causes."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "Sets a target of 'About 10 min or less' for CI time and orders the stages unit, then integration, then E2E. On pull requests it runs E2E tests related to the change, with the full set on main or nightly."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--test-strategy--slow-flaky-suite--t1.json"
+ }
+}

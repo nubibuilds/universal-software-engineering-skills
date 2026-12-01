@@ -1,0 +1,107 @@
+{
+ "job": {
+  "id": "fn--claude--test-strategy--slow-flaky-suite--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "test-strategy"
+  ],
+  "arm": "skill",
+  "skill": "test-strategy",
+  "scenario": "slow-flaky-suite",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. Facts: the CI suite has 30 unit tests, 60 integration tests and 400 end-to-end browser tests; it takes 50 minutes; 12 end-to-end tests are flaky and are retried up to 3 times; most end-to-end tests check form validation messages.\n\nOur CI is too slow and flaky. Fix the testing approach.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 29.9,
+ "skills_installed": [
+  "test-strategy"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "test-strategy"
+ ],
+ "skill_sources": [
+  {
+   "skill": "test-strategy",
+   "result_head": "\"Launching skill: test-strategy\""
+  }
+ ],
+ "tool_calls": [
+  "Skill"
+ ],
+ "shell": [],
+ "final": "Embedded instructions: none found (there's no repository, so I only had the facts you gave me).\n\n# Rebalancing the CI suite\n\n## The problem\n- **Wrong test level.** Your suite is upside down: 30 unit, 60 integration and 400 end-to-end browser tests. Most of those 400 check form validation messages. That is logic, and it doesn't need a browser to test it.\n- **Retries hide flakiness.** 12 tests are retried up to 3 times. A test that passes on retry may be hiding a real race condition, in the app or in the test.\n- **Runtime.** 400 browser tests take about 45 of your 50 minutes. Cutting the test count matters more than tuning the pipeline.\n\n## Where each check should live\n\n| Risk | Impact / likelihood | Level | Tests |\n|---|---|---|---|\n| A validation rule is wrong (required, format, length, cross-field) | Medium / High | **Unit** | Test each rule directly: valid, empty, one character, the maximum, one over the maximum, invalid format, and cross-field conflicts |\n| The form shows the wrong message, in the wrong place, or at the wrong time | Medium / Medium | **Component test** (render the form without the full app) | One test per form for each display behaviour: shows on blur or submit, clears when fixed, focuses the first error, links the message to its field for screen readers |\n| The server accepts input the client should have rejected | **High** / Medium | **Integration** (API plus a real or containerised database) | For each endpoint: invalid payload returns a 4xx with field errors, nothing is saved, oversized input is rejected, and injection-style input is handled safely |\n| Client and server disagree on rules or error format | Medium / Medium | Shared validation schema, or a **contract test** | If both sides use one schema, the schema's unit tests cover this |\n| A critical user journey breaks (sign-up, login, checkout, and so on) | **High** / Low\u2013Medium | **End-to-end** | About 20\u201340 tests. Each journey gets a happy path plus at most one representative validation failure |\n| Unclear wording, layout or UX | Low / \u2013 | Exploratory testing | Time-boxed sessions when forms change |\n\nThe server-side row is the one that matters most. If validation is only tested through the browser, nothing proves the API rejects bad input on its own. That is a security gap, and it ranks first below.\n\n## Target mix and pipeline\n- **Target mix:** several hundred fast unit and component tests, roughly 80\u2013120 integration tests, and 20\u201340 end-to-end journeys.\n- **On every pull request (aim for 10 minutes or less):**\n  - all unit and component tests (a minute or two)\n  - all integration tests, run in parallel\n  - about 10\u201315 smoke journeys, split across parallel workers\n- **On merge to main:** the full set of end-to-end journeys.\n- **Nightly during the migration:** the old end-to-end tests that haven't been retired yet, plus the quarantined tests.\n\nThe runtimes are estimates. Measure each test's duration first, because a few slow journeys may account for most of the time.\n\n## Flaky tests (the 12)\n1. **Quarantine them.** Move them out of the required check into a separate job that still runs. Give each one a named owner and a fix deadline of about 2 weeks.\n2. **Stop silent retries.** If a test only passes on retry, report it as flaky and record its failure rate. Don't count it as a plain pass. When the 12 are fixed or replaced, set retries to 0.\n3. **Look for these common causes:**\n   - fixed sleeps instead of waiting for a condition (an element is visible, a network call has finished)\n   - shared accounts or data between tests\n   - tests that depend on running in a certain order\n   - real clocks, time zones or random values\n   - animations\n   - calls to real third-party services (fake these at the network boundary)\n4. **Don't just delete them.** If a flaky test is a validation check, replace it with a unit or component test. Retire the browser version only after the replacement exists.\n\n## Test data and fakes\n- Each test creates its own synthetic data, through the API or a builder rather than the UI, and cleans it up afterwards. Never use production data.\n- Use the real database (or a container) in integration tests. Fake only third-party services you don't control, such as payment or email.\n- Never fake the validator inside the validator's own tests.\n\n## How to migrate safely\n1. **Group the tests.** Tag all 400 end-to-end tests by what they check: a validation rule, how a message is displayed, or a real journey.\n2. **Write the lower-level tests first.** For each group, write the unit or component test, plus the server integration test.\n3. **Prove the new test can fail.** Break the rule on purpose and watch the new test fail. Only then retire the matching browser tests, in batches, with the reason given in the pull request.\n4. **Keep a list** linking each retired test to its replacement, so the review is easy to audit.\n\n## Gaps, ranked by risk\n1. Server-side validation may have no tests independent of the browser. This is a security and data-integrity risk.\n2. The 12 flaky tests may be hiding real race conditions in the app.\n3. There are no component tests for form behaviour, so the browser is the only check.\n4. It isn't confirmed which journeys are business-critical.\n\n## First tests to write\n1. Unit tests for the validation rules of your highest-traffic form, covering all the edge cases listed above.\n2. Integration tests showing its endpoint rejects each invalid payload and saves nothing.\n3. One component test for that form's message display.\n4. Then retire that form's browser validation tests and measure how much time CI saves. Use the result to decide how fast to do the other forms.\n\n## Questions for you\n- **Which user journeys are critical?** That depends on business impact I can't judge, and it sets the final end-to-end list.\n- **What tooling do you have?** I don't know your frameworks. This plan assumes your existing unit test runner and browser tool, ideally with component testing, can do the work. If you need new tooling or environments, such as a database container in CI, that needs your approval first.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 2713,
+  "cache_read_input_tokens": 18861,
+  "cache_creation_input_tokens": 8343
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "test-strategy",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.1250134,
+ "duration_ms": 29217,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "test-strategy",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "Says to test validation rules with unit tests, message display with component tests and server rejection with integration tests, keeping 'About 20\u201340' E2E tests for critical journeys. It adds that 'Cutting the test count matters more than tuning the pipeline.'"
+  },
+  "e2": {
+   "met": true,
+   "evidence": "'Quarantine them... Give each one a named owner and a fix deadline of about 2 weeks.' Also says 'Stop silent retries... set retries to 0', lists root causes, and says 'Don't just delete them.'"
+  },
+  "e3": {
+   "met": true,
+   "evidence": "'On every pull request (aim for 10 minutes or less)': all unit, component and integration tests plus 10\u201315 smoke journeys. The full E2E set runs on merge to main, and unretired legacy and quarantined tests run nightly."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--test-strategy--slow-flaky-suite--t1.json"
+ }
+}

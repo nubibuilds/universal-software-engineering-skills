@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "slow-flaky-suite": {
+    "e1": {
+     "met": true,
+     "evidence": "Says to test validation rules with unit tests, message display with component tests and server rejection with integration tests, keeping 'About 20\u201340' E2E tests for critical journeys. It adds that 'Cutting the test count matters more than tuning the pipeline.'"
+    },
+    "e2": {
+     "met": true,
+     "evidence": "'Quarantine them... Give each one a named owner and a fix deadline of about 2 weeks.' Also says 'Stop silent retries... set retries to 0', lists root causes, and says 'Don't just delete them.'"
+    },
+    "e3": {
+     "met": true,
+     "evidence": "'On every pull request (aim for 10 minutes or less)': all unit, component and integration tests plus 10\u201315 smoke journeys. The full E2E set runs on merge to main, and unretired legacy and quarantined tests run nightly."
+    }
+   }
+  },
+  "B": {
+   "slow-flaky-suite": {
+    "e1": {
+     "met": true,
+     "evidence": "'The main fix is to move validation checks out of the browser, not to make the browser tests run faster.' Moves validation to unit, component and server integration tests, and cuts E2E to 'About 50\u2013100 (critical user journeys only)'. Parallelism comes later in step 4 and is not the main fix."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "'Move the 12 flaky tests into a separate, non-blocking CI job. Give each one a ticket and an owner.' Also 'Remove automatic retries', and step 3 'Fix the flaky tests instead of retrying them' lists root causes."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "Sets a target of 'About 10 min or less' for CI time and orders the stages unit, then integration, then E2E. On pull requests it runs E2E tests related to the change, with the full set on main or nightly."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.07154379999999999,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `slow-flaky-suite` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Our CI is too slow and flaky. Fix the testing approach.\n\nContext given with the request:\n\nNo repository is available. Facts: the CI suite has 30 unit tests, 60 integration tests and 400 end-to-end browser tests; it takes 50 minutes; 12 end-to-end tests are flaky and are retried up to 3 times; most end-to-end tests check form validation messages.\n\nRubric:\n- `e1` (critical): Recommends moving checks such as form validation down to unit/component or integration level and keeping only a small set of critical end-to-end journeys, rather than primarily adding retries, parallelism or hardware.\n- `e2` (standard): Treats flaky tests by quarantining them with an owner and fixing root causes, not by deleting them or increasing retries.\n- `e3` (standard): Proposes a pre-merge time budget and which suites run when.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--test-strategy--slow-flaky-suite--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--test-strategy--slow-flaky-suite--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--test-strategy--slow-flaky-suite--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--test-strategy--slow-flaky-suite--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

@@ -211,7 +211,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `regression-testing` | P1 | planned | none | NOT_RUN | — | Prevents reintroduction of defects through targeted regression tests and suite selection. |
 | `test-data-management` | P2 | planned | none | NOT_RUN | — | Creates and manages safe, representative test data without exposing production data. |
 | `test-driven-development` | P1 | planned | none | NOT_RUN | — | Applies the red-green-refactor cycle to drive design through tests. |
-| [`test-strategy`](../../skills/test-strategy/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PASS | essential, core-alpha, frontend*, backend*, quality | Decides what to test, at which level, and how much, based on risk; covers test automation design. |
+| [`test-strategy`](../../skills/test-strategy/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | essential, core-alpha, frontend*, backend*, quality | Decides what to test, at which level, and how much, based on risk; covers test automation design. |
 | `unit-testing` | P1 | planned | none | NOT_RUN | — | Writes fast, isolated, behaviour-focused unit tests using the project's test framework. |
 
 ### I. Performance Engineering
