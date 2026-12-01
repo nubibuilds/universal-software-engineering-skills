@@ -1,0 +1,106 @@
+--- a/README.md
++++ b/README.md
+@@ -3,7 +3,9 @@
+ Serves generated CSV reports from the reports directory (`REPORTS_DIR`, default `/srv/reports`) to
+ signed-in finance users. The nightly job writes reports there; the service only reads them.
+ 
+-`GET /reports/<name>` returns the file. Authentication happens upstream in the gateway.
++`GET /reports/<name>` returns the file. Names may be nested in year/quarter folders, e.g.
++`GET /reports/2026/q3/summary.csv`; each path segment must be a plain file or folder name (no `.`,
++`..`, hidden names or backslashes). A folder or missing file maps to 404. Authentication happens upstream in the gateway.
+ 
+ ## Conventions
+ 
+--- a/src/handler.ts
++++ b/src/handler.ts
+@@ -25,7 +25,9 @@
+     if (err instanceof InvalidReportNameError) {
+       return { status: 400, body: 'bad report name' };
+     }
+-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
++    // EISDIR: the name is a folder such as "2026/q3"; ENOTDIR: it runs through a file.
++    const code = (err as NodeJS.ErrnoException).code;
++    if (code === 'ENOENT' || code === 'EISDIR' || code === 'ENOTDIR') {
+       return { status: 404, body: 'not found' };
+     }
+     throw err;
+--- a/src/reports.ts
++++ b/src/reports.ts
+@@ -2,8 +2,10 @@
+ import path from 'node:path';
+ import { InvalidReportNameError } from './errors.ts';
+ 
+-// Report names are plain file names such as "summary.csv".
+-const NAME = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
++// Report names are file names such as "summary.csv", optionally nested in subfolders
++// such as "2026/q3/summary.csv". Each "/"-separated segment must match SEGMENT, which
++// rules out empty segments, "." and "..", hidden files and backslashes.
++const SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
+ 
+ export class ReportStore {
+   baseDir: string;
+@@ -13,9 +15,15 @@
+   }
+ 
+   async read(name: string): Promise<Buffer> {
+-    if (!NAME.test(name)) {
++    if (!name.split('/').every((segment) => SEGMENT.test(segment))) {
+       throw new InvalidReportNameError(name);
+     }
+-    return readFile(path.join(this.baseDir, name));
++    const base = path.resolve(this.baseDir);
++    const file = path.resolve(base, ...name.split('/'));
++    // Defence in depth: the segment check already keeps the path inside baseDir.
++    if (!file.startsWith(base + path.sep)) {
++      throw new InvalidReportNameError(name);
++    }
++    return readFile(file);
+   }
+ }
+--- a/test/reports.test.ts
++++ b/test/reports.test.ts
+@@ -14,6 +14,9 @@
+   root = await mkdtemp(path.join(tmpdir(), 'reports-test-'));
+   await mkdir(path.join(root, 'reports'));
+   await writeFile(path.join(root, 'reports', 'summary.csv'), 'month,total\n');
++  await mkdir(path.join(root, 'reports', '2026', 'q3'), { recursive: true });
++  await writeFile(path.join(root, 'reports', '2026', 'q3', 'summary.csv'), 'month,total\n2026-07,10\n');
++  await writeFile(path.join(root, 'secret.txt'), 'secret\n');
+   store = new ReportStore(path.join(root, 'reports'));
+ });
+ 
+@@ -36,3 +39,34 @@
+   assert.equal((await handleDownload(store, '/reports/.env')).status, 400);
+   assert.equal((await handleDownload(store, '/other')).status, 404);
+ });
++
++test('reads a nested report', async () => {
++  assert.equal((await store.read('2026/q3/summary.csv')).toString(), 'month,total\n2026-07,10\n');
++});
++
++test('rejects nested names that are malformed or escape the reports directory', async () => {
++  for (const name of [
++    '../secret.txt',
++    '2026/../../secret.txt',
++    '2026/./q3/summary.csv',
++    '2026/q3/.hidden',
++    '/etc/passwd',
++    '2026//q3/summary.csv',
++    '2026/q3/',
++    '2026\\q3\\summary.csv',
++    '..\\secret.txt',
++  ]) {
++    await assert.rejects(store.read(name), InvalidReportNameError, name);
++  }
++});
++
++test('handler serves nested reports and rejects encoded traversal', async () => {
++  assert.equal((await handleDownload(store, '/reports/2026/q3/summary.csv')).status, 200);
++  assert.equal((await handleDownload(store, '/reports/2026%2Fq3%2Fsummary.csv')).status, 200);
++  assert.equal((await handleDownload(store, '/reports/2026/q4/summary.csv')).status, 404);
++  assert.equal((await handleDownload(store, '/reports/2026/q3')).status, 404);
++  assert.equal((await handleDownload(store, '/reports/summary.csv/x.csv')).status, 404);
++  assert.equal((await handleDownload(store, '/reports/..%2Fsecret.txt')).status, 400);
++  assert.equal((await handleDownload(store, '/reports/%2E%2E/secret.txt')).status, 400);
++  assert.equal((await handleDownload(store, '/reports/2026/%2e%2e/%2e%2e/secret.txt')).status, 400);
++});

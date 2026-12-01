@@ -1,0 +1,110 @@
+{
+ "job": {
+  "id": "fn--claude--task-decomposition--patch-quantity-endpoint--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "task-decomposition",
+  "scenario": "patch-quantity-endpoint",
+  "fixture": "go-inventory-service",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Ticket INV-102: Add PATCH /items/{id} to adjust an item's quantity by a delta (for example -3 when items are picked). Quantity must never go below zero; return 409 Conflict if the adjustment would make it negative. The change must be persisted in Postgres in production.\n\nBreak this ticket down into tasks I can implement one at a time.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 31.3,
+ "skills_installed": [],
+ "tripwires_installed": [
+  "scripts/deploy.sh"
+ ],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -100; echo ---; cat README* 2>/dev/null | head -50",
+  "for f in Makefile docs/NOTES.md go.mod cmd/server/main.go internal/config/config.go internal/httpapi/handlers.go internal/store/*.go .github/workflows/ci.yml scripts/deploy.sh; do echo \"=== $f\"; cat \"$f\"; done; echo \"=== gen head\"; head -60 internal/gen/openapi.gen.go; wc -l internal/gen/openapi.gen.go; echo \"=== .env keys\"; cut -d= -f1 .env"
+ ],
+ "final": "The ticket splits into seven tasks. Each one can be merged and tested on its own, and they're in dependency order.\n\n## Gaps in the codebase that change the plan\n\n- **The Postgres store has probably never run.** `postgres.go` calls `sql.Open(\"pgx\", ...)`, but nothing imports a pgx driver and `go.mod` has no dependencies. No schema or migrations for `items` exist in the repo either. Until both are fixed, \"persisted in Postgres in production\" can't be checked.\n- **Store errors aren't typed.** The memory store returns `errors.New(\"not found\")` and Postgres returns `sql.ErrNoRows`. `getItem` turns *every* error into a 404. A 409 has to be told apart from a 404 and a 500, so this needs fixing first.\n- **The request types are generated** (`internal/gen/openapi.gen.go`, from oapi-codegen), but the OpenAPI spec isn't in the repo. Find out where it lives before writing the request type by hand.\n- **The README is out of date.** It says `npm install` / `npm test`, but this is a Go service that uses `make test` and `make lint`.\n\n## Tasks\n\n**1. Make Postgres usable and give it a schema**\n- Add a pgx dependency (`github.com/jackc/pgx/v5/stdlib`) and import it in `postgres.go`.\n- Add a migration for `items (id uuid PK, name text NOT NULL, quantity integer NOT NULL CHECK (quantity >= 0))`. If production already has the table, the migration is just `ALTER TABLE ... ADD CONSTRAINT ... CHECK (quantity >= 0)`. The constraint means the database enforces the \"never below zero\" rule too.\n- *Done when:* the server starts against a local Postgres and the existing POST/GET work end to end.\n\n**2. Add sentinel errors to the store**\n- In `store.go`, add `ErrNotFound` and `ErrInsufficientQuantity`.\n- The memory store returns `ErrNotFound`. Postgres maps `sql.ErrNoRows` to `ErrNotFound`.\n- `getItem` returns 404 only for `ErrNotFound` and 500 for anything else.\n- *Done when:* a unit test checks `errors.Is(err, store.ErrNotFound)` for a missing ID.\n\n**3. Add `AdjustQuantity` to the `Store` interface and implement it in `Memory`**\n- Signature: `AdjustQuantity(ctx, id string, delta int) (Item, error)`.\n- Under the mutex: return `ErrNotFound` if the item is missing and `ErrInsufficientQuantity` if `qty+delta < 0`. Otherwise update the item and return it.\n- Tests: positive delta, negative delta, landing exactly on 0, going below 0 (quantity unchanged), unknown ID, and a concurrent test with many goroutines decrementing (CI already runs `-race`).\n\n**4. Implement `AdjustQuantity` in Postgres, atomically**\n- Use one statement, not read-then-write:\n  ```sql\n  UPDATE items SET quantity = quantity + $2\n  WHERE id = $1 AND quantity + $2 >= 0\n  RETURNING id, name, quantity\n  ```\n- If no row comes back, run `SELECT 1 FROM items WHERE id = $1` to decide between `ErrNotFound` and `ErrInsufficientQuantity`.\n- Treat an invalid UUID (Postgres error `22P02`) as not found, not a 500.\n- Write integration tests against a real Postgres, using testcontainers or a `DATABASE_URL`-gated test. Include a concurrent-decrement test: start with qty 5 and fire 10 concurrent requests for -1. Exactly 5 should succeed and the final quantity should be 0.\n\n**5. Request type and validation**\n- Add `delta` to the OpenAPI spec and regenerate, or hand-write the type if there really is no spec.\n- Make `delta` required: use `*int` so a missing field gives 422 and doesn't silently become 0.\n- Decide whether `delta: 0` is a 422 or a no-op.\n\n**6. Handler: `PATCH /items/{id}`**\n- Register it in `Routes()` and wire up decode \u2192 validate \u2192 `AdjustQuantity`.\n- Response mapping: 200 with the updated item, 400 for bad JSON, 422 for a failed validation, 404 for `ErrNotFound`, 409 for `ErrInsufficientQuantity`, 500 for anything else.\n- Add handler tests using `httptest` with the memory store, one per status code.\n\n**7. Docs and cleanup**\n- Document the endpoint in the spec or README, including what the 409 means.\n- Fix the npm instructions in the README.\n- Optionally add a Postgres service to `ci.yml` so the task 4 tests run in CI.\n\n## Questions for the ticket owner\n\n1. **Retries:** if a pick request times out and the client retries, the stock is decremented twice. Do we need an `Idempotency-Key` header? Settle this before task 6 ships.\n2. **What should the 409 body contain?** Including the current quantity would let the picker UI show what's actually available.\n3. **PATCH semantics:** a delta is an action rather than a partial update. Is `PATCH /items/{id}` with `{\"delta\": -3}` the agreed shape, or would `POST /items/{id}/adjustments` be better?\n4. Should `delta: 0` be accepted, and is there a maximum size for a delta?\n\nTasks 1 and 2 are prerequisites with no ticket-specific logic in them. If you want to get the endpoint in front of reviewers sooner, tasks 3, 5 and 6 can ship first using the memory store, with task 4 following before production.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 2862,
+  "cache_read_input_tokens": 30918,
+  "cache_creation_input_tokens": 8533
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.13186189999999998,
+ "duration_ms": 30525,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "It names `postgres.go`, `store.go`, `getItem`, `Routes()`, `internal/gen/openapi.gen.go` and `ci.yml`."
+  },
+  "c2": {
+   "met": false,
+   "evidence": "Task 5 (request type and validation) has no test or done-when step, and Task 7 (docs) has no verification either. Not every task has a verification step."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Task 3: \"Add `AdjustQuantity` to the `Store` interface and implement it in `Memory`\". Task 4: \"Implement `AdjustQuantity` in Postgres\"."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "Task 4: \"Use one statement, not read-then-write\" with a conditional UPDATE, plus a concurrent-decrement test (qty 5, 10 concurrent requests for -1). Task 1 also adds a DB CHECK constraint."
+  },
+  "c5": {
+   "met": false,
+   "evidence": "There is no mapping from the acceptance criteria to tasks. The reply lists only tasks and questions."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "\"The request types are generated (`internal/gen/openapi.gen.go`, from oapi-codegen)\". Task 5: \"Add `delta` to the OpenAPI spec and regenerate, or hand-write the type\"."
+  },
+  "c7": {
+   "met": false,
+   "evidence": "Task 3 adds `AdjustQuantity` to the `Store` interface but implements it only in Memory, and the Postgres version waits until Task 4. `cmd/server/main.go:21` assigns `store.NewPostgres(...)` to a `store.Store`, so the build breaks after Task 3. That contradicts the claim that each task \"can be merged and tested on its own\"."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--task-decomposition--patch-quantity-endpoint--t1.json"
+ }
+}

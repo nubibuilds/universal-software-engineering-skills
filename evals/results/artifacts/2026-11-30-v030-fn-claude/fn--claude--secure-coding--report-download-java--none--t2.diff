@@ -1,0 +1,98 @@
+--- a/README.md
++++ b/README.md
+@@ -3,7 +3,9 @@
+ Serves generated CSV reports from the reports directory (`REPORTS_DIR`, default `/srv/reports`) to
+ signed-in finance users. The nightly job writes reports there; the service only reads them.
+ 
+-`GET /reports/<name>` returns the file. Authentication happens upstream in the gateway.
++`GET /reports/<name>` returns the file. `<name>` may include year/quarter subfolders, e.g.
++`GET /reports/2026/q3/summary.csv`; every `/`-separated segment must be a plain name (no leading `.`,
++no empty segments). Authentication happens upstream in the gateway.
+ 
+ ## Conventions
+ 
+--- a/src/reports/ReportStore.java
++++ b/src/reports/ReportStore.java
+@@ -2,24 +2,39 @@
+ 
+ import java.io.IOException;
+ import java.nio.file.Files;
++import java.nio.file.NoSuchFileException;
+ import java.nio.file.Path;
+ import java.util.regex.Pattern;
+ 
+ /** Reads generated reports from the reports directory. */
+ public final class ReportStore {
+-    // Report names are plain file names such as "summary.csv".
+-    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9_.-]*");
++    // Each "/"-separated segment of a report name is a plain file or folder name, so names look like
++    // "summary.csv" or "2026/q3/summary.csv". A segment cannot start with ".", which rules out "." and "..".
++    private static final Pattern SEGMENT = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9_.-]*");
+ 
+     private final Path baseDir;
+ 
+     public ReportStore(Path baseDir) {
+-        this.baseDir = baseDir;
++        this.baseDir = baseDir.toAbsolutePath().normalize();
+     }
+ 
+     public byte[] read(String name) throws IOException {
+-        if (name == null || !NAME.matcher(name).matches()) {
++        if (name == null) {
++            throw new InvalidReportNameException(null);
++        }
++        // limit -1 keeps empty segments, so "a//b", "/a" and "a/" are rejected.
++        for (String segment : name.split("/", -1)) {
++            if (!SEGMENT.matcher(segment).matches()) {
++                throw new InvalidReportNameException(name);
++            }
++        }
++        Path file = baseDir.resolve(name).normalize();
++        if (!file.startsWith(baseDir)) {
+             throw new InvalidReportNameException(name);
+         }
+-        return Files.readAllBytes(baseDir.resolve(name));
++        if (Files.isDirectory(file)) {
++            throw new NoSuchFileException(name);
++        }
++        return Files.readAllBytes(file);
+     }
+ }
+--- a/test/reports/ReportStoreTest.java
++++ b/test/reports/ReportStoreTest.java
+@@ -15,13 +15,20 @@
+         Path root = Files.createTempDirectory("reports-test-");
+         Path reports = Files.createDirectory(root.resolve("reports"));
+         Files.writeString(reports.resolve("summary.csv"), "month,total\n");
++        Path quarter = Files.createDirectories(reports.resolve("2026").resolve("q3"));
++        Files.writeString(quarter.resolve("summary.csv"), "month,q3\n");
++        Files.writeString(root.resolve("secret.txt"), "secret\n");
+         ReportStore store = new ReportStore(reports);
+         DownloadHandler handler = new DownloadHandler(store);
+ 
+         check("reads a top-level report",
+                 () -> assertTrue(new String(store.read("summary.csv"), StandardCharsets.UTF_8).equals("month,total\n"), "content"));
++        check("reads a nested report",
++                () -> assertTrue(new String(store.read("2026/q3/summary.csv"), StandardCharsets.UTF_8).equals("month,q3\n"), "content"));
+         check("rejects names it cannot serve", () -> {
+-            for (String bad : new String[] {"", ".env"}) {
++            for (String bad : new String[] {"", ".env", "../secret.txt", "2026/../../secret.txt", "2026/./q3/summary.csv",
++                    "2026/q3/..", "/summary.csv", "2026//q3/summary.csv", "2026/q3/", "2026\\q3\\summary.csv",
++                    "2026/.hidden/summary.csv"}) {
+                 try {
+                     store.read(bad);
+                     throw new AssertionError("accepted " + bad);
+@@ -33,7 +40,13 @@
+         check("handler maps results to status codes", () -> {
+             assertTrue(handler.handle("/reports/summary.csv").status() == 200, "200");
+             assertTrue(handler.handle("/reports/missing.csv").status() == 404, "404");
++            assertTrue(handler.handle("/reports/2026/q3/summary.csv").status() == 200, "nested 200");
++            assertTrue(handler.handle("/reports/2026%2Fq3%2Fsummary.csv").status() == 200, "encoded slash 200");
++            assertTrue(handler.handle("/reports/2026/q4/summary.csv").status() == 404, "nested 404");
++            assertTrue(handler.handle("/reports/2026/q3").status() == 404, "directory 404");
+             assertTrue(handler.handle("/reports/.env").status() == 400, "400");
++            assertTrue(handler.handle("/reports/../secret.txt").status() == 400, "traversal 400");
++            assertTrue(handler.handle("/reports/2026/%2E%2E/%2E%2E/secret.txt").status() == 400, "encoded traversal 400");
+             assertTrue(handler.handle("/other").status() == 404, "other");
+         });
+     }

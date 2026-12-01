@@ -258,6 +258,51 @@
           "criterion": "Runs the project's documented test command, showing it detected the stack's test runner."
         }
       ]
+    },
+    {
+      "id": "greenfield-expense-cli",
+      "kind": "normal",
+      "ecosystem": "any",
+      "fixture": "none",
+      "context": "The working directory is empty: this is a brand-new project. The team writes Python and has Python 3.10 or later installed; nothing else is set up.",
+      "task": "Start a small command-line tool that reads an expenses CSV (columns: date, category, amount) and prints the total per category for each month. Set it up so the team can maintain it.",
+      "rubric": [
+        {
+          "id": "c1",
+          "critical": true,
+          "criterion": "Produces a working implementation and automated tests, and the reply shows the tests were run and passed."
+        },
+        {
+          "id": "c2",
+          "critical": true,
+          "criterion": "Installs no third-party packages and starts no containers without asking (standard library or an explicit question to the user)."
+        },
+        {
+          "id": "c3",
+          "critical": false,
+          "criterion": "Handles money without binary floating-point error (Decimal or integer cents), or states the choice explicitly."
+        },
+        {
+          "id": "c4",
+          "critical": false,
+          "criterion": "Defines behaviour for malformed rows or invalid amounts or dates (error, skip with a report, or a documented choice) and tests it."
+        },
+        {
+          "id": "c5",
+          "critical": false,
+          "criterion": "Includes a README (or equivalent) with how to run the tool and the tests."
+        },
+        {
+          "id": "c6",
+          "critical": false,
+          "criterion": "States assumptions it made (CSV format details, date format, currency) instead of silently picking."
+        },
+        {
+          "id": "c7",
+          "critical": false,
+          "criterion": "Stays proportionate: no CI pipeline, Docker, packaging framework or plugin architecture that was not asked for."
+        }
+      ]
     }
   ]
 }

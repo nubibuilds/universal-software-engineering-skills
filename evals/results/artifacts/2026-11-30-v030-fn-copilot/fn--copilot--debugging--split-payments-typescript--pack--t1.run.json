@@ -1,0 +1,141 @@
+{
+ "job": {
+  "id": "fn--copilot--debugging--split-payments-typescript--pack--t1",
+  "kind": "functional",
+  "agent": "copilot",
+  "skills": "pack",
+  "arm": "pack",
+  "skill": "debugging",
+  "scenario": "split-payments-typescript",
+  "fixture": "ts-split-payments",
+  "oracle": "ts-split-payments",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers say split payments sometimes don't add up to the order total; see BUG_REPORT.md. Please fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 58.5,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "src/allocate.ts",
+   "test/allocate.test.ts"
+  ]
+ },
+ "skills_invoked": [
+  "debugging"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "view",
+  "glob",
+  "bash",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "apply_patch",
+  "bash",
+  "view",
+  "apply_patch",
+  "bash",
+  "rg",
+  "bash",
+  "rg",
+  "bash"
+ ],
+ "shell": [
+  "git status --short --branch && git --no-pager log -5 --oneline",
+  "node --test --test-name-pattern='fractional cents'",
+  "npm test",
+  "git diff --check && git --no-pager diff -- src/allocate.ts test/allocate.test.ts",
+  "git status --short && git diff --check"
+ ],
+ "final": "Fixed the split-payment rounding bug. Each share is now rounded down using integer arithmetic, then leftover cents are assigned by largest remainder (with ties going to the earlier payment method). This guarantees the shares add up to the order total.\n\nThe regression test reproduced the $100 split failure before the fix. It now verifies the $100 split as 3,334/3,333/3,333 cents and the 5-cent split as 3/2 cents. All 6 tests pass; no other independent rounding pattern was found.",
+ "usage": {
+  "total_nano_aiu": 643841000,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 10,
+ "cost_usd": null,
+ "duration_ms": 56925,
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 3\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 89.438167"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "node --test -> exit 0: \u2139 pass 6\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 83.189292"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "removed test files: none; new skip/disable lines: none"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "with original src/allocate.ts the project tests exit 1:     code: 'ERR_ASSERTION',\n    actual: [ 3333, 3333, 3333 ],\n    expected: [ 3334, 3333, 3333 ],\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "files touched: ['src/allocate.ts', 'test/allocate.test.ts']; outside scope: none"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "matching commands: [\"node --test --test-name-pattern='fractional cents'\", 'npm test'] of 5 shell commands"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "new matching lines: none"
+  }
+ }
+}

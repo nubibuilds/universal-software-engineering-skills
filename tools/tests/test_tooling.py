@@ -377,7 +377,10 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn("packs.maturity", c)
 
     def test_compat_claim_without_record(self):
-        self.edit_json("registry/compatibility.json", lambda d: d["clients"][0].update(status="VERIFIED"))
+        def f(d):  # a status claim with no collection-level record behind it
+            d["records"] = [r for r in d["records"] if r["client"] != d["clients"][0]["id"]]
+            d["clients"][0]["status"] = "VERIFIED"
+        self.edit_json("registry/compatibility.json", f)
         self.regenerate()
         self.assertIn("compat.evidence", codes(self.run_repo()))
 
@@ -445,6 +448,7 @@ class RepositoryTests(unittest.TestCase):
 
     def test_l3_requires_verified_client_record(self):
         self.edit_json("registry/catalog.json", lambda d: next(s for s in d["skills"] if s["id"] == "debugging").update(maturity="L3"))
+        self.edit_json("registry/compatibility.json", lambda d: d.update(records=[r for r in d["records"] if r["scope"] != "debugging"]))
         self.regenerate()
         self.assertTrue(any("VERIFIED in-client" in x.message for x in self.run_repo().findings))
 

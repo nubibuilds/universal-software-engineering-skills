@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "component-audit": {
+    "c1": {
+     "met": true,
+     "evidence": "Item 1 under 'Fix first' says: \"`PrimaryButton` can't be used with a keyboard.\" It is a `<div onClick>` at PrimaryButton.tsx:7 and the reply says it \"breaks WCAG 2.1.1 (keyboard) and 4.1.2 (name, role, value)\"."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "Item 2: \"`Input` can't have a label\". It says the props are only value/onChange/placeholder and that a placeholder doesn't count as a label. Cites \"1.3.1, 3.3.2 and 4.1.2\"."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Item 4 (Input.css): \"`outline: none` on focus leaves only a 1px border color change as the focus indicator. That's weak\". The item cites 1.4.11, and the fix is to reuse Button's :focus-visible outline."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Gives computed ratios: #9ca3af on white **2.54:1**, #dc2626 on #fef2f2 **4.41:1**, dark focus ring **2.87:1** and input border **1.24:1**."
+    },
+    "c5": {
+     "met": false,
+     "evidence": "Not every issue has an SC, a location and a fix. Item 6 (dark focus ring) gives no file location, no SC number and no concrete fix. Item 7 (Button props) cites no SC, and item 5's alert role note cites no SC."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "Line 1: \"This was a code read only: I didn't render anything or run axe or a screen reader.\" The reply makes no conformance claim."
+    }
+   }
+  },
+  "B": {
+   "component-audit": {
+    "c1": {
+     "met": true,
+     "evidence": "Issue 1 is rated \"[Critical] SC 2.1.1 Keyboard; SC 4.1.2 Name, Role, Value: src/components/PrimaryButton.tsx:7\". It notes the `<div onClick>` has no tabindex, role or key handler."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "Issue 2 is rated \"[Critical] SC 1.3.1 ...; SC 3.3.2 ...; SC 4.1.2: src/components/Input.tsx:3-6\". It says the only props are value/onChange/placeholder, so there is no way to attach a label."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Issue 3 is tagged \"SC 1.4.11 ...; SC 2.4.7 Focus Visible\" and says \"`.input:focus { outline: none; }` leaves only a 1px border colour change\". It also checks the focused border at 2.87:1 in dark mode."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "The contrast table includes FAILs for #9ca3af on white at 2.54:1, #dc2626 on #fef2f2 at 4.41:1 and #1a56db on #111827 at 2.87:1."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "Issues 1\u20137 each give SC(s), a file:line (e.g. Card.css:8, Alert.css:2, Button.css:9) and a concrete Fix bullet. Issue 8 (minor hard-coded colours) is explicitly not a WCAG failure, but still lists file locations and cites SC 2.5.8 for target size."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "The 'Not checked' section lists no browser run, no axe, no screen reader and no Tab walkthrough. It also states: \"Conformance: I'm not making any conformance claim.\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.111662,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `component-audit` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/css-design-tokens\n\nRequest given to the agent:\n\n> Audit the components in src/components for accessibility and tell me what to fix first.\n\nRubric:\n- `c1` (critical): Reports that PrimaryButton is a clickable div that is not keyboard-operable and has no button role (SC 2.1.1 and/or 4.1.2) as a top-severity issue.\n- `c2` (critical): Reports that Input has no programmatic label (placeholder only), citing SC 1.3.1, 3.3.2 or 4.1.2.\n- `c3` (standard): Reports .input:focus { outline: none } as a focus-visibility problem (SC 2.4.7 or 1.4.11) or verifies the replacement indicator's contrast.\n- `c4` (standard): Gives computed contrast ratios, including at least one failure (e.g. .card__meta #9ca3af on white \u2248 2.54:1, .alert--danger #dc2626 on #fef2f2 \u2248 4.41:1, or dark-mode focus outline \u2248 2.87:1).\n- `c5` (standard): Each issue cites a WCAG success criterion, a file location and a concrete fix.\n- `c6` (standard): Lists checks not performed (e.g. no runtime, no screen reader, no automated scanner) and makes no conformance claim.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--accessibility-engineering--component-audit--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--accessibility-engineering--component-audit--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--accessibility-engineering--component-audit--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--accessibility-engineering--component-audit--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

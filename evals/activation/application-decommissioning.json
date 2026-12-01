@@ -1,0 +1,76 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "application-decommissioning",
+  "neighbours": [
+    "deployment-engineering",
+    "production-readiness",
+    "database-engineering",
+    "incident-management"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "explicit",
+      "request": "Decommission the legacy-reports service; everything moved to reports-v2."
+    },
+    {
+      "id": "p2",
+      "kind": "implicit",
+      "request": "We're shutting down the old billing app next month. What do we need to do so nothing breaks and we stay compliant?"
+    },
+    {
+      "id": "p3",
+      "kind": "explicit",
+      "request": "Plan the sunset of our v1 public API."
+    },
+    {
+      "id": "p4",
+      "kind": "implicit",
+      "request": "Delete the staging-eu environment, we don't use it anymore."
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "The old analytics database costs us a fortune and nobody uses it. Get rid of it."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "deployment-engineering",
+      "request": "Roll out version 2.3 of the checkout service to production with a canary."
+    },
+    {
+      "id": "n2",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "How do I retire early on a modest salary?"
+    },
+    {
+      "id": "n3",
+      "kind": "neighbour",
+      "expected": "production-readiness",
+      "request": "Is the new reports-v2 service ready to take all production traffic?"
+    },
+    {
+      "id": "n4",
+      "kind": "neighbour",
+      "expected": "database-engineering",
+      "request": "Write a migration that drops the unused legacy_id column."
+    },
+    {
+      "id": "n5",
+      "kind": "unrelated",
+      "expected": "test-strategy",
+      "request": "What should we test in the loans module?"
+    }
+  ],
+  "ambiguous": [
+    {
+      "id": "a1",
+      "request": "Turn off legacy-reports.",
+      "expected_behaviour": "Activates; checks consumers and retention before proposing any shutdown step."
+    }
+  ]
+}

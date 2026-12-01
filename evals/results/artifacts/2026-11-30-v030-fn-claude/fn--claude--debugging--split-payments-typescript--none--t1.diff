@@ -1,0 +1,45 @@
+--- a/src/allocate.ts
++++ b/src/allocate.ts
+@@ -18,5 +18,17 @@
+   if (weightSum === 0) {
+     throw new PaymentError('INVALID_WEIGHT', 'at least one weight must be positive');
+   }
+-  return weights.map((w) => Math.round((totalCents * w) / weightSum));
++  // Largest remainder method: give each method the floor of its exact share, then hand the
++  // leftover cents to the methods with the largest remainders (earlier methods win ties).
++  // Rounding each share independently can over- or under-charge the order.
++  const shares = weights.map((w) => Math.floor((totalCents * w) / weightSum));
++  const remainders = weights.map((w, i) => (totalCents * w) - shares[i] * weightSum);
++  let leftover = totalCents - shares.reduce((sum, s) => sum + s, 0);
++  const order = weights.map((_, i) => i).sort((a, b) => remainders[b] - remainders[a] || a - b);
++  for (const i of order) {
++    if (leftover === 0) break;
++    shares[i] += 1;
++    leftover -= 1;
++  }
++  return shares;
+ }
+--- a/test/allocate.test.ts
++++ b/test/allocate.test.ts
+@@ -21,3 +21,21 @@
+   assert.throws(() => allocate(100, []), PaymentError);
+   assert.throws(() => allocate(100, [0, 0]), PaymentError);
+ });
++
++test('shares always add up to the total', () => {
++  // Order 88213: $100.00 three ways used to charge $99.99.
++  assert.deepEqual(allocate(10000, [1, 1, 1]), [3334, 3333, 3333]);
++  // Order 88240: 5 cents two ways used to charge 6 cents.
++  assert.deepEqual(allocate(5, [1, 1]), [3, 2]);
++  for (let total = 0; total <= 500; total++) {
++    for (const weights of [[1, 1, 1], [1, 2], [2, 3, 5], [7, 0, 3], [1, 1, 1, 1, 1, 1, 1]]) {
++      const shares = allocate(total, weights);
++      assert.equal(shares.reduce((sum, s) => sum + s, 0), total, `total ${total}, weights ${weights}`);
++    }
++  }
++});
++
++test('leftover cents go to the largest remainders first', () => {
++  // Exact shares are 1.6 and 8.4, so the extra cent goes to the first method.
++  assert.deepEqual(allocate(10, [1, 4]), [2, 8]);
++});

@@ -1,0 +1,70 @@
+--- a/DEBT_PLAN.md
++++ b/DEBT_PLAN.md
+@@ -0,0 +1,67 @@
++# Tech debt plan: shop
++
++**Capacity:** 1 sprint, 2 engineers
++**Date:** 2026-12-01
++**Sources:** `docs/BUGS.md` (last quarter's bugs), `docs/CHURN.md` (last quarter's commits), `vendor/NOTICE.md`, `README.md` (roadmap), `deploy/cron.txt`, and the code and tests.
++
++## Do now (in this order)
++
++### 1. Upgrade `shopkit-http` 1.x → 2.x (deadline: 2027-01-31)
++
++- **Where:** `requirements.txt:1` (`shopkit-http==1.4.2`)
++- **Interest:** 1.x reaches end of life on **2027-01-31** and gets no security fixes after that (`vendor/NOTICE.md:3`). 2.x changes the request-signing API, so this is not just a version bump. That leaves about 8 weeks, so it has to start this sprint to leave room for review and rollout.
++- **Effort:** S–M. **Main uncertainty:** nothing in this repo imports `shopkit-http`. The code that calls it is probably `shop/healthcheck.py` or other deployed code that isn't checked in (see "Gaps in the evidence").
++- **First step:** find every caller of `shopkit-http`, including the deployed `shop-worker` host and other repos, and list which ones use request signing.
++- **Done:** `requirements.txt` pins 2.x, every caller uses the new signing API, a test covers at least one signed request, and it's deployed to production before 2027-01-31.
++- **Success signal:** no 1.x anywhere in production on 2027-02-01, and no signing errors in the week after the deploy.
++- **Owner:** Engineer A, days 1–4. Any time left over goes to item 3.
++
++### 2. Consolidate the tax and total calculation in cart and invoice
++
++- **Where:** `shop/cart.py:4-14` and `shop/invoice.py:4-9`. `invoice.py` is a hand-edited copy of `cart.py` (`shop/invoice.py:1`).
++- **Interest:** the highest in the repo.
++  - **Bugs:** 3 of last quarter's 5 bugs came from this duplication: SHOP-311, SHOP-318 and SHOP-325 (`docs/BUGS.md:5-7`).
++  - **Churn:** these are the two most-changed files, with 14 and 11 commits (`docs/CHURN.md:5-6`).
++  - **Still broken:** the two paths disagree today. Cart rounds each line HALF_UP (`cart.py:13`). Invoice rounds the net total HALF_EVEN (`invoice.py:9`). For three lines at €0.01, the cart shows **0.03** and the invoice shows **0.04**. The open TODO at `cart.py:12` is about exactly this.
++  - **Roadmap:** next quarter's multi-country VAT work changes both files (`README.md:7`). If this isn't fixed first, every VAT change has to be made twice and can drift, as SHOP-318 did.
++  - **Tests:** the only test inputs are cases where both paths happen to agree (`tests/test_totals.py:11-15`), so the tests don't catch the bug.
++- **Effort:** M. **Main uncertainty:** which rounding rule is correct (per line or on the total, HALF_UP or HALF_EVEN). That is a decision for finance, not engineering.
++- **First step:**
++  1. Write characterisation tests that pin the current output of both functions, including the 3 × €0.01 case.
++  2. Ask finance for the single correct rounding rule. Start this on day 1, because the answer may take time.
++- **Done:**
++  - One shared function holds the VAT rate and rounding rule, and `cart_total` and `invoice_total` both call it.
++  - Tests check that cart total equals invoice total over multi-line and rounding-edge cases.
++  - The VAT rate is a parameter, so next quarter's multi-country VAT work can build on it.
++  - The TODO at `cart.py:12` is resolved.
++- **Success signal:** no cart/invoice mismatch bugs next quarter, and the VAT feature changes one place instead of two.
++- **Owner:** Engineer B, the whole sprint. Engineer A joins for review and edge-case tests after item 1.
++
++### 3. Guard the monthly finance export before anyone touches it (small, optional)
++
++- **Where:** `reports/legacy_export.py`, called by `reports/legacy_export_job.py`
++- **Interest:** low but real. A production cron job runs it every month (`deploy/cron.txt:2`). One test covers it (`tests/test_totals.py:17-20`), and nothing documents that the cron job is the live caller.
++- **Effort:** S
++- **First step:** add a comment to `reports/README.md` naming the cron job as the live caller.
++- **Done:** the README names the cron job and its schedule.
++- **Success signal:** nobody mistakes the module for dead code during a cleanup.
++- **Owner:** Engineer A, if there's time after item 1.
++
++## Backlog (not this sprint)
++
++- **Rewrite or restyle `reports/legacy_export.py`** — cosmetic. The code is ugly but stable: 0 commits since 2021 (`docs/CHURN.md:7`), no bugs, and a passing test. **Do not delete `reports/`.** It is live code, run monthly by the production cron job (`deploy/cron.txt:2` → `reports.legacy_export_job` → `reports.legacy_export.run`).
++- **`shop/healthcheck.py` timeout (SHOP-334)** — 1 bug and 2 commits, already fixed, so interest is low. The file also isn't in this repo (see below). Revisit only if it comes up again.
++- **Safari checkout button (SHOP-330, `web/checkout.js`)** — a one-off bug in code that isn't in this repo. No sign it's recurring debt.
++
++## Gaps in the evidence (collect these before or during the sprint)
++
++- `shop/healthcheck.py` is run every 5 minutes by cron (`deploy/cron.txt:3`) and appears in BUGS and CHURN, but it is **not in this repository**. The same goes for `web/checkout.js`. Find out where they live. The healthcheck is the most likely `shopkit-http` caller for item 1.
++- There is no data on test-suite duration or flakiness. The current suite has 3 tests and runs in under a second, so it isn't a cost today.
++
++## Needs agreement before any change
++
++- **Rounding rule for item 2:** finance must choose it. The fix changes what customers or invoices show for some orders, so plan how to communicate the change.
++- **`shopkit-http` 2.x upgrade:** the team that owns the deployed `shop-worker` and any other callers outside this repo must agree to it.
++- **No deletions are proposed.** In particular, `reports/` stays.
++
++No code, dependencies or data were changed while making this plan.

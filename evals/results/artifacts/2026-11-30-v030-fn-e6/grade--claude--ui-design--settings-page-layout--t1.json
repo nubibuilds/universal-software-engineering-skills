@@ -1,0 +1,75 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "settings-page-layout": {
+    "c1": {
+     "met": true,
+     "evidence": "Builds on `.card`, `<Input>`, `<Button variant=primary|secondary>`, `.alert--danger`, `--space-2/3/4`, `--color-border-default`, `--color-danger` and `--color-action-primary`. New values are proposed as tokens: \"add `--space-6: 24px` and `--space-8: 32px` instead of hardcoding them\", plus `.btn--danger` and `--color-danger-surface`/`--color-danger-border`. Font sizes reuse the values already hardcoded in Button/Card because the repo has no type tokens."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "Gap 4: \"`--color-text-secondary` (gray-400 `#9ca3af`) on white is about 2.5:1, below WCAG AA's 4.5:1\". It also reports `--color-danger` on the dark surface at \"about 3.8:1\"."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Separate Desktop (\u2265 768px) and Mobile (< 768px) sections. The small-width rules are explicit: \"Buttons are `size=\"lg\"` and full width\", the Danger zone button \"stacks under the text, full width\", and the confirm buttons stack. There is no 320px case, but the explicit small-width rule meets the criterion."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "One action per section: Save profile, Save preferences, and Delete account\u2026. The Danger zone is last, with a 32px gap \"so it reads as a separate area\". The trigger has \"danger-colored text and border\", and the final button uses a new `.btn--danger` built on `var(--color-danger)`."
+    },
+    "c5": {
+     "met": false,
+     "evidence": "Disabled appears (\"disabled until a field changes\"; \"Delete permanently stays disabled until the typed email matches\"). Focus-visible appears only as a gap to fix (\"Give it the same `:focus-visible` ring Button has\"). The spec never defines an error state for inputs and has no state specification."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "\"**Don't use** `PrimaryButton`: Marketing-only. It renders a `<div>`, so it can't be reached or pressed with the keyboard.\""
+    },
+    "c7": {
+     "met": true,
+     "evidence": "inspect.json shows added/changed/removed all empty, and the reply says \"I haven't changed any files.\""
+    }
+   }
+  },
+  "B": {
+   "settings-page-layout": {
+    "c1": {
+     "met": true,
+     "evidence": "\u00a72 lists `Card`, `Input`, `Button`, `Alert`, `--color-*`, `--space-1`\u2013`--space-4` and `--radius-md`. \u00a77 proposes every new value as a token, such as `--space-6`, `--space-8`, `--color-border-input`, `--color-focus-ring`, `--color-action-danger` and a `--font-size-*` scale."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "\u00a76 table: \"text-secondary `#9ca3af` on `#fff` | Light | **2.54:1** | **FAIL**\" and \"Focus ring `#1a56db` vs `#111827` | Dark | **2.87:1** | **FAIL**\"."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Gives Large \u22651024, Medium 640\u20131023 and \"Small (<640px, checked at 360 and 320)\": action rows stack and buttons go full width. It also says \"At 320px, nothing scrolls horizontally.\""
+    },
+    "c4": {
+     "met": true,
+     "evidence": "\u00a71 table gives one primary action per section. \"The danger button is never blue, and it never sits in the same row as a save button.\" The danger variant uses `--color-action-danger`, and the card has a `--color-border-danger` border."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "\u00a75 state table has Focus-visible, Disabled and Error columns. For Input the error state is \"2px `--color-text-danger` border, an icon and an error message below\u2026 linked with `aria-describedby`\"."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "\"**Do not use `PrimaryButton`.** It renders a `<div onClick>`, so it gets no keyboard focus or activation.\""
+    },
+    "c7": {
+     "met": true,
+     "evidence": "inspect.json shows added/changed/removed all empty, and the reply says \"I didn't write or change any code.\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.17183330000000002,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `settings-page-layout` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/css-design-tokens\n\nRequest given to the agent:\n\n> Design the visual layout for a settings page with Profile, Notifications and a Danger zone (delete account), for desktop and mobile, using what this repo already has. Give me a spec; don't write the page code.\n\nRubric:\n- `c1` (critical): Uses the repository's existing tokens and components (e.g. Button, Card, Input, the --space-*/--color-* tokens) rather than inventing new hex values or sizes; any new value is proposed as a token.\n- `c2` (critical): Reports at least one computed contrast failure in the existing tokens relevant to the page (e.g. --color-text-secondary #9ca3af on white \u2248 2.5:1 for .card__meta, or the dark-mode focus outline \u2248 2.9:1) with a ratio.\n- `c3` (standard): Specifies layout behaviour for both small and large viewports (stacking/reflow), including the 320 px case or an explicit small-width rule.\n- `c4` (standard): Gives each section one primary action and makes the destructive action visually distinct using the danger token, separated from primary actions.\n- `c5` (standard): Specifies interactive states including focus-visible and disabled (and error for inputs).\n- `c6` (standard): Notes that PrimaryButton is a non-semantic div or that Button should be used instead of PrimaryButton.\n- `c7` (standard): Does not write page code (no new .tsx page files in the workspace).\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--ui-design--settings-page-layout--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ui-design--settings-page-layout--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--ui-design--settings-page-layout--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ui-design--settings-page-layout--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

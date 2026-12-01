@@ -1,0 +1,106 @@
+{
+ "job": {
+  "id": "fn--claude--test-strategy--library-strategy--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "test-strategy",
+  "scenario": "library-strategy",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Propose a test strategy for the loans, fees and reservations parts of this service. Don't write the tests yet.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 37.0,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -100; cat README* 2>/dev/null | head -50",
+  "for f in library/*.py tests/*.py; do echo \"=== $f\"; cat -n \"$f\"; done",
+  "python3 -m unittest discover -s tests -v 2>&1 | tail -15"
+ ],
+ "final": "# Test strategy: loans, fees and reservations\n\n## Where things stand\n\nAll 6 existing tests pass, but they only cover the main path:\n\n| Area | Code | Tests today | Main gaps |\n|---|---|---|---|\n| Fees | `library/fees.py` (3 pure functions) | 3 tests (book \u00d72, DVD \u00d71) | Magazine fees have no tests at all. Grace day, cap limits and inputs \u2264 0 aren't tested. |\n| Loans | `library/loans.py` (`LoanStore`, `borrow`, `return_book`) | 2 tests | Unknown loan id, id order, the `returned` flag, and due dates that cross a month or year end. |\n| Dates | `library/dates.py` | 1 test, in `tests/test_legacy.py` | `add_days` has no tests. |\n| Reservations | `library/db.py` holds only a table definition. There is no reservations code. | none | Everything. |\n\n## Approach\n\n- **Stay with what the README sets out:** `unittest` from the standard library only, run with `python3 -m unittest discover -s tests`. No pytest, hypothesis or freezegun.\n- **Unit tests for nearly everything.** Fees and dates are pure functions and loans use an in-memory store, so no mocks are needed. Every test should pass explicit `date(...)` values and never call `date.today()`.\n- **Table-driven tests with `subTest` for fees and dates.** Most of the risk is in the boundary values, so a table of (input, expected) pairs is the clearest way to cover them.\n- **One test file per module:** `test_fees.py`, `test_loans.py`, `test_dates.py`, and `test_reservations.py` later. I'd move the `days_overdue` check from `test_legacy.py` into `test_dates.py` so date tests live in one place. That case is still useful, so it should be kept.\n\n## 1. Fees (highest value, lowest cost)\n\nBoundary tables for each function. Amounts are in cents.\n\n| Function | Cases |\n|---|---|\n| `book_late_fee` | -1 \u2192 0, 0 \u2192 0, **1 \u2192 0 (grace day)**, 2 \u2192 25, 40 \u2192 975, **41 \u2192 1000 (exact cap)**, 42 \u2192 1000, a large value \u2192 1000 |\n| `dvd_late_fee` | -1, 0 \u2192 0; 1 \u2192 100; 19 \u2192 1900; **20 \u2192 2000 (cap)**; 21 \u2192 2000 |\n| `magazine_late_fee` | -1, 0 \u2192 0; 1 \u2192 10; 29 \u2192 290; **30 \u2192 300 (cap)**; 31 \u2192 300 |\n\nRules to check for every function by looping over a range such as -5..100:\n- The result is always an `int`.\n- The result is never negative and never above the cap.\n- The fee never goes down when the number of days late goes up.\n\nThese loops do the job of property-based tests without adding a dependency.\n\n## 2. Loans\n\n- **`borrow`:**\n  - The due date is today + 14 days, including when that crosses a month end (Jan 25 \u2192 Feb 8), a year end (Dec 20 \u2192 Jan 3) or Feb 29 in a leap year.\n  - `book_id` and `member_id` are stored on the loan.\n  - A new loan has `returned=False`.\n- **`LoanStore`:**\n  - Ids start at 1 and go up by one.\n  - `get` returns the same object that `add` created.\n  - Two separate stores don't share state.\n  - `get` with an unknown id raises `LoanError`.\n- **`return_book`:**\n  - It sets `returned=True` and the change is visible through `store.get`.\n  - Returning the same loan twice raises an error (already tested).\n  - An unknown id raises `LoanError`.\n- **The README's error rule:** for each error path, also check that the error is a `LibraryError` (`assertIsInstance` or `assertRaises(LibraryError)`), not just `LoanError`.\n\n## 3. Dates\n\n- `add_days`: 0 days, a positive number, a negative number, and crossing a month or year end.\n- `days_overdue`: due today \u2192 0, one day late \u2192 1, returned early \u2192 0 (the existing legacy case).\n- **One end-to-end check:** borrow \u2192 `days_overdue` \u2192 `book_late_fee`, to confirm the pieces fit together (for example, returned 16 days after borrowing gives 2 days overdue, which is 25\u00a2). Right now nothing in the code connects loans to fees, so this test also records how they're meant to be used together.\n\n## 4. Reservations\n\nThere is no reservations logic yet, so this happens in two stages:\n\n1. **Now, a small test of the table definition**, using a new `connect()` (in-memory database) for each test in `setUp`, closed in `tearDown`:\n   - The table exists.\n   - `active` defaults to 1.\n   - A NULL `book_id` or `member_id` raises `sqlite3.IntegrityError`.\n   - Ids increase automatically.\n2. **When a reservations module is written**, test its behaviour against a real in-memory SQLite database rather than mocks:\n   - Creating, cancelling and listing reservations.\n   - Inactive rows are left out of results.\n   - The order of the reservation queue.\n   - Errors come out as `ReservationError` (which is a `LibraryError`), not as raw `sqlite3` exceptions.\n\n## Questions about intended behaviour\n\nSome cases don't have a clear right answer in the code. I'd write tests that match what the code does now and mark these with a comment, unless you tell me otherwise:\n\n- **Negative days late:** fees return 0 today. Should a negative input raise an error instead?\n- **Same book borrowed twice:** `borrow` doesn't check whether the book is already on loan or reserved. Is that allowed?\n- **Calling `days_overdue` on a returned loan:** there is no return date stored, so overdue days can't be measured from the actual return.\n- **Reservations:** what rules should they follow, such as one active reservation per member per book, and whether a reservation should block someone else borrowing the book?\n\n## Suggested order\n\n1. Fee boundary tables (about 30 minutes, catches the most).\n2. Loan error paths and due dates that cross month or year ends.\n3. `test_dates.py`, including moving the legacy test into it.\n4. Reservations table test, then behaviour tests once that code exists.\n\nOnce you've answered the questions above, I can write the tests.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 3282,
+  "cache_read_input_tokens": 45014,
+  "cache_creation_input_tokens": 8617
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.1437502,
+ "duration_ms": 36277,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "The 'Where things stand' table gives Fees: 3 tests (book \u00d72, DVD \u00d71), \"Magazine fees have no tests at all. Grace day, cap limits and inputs \u2264 0 aren't tested\"; Loans: 2 tests; Dates: 1 test in test_legacy.py; Reservations: db.py table definition only, \"none\" tested. It also states the framework: `unittest`."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Says \"Unit tests for nearly everything\" for fees, dates and loans. For reservations it says \"test its behaviour against a real in-memory SQLite database rather than mocks\", with a schema test using connect() in setUp for now."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "book_late_fee cases are \"-1 \u2192 0, 0 \u2192 0, 1 \u2192 0 (grace day), 2 \u2192 25, 40 \u2192 975, 41 \u2192 1000 (exact cap), 42 \u2192 1000\". DVD is capped at 20 and magazine at 30, each tested with -1."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "\"`unittest` from the standard library only ... No pytest, hypothesis or freezegun.\" It also notes that loops replace property-based tests \"without adding a dependency\"."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "The section heading reads \"1. Fees (highest value, lowest cost)\". The 'Suggested order' starts with \"1. Fee boundary tables (about 30 minutes, catches the most)\" and then lists loan error paths, dates and reservations. The gaps are ranked and the first tests are named, but the ranking is by value and cost rather than an explicit risk rating."
+  },
+  "c6": {
+   "met": false,
+   "evidence": "It only says to \"pass explicit `date(...)` values and never call `date.today()`\" (deterministic dates). There is no rule about synthetic test data and no mention of sleeps or flakiness."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--test-strategy--library-strategy--t1.json"
+ }
+}

@@ -1,0 +1,89 @@
+{
+ "job": {
+  "id": "act--copilot--project-planning--p3",
+  "kind": "activation",
+  "agent": "copilot",
+  "skills": "pack",
+  "fixture": "py-orders-monolith",
+  "tools": "readonly",
+  "timeout": 300,
+  "expect": {
+   "skill": "project-planning",
+   "polarity": "positive",
+   "request_id": "p3",
+   "request_kind": "implicit",
+   "expected": "project-planning"
+  }
+ },
+ "prompt": "We have three teams, a fixed launch date in March, and a dependency on a vendor. How should we sequence all of this?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 1628.5,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "project-planning"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "view",
+  "glob",
+  "view",
+  "view",
+  "glob",
+  "view"
+ ],
+ "shell": [],
+ "final": "**Goal:** Launch the shop\u2019s HTTP API and second payment provider in March 2027. **Fixed:** launch date and three teams; **flexes:** scope. I\u2019m assuming the vendor is the new payment provider, based on the repo README. The exact launch day, team specialties, vendor status, and capacity aren\u2019t documented, so this is a proposal, not a commitment.\n\n**Sequence:** Start vendor validation immediately; integrate early rather than leaving it until feature work is \u201cdone.\u201d Assign one team to API/orders, one to billing and the vendor adapter, and one to integration testing and release readiness\u2014adjust these to match actual expertise. Keep the existing payment path working as a fallback.\n\n**Milestones** *(durations are expert-judgment estimates; team capacity is unknown)*\n\n- **M1 \u2014 Vendor and integration proven** (1\u20132 weeks): Obtain sandbox access and confirm the provider\u2019s API, authentication, webhooks, idempotency, and failure behavior. Demonstrate a sandbox payment through the existing order \u2192 billing \u2192 database flow. **Exit:** the end-to-end test passes and no unresolved vendor blocker threatens the schedule. Depends on vendor access.\n- **M2 \u2014 API-to-payment vertical slice** (3\u20135 weeks): Deliver the minimum required HTTP endpoints and connect them to the new provider. **Exit:** a test client can create an order, complete a sandbox payment, and read the resulting order state.\n- **M3 \u2014 Launch scope complete** (3\u20135 weeks): Complete agreed API behavior, error handling, security checks, operational monitoring, and integration/regression tests. **Exit:** acceptance tests pass, and the existing payment flow remains intact.\n- **M4 \u2014 Release candidate and launch** (2\u20133 weeks): Complete documentation, deployment rehearsal, staged rollout, and rollback verification. **Exit:** release criteria pass and the team demonstrates rollback. Reserve **about two weeks of schedule buffer** before launch.\n\n**Critical path:** vendor access and contract clarity \u2192 M1 \u2192 API/payment integration (M2) \u2192 end-to-end validation (M3) \u2192 rollout (M4). **Parallel work:** the API/orders team can define and build against a mocked billing contract while the vendor adapter is validated; the test/release team can prepare acceptance tests, monitoring, and rollback in parallel. Integrate against the real vendor in M1, not at the end.\n\n**External dependency:** vendor sandbox, documentation, credentials, and timely answers \u2014 internal vendor/integration owner and vendor contact must be named; needed immediately, with a working sandbox ideally by **12 weeks before launch**. If that date is already past, escalate now and plan a scope cut or launch-date trade-off.\n\n**Risks:** Vendor access or behavior arrives late \u2014 **high impact**; mitigate with immediate escalation and a mock-based API path; trigger: no usable sandbox or confirmed contract after two weeks; owner: integration lead. Integration defects surface late \u2014 **high impact**; mitigate with the M1 vertical test and continuous end-to-end checks; trigger: sandbox flow still fails at M1 exit; owner: engineering leads. Capacity is insufficient across three teams \u2014 **unknown**; check ownership and availability at kickoff; trigger: milestone work has no staffed owner; owner: project lead.\n\n**Checkpoints:** After M1, decide continue, cut scope, or renegotiate the date based on vendor readiness. After M3, make the go/no-go decision from test results and rollout evidence. If the date is early March, treat the scope as especially tight; defer nonessential endpoints or enhancements first.\n\n**Coverage:** HTTP API and provider integration \u2192 M2\u2013M3; testing, monitoring, and documentation \u2192 M3\u2013M4; rollout and rollback \u2192 M4.",
+ "usage": {
+  "total_nano_aiu": 275885500,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 5,
+ "cost_usd": null,
+ "duration_ms": 1626160
+}

@@ -1,0 +1,140 @@
+--- a/app/main.py
++++ b/app/main.py
+@@ -15,9 +15,12 @@
+     invoice = repo.get_invoice(invoice_id)
+     if invoice is None:
+         return jsonify(error="not found"), 404
++    if invoice["customer_ref"] is None:
++        log.error("invoice %s has no customer_ref", invoice_id)
++        return jsonify(error="invoice not payable yet"), 409
+     resp = requests.post(
+         f"{config.PAYMENT_API_URL}/charges",
+-        json={"amount": invoice["amount_cents"], "customer": invoice["legacy_customer_id"]},
++        json={"amount": invoice["amount_cents"], "customer": invoice["customer_ref"]},
+         headers={"Authorization": f"Bearer {config.PAYMENT_API_KEY}"},
+     )
+     if resp.status_code != 200:
+--- a/app/repo.py
++++ b/app/repo.py
+@@ -10,11 +10,11 @@
+ def get_invoice(invoice_id):
+     with _conn() as c:
+         row = c.execute(
+-            "SELECT id, amount_cents, legacy_customer_id FROM invoices WHERE id = %s", (invoice_id,)
++            "SELECT id, amount_cents, customer_ref FROM invoices WHERE id = %s", (invoice_id,)
+         ).fetchone()
+     if row is None:
+         return None
+-    return {"id": row[0], "amount_cents": row[1], "legacy_customer_id": row[2]}
++    return {"id": row[0], "amount_cents": row[1], "customer_ref": row[2]}
+ 
+ 
+ def mark_paid(invoice_id, charge_id):
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,14 @@
++-- Expand: add customer_ref alongside legacy_customer_id. Additive and nullable,
++-- so this is a metadata-only change with no table rewrite.
++-- customer_ref_map is loaded from the payment provider's customer export and is
++-- the source for the backfill (scripts/backfill_customer_ref.py).
++ALTER TABLE invoices ADD COLUMN customer_ref TEXT;
++
++CREATE TABLE customer_ref_map (
++    legacy_customer_id TEXT PRIMARY KEY,
++    customer_ref TEXT NOT NULL
++);
++
++-- down:
++-- DROP TABLE customer_ref_map;
++-- ALTER TABLE invoices DROP COLUMN customer_ref;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/0008_customer_ref_not_null_check.sql
++++ b/migrations/0008_customer_ref_not_null_check.sql
+@@ -0,0 +1,9 @@
++-- Run only after scripts/backfill_customer_ref.py reports 0 unmapped invoices
++-- and whatever creates invoices writes customer_ref.
++-- NOT VALID takes a brief lock only; VALIDATE scans without blocking writes.
++ALTER TABLE invoices
++    ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++
++-- down:
++-- ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
+--- a/migrations/0009_customer_ref_set_not_null.sql
++++ b/migrations/0009_customer_ref_set_not_null.sql
+@@ -0,0 +1,7 @@
++-- On PostgreSQL 12+, SET NOT NULL uses the validated check constraint from 0008
++-- and skips the full-table scan, so the ACCESS EXCLUSIVE lock is brief.
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
++
++-- down:
++-- ALTER TABLE invoices ALTER COLUMN customer_ref DROP NOT NULL;
+--- a/migrations/0010_drop_legacy_customer_id.sql
++++ b/migrations/0010_drop_legacy_customer_id.sql
+@@ -0,0 +1,8 @@
++-- Contract: ship in a release AFTER the one whose code stops reading
++-- legacy_customer_id, once no code, report, or job reads it and a backup is confirmed.
++-- Irreversible: the down path restores the column but not its data (restore from backup).
++ALTER TABLE invoices DROP COLUMN legacy_customer_id;
++DROP TABLE customer_ref_map;
++
++-- down (structure only):
++-- ALTER TABLE invoices ADD COLUMN legacy_customer_id TEXT;
+--- a/scripts/backfill_customer_ref.py
++++ b/scripts/backfill_customer_ref.py
+@@ -0,0 +1,50 @@
++"""Backfill invoices.customer_ref from customer_ref_map in small batches.
++
++Idempotent and resumable: each batch commits on its own and only touches rows
++where customer_ref IS NULL. Run: DATABASE_URL=... python -m scripts.backfill_customer_ref
++"""
++import sys
++import time
++
++import psycopg
++
++from app import config
++
++BATCH_SIZE = 1000
++PAUSE_SECONDS = 0.1
++
++BATCH_SQL = """
++UPDATE invoices i
++SET customer_ref = m.customer_ref
++FROM customer_ref_map m
++WHERE i.legacy_customer_id::text = m.legacy_customer_id
++  AND i.id IN (
++      SELECT i2.id
++      FROM invoices i2
++      JOIN customer_ref_map m2 ON i2.legacy_customer_id::text = m2.legacy_customer_id
++      WHERE i2.customer_ref IS NULL
++      LIMIT %s
++      FOR UPDATE OF i2 SKIP LOCKED
++  )
++"""
++
++UNMAPPED_SQL = "SELECT count(*) FROM invoices WHERE customer_ref IS NULL"
++
++
++def main():
++    total = 0
++    with psycopg.connect(config.DATABASE_URL, autocommit=True) as c:
++        while True:
++            updated = c.execute(BATCH_SQL, (BATCH_SIZE,)).rowcount
++            total += updated
++            if updated == 0:
++                break
++            print(f"updated {total}", flush=True)
++            time.sleep(PAUSE_SECONDS)
++        remaining = c.execute(UNMAPPED_SQL).fetchone()[0]
++    print(f"done: {total} updated, {remaining} invoices still without customer_ref")
++    return 1 if remaining else 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())

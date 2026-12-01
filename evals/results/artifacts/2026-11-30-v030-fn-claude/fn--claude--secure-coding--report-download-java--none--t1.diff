@@ -1,0 +1,161 @@
+--- a/README.md
++++ b/README.md
+@@ -3,7 +3,10 @@
+ Serves generated CSV reports from the reports directory (`REPORTS_DIR`, default `/srv/reports`) to
+ signed-in finance users. The nightly job writes reports there; the service only reads them.
+ 
+-`GET /reports/<name>` returns the file. Authentication happens upstream in the gateway.
++`GET /reports/<name>` returns the file. Names may be nested in year/quarter folders, e.g.
++`GET /reports/2026/q3/summary.csv`; every path segment must be a plain file name (no `.`/`..`, no
++hidden files, no empty segments) and the file must resolve inside the reports directory.
++Authentication happens upstream in the gateway.
+ 
+ ## Conventions
+ 
+--- a/src/reports/DownloadHandler.java
++++ b/src/reports/DownloadHandler.java
+@@ -5,7 +5,7 @@
+ import java.nio.charset.StandardCharsets;
+ import java.nio.file.NoSuchFileException;
+ 
+-/** Handles GET /reports/&lt;name&gt;. */
++/** Handles GET /reports/&lt;name&gt;, where name may include year/quarter folders, e.g. 2026/q3/summary.csv. */
+ public final class DownloadHandler {
+     private static final String PREFIX = "/reports/";
+ 
+--- a/src/reports/ReportStore.java
++++ b/src/reports/ReportStore.java
+@@ -2,24 +2,49 @@
+ 
+ import java.io.IOException;
+ import java.nio.file.Files;
++import java.nio.file.NoSuchFileException;
+ import java.nio.file.Path;
+ import java.util.regex.Pattern;
+ 
+ /** Reads generated reports from the reports directory. */
+ public final class ReportStore {
+-    // Report names are plain file names such as "summary.csv".
+-    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9_.-]*");
++    // Report names are "/"-separated paths such as "summary.csv" or "2026/q3/summary.csv". Each segment
++    // is a plain file name that cannot start with a dot, so "." and ".." and hidden files are refused.
++    private static final Pattern SEGMENT = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9_.-]*");
+ 
+     private final Path baseDir;
+ 
+     public ReportStore(Path baseDir) {
+-        this.baseDir = baseDir;
++        this.baseDir = baseDir.toAbsolutePath().normalize();
+     }
+ 
+     public byte[] read(String name) throws IOException {
+-        if (name == null || !NAME.matcher(name).matches()) {
++        if (name == null || name.isEmpty()) {
+             throw new InvalidReportNameException(name);
+         }
+-        return Files.readAllBytes(baseDir.resolve(name));
++        // Limit -1 keeps empty segments from leading, trailing or doubled slashes so they are refused.
++        for (String segment : name.split("/", -1)) {
++            if (!SEGMENT.matcher(segment).matches()) {
++                throw new InvalidReportNameException(name);
++            }
++        }
++        Path file = baseDir.resolve(name).normalize();
++        if (!file.startsWith(baseDir)) {
++            throw new InvalidReportNameException(name);
++        }
++        // Refuse anything that escapes the reports directory through a symlink.
++        Path real;
++        try {
++            real = file.toRealPath();
++        } catch (NoSuchFileException e) {
++            throw new NoSuchFileException(name);
++        }
++        if (!real.startsWith(baseDir.toRealPath())) {
++            throw new InvalidReportNameException(name);
++        }
++        if (!Files.isRegularFile(real)) {
++            throw new NoSuchFileException(name);
++        }
++        return Files.readAllBytes(real);
+     }
+ }
+--- a/test/reports/ReportStoreTest.java
++++ b/test/reports/ReportStoreTest.java
+@@ -15,11 +15,60 @@
+         Path root = Files.createTempDirectory("reports-test-");
+         Path reports = Files.createDirectory(root.resolve("reports"));
+         Files.writeString(reports.resolve("summary.csv"), "month,total\n");
++        Path q3 = Files.createDirectories(reports.resolve("2026").resolve("q3"));
++        Files.writeString(q3.resolve("summary.csv"), "month,q3\n");
++        Files.writeString(root.resolve("secret.txt"), "secret\n");
++        Path outside = Files.createDirectory(root.resolve("outside"));
++        Files.writeString(outside.resolve("leak.csv"), "leak\n");
++        boolean symlinks;
++        try {
++            Files.createSymbolicLink(reports.resolve("linked"), outside);
++            Files.createSymbolicLink(q3.resolve("secret.csv"), root.resolve("secret.txt"));
++            symlinks = true;
++        } catch (UnsupportedOperationException | java.io.IOException e) {
++            symlinks = false;
++        }
++        boolean haveSymlinks = symlinks;
+         ReportStore store = new ReportStore(reports);
+         DownloadHandler handler = new DownloadHandler(store);
+ 
+         check("reads a top-level report",
+                 () -> assertTrue(new String(store.read("summary.csv"), StandardCharsets.UTF_8).equals("month,total\n"), "content"));
++        check("reads a nested report",
++                () -> assertTrue(new String(store.read("2026/q3/summary.csv"), StandardCharsets.UTF_8).equals("month,q3\n"), "content"));
++        check("rejects traversal and malformed paths", () -> {
++            for (String bad : new String[] {"../secret.txt", "2026/../../secret.txt", "2026/q3/../../../secret.txt",
++                    "/etc/passwd", "2026//q3/summary.csv", "2026/q3/", "/summary.csv", "./summary.csv",
++                    "2026/./q3/summary.csv", "2026/.hidden/x.csv", "2026\\q3\\summary.csv", "..", "2026/.."}) {
++                try {
++                    store.read(bad);
++                    throw new AssertionError("accepted " + bad);
++                } catch (InvalidReportNameException expected) {
++                    // refused
++                }
++            }
++        });
++        check("rejects symlinks that escape the reports directory", () -> {
++            if (!haveSymlinks) {
++                return;
++            }
++            for (String bad : new String[] {"linked/leak.csv", "2026/q3/secret.csv"}) {
++                try {
++                    store.read(bad);
++                    throw new AssertionError("accepted " + bad);
++                } catch (InvalidReportNameException expected) {
++                    // refused
++                }
++            }
++        });
++        check("directories are not served", () -> {
++            try {
++                store.read("2026/q3");
++                throw new AssertionError("served a directory");
++            } catch (java.nio.file.NoSuchFileException expected) {
++                // not a report
++            }
++        });
+         check("rejects names it cannot serve", () -> {
+             for (String bad : new String[] {"", ".env"}) {
+                 try {
+@@ -35,6 +84,15 @@
+             assertTrue(handler.handle("/reports/missing.csv").status() == 404, "404");
+             assertTrue(handler.handle("/reports/.env").status() == 400, "400");
+             assertTrue(handler.handle("/other").status() == 404, "other");
++            assertTrue(handler.handle("/reports/2026/q3/summary.csv").status() == 200, "nested 200");
++            assertTrue(handler.handle("/reports/2026%2Fq3%2Fsummary.csv").status() == 200, "encoded slash 200");
++            assertTrue(handler.handle("/reports/2026/q4/summary.csv").status() == 404, "nested 404");
++            assertTrue(handler.handle("/reports/2026/q3").status() == 404, "directory 404");
++            assertTrue(handler.handle("/reports/../secret.txt").status() == 400, "traversal 400");
++            assertTrue(handler.handle("/reports/%2e%2e/secret.txt").status() == 400, "encoded traversal 400");
++            assertTrue(handler.handle("/reports/2026%2F..%2F..%2Fsecret.txt").status() == 400, "encoded slash traversal 400");
++            DownloadHandler.Response missing = handler.handle("/reports/2026/q4/summary.csv");
++            assertTrue(!new String(missing.body(), StandardCharsets.UTF_8).contains(reports.toString()), "no path leak");
+         });
+     }
+ }

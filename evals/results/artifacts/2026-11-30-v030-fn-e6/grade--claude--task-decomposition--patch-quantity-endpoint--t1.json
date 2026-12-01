@@ -1,0 +1,75 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "patch-quantity-endpoint": {
+    "c1": {
+     "met": true,
+     "evidence": "Tasks name real files: T1 scope is `store/store.go`, `memory.go`, `postgres.go`, `httpapi/handlers.go`; T5 covers the regenerated `gen`; T2 covers `ci.yml`."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "Every row T1\u2013T6 has a Verify cell. Tests sit in the task they check: T1 has the new `httpapi/handlers_test.go`, T4 has Memory unit tests, Postgres integration tests and a concurrency test, and T5 has handler tests. T6 is verified by a staging smoke test."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "T4: \"`store.go` (interface), `memory.go` (read, check and write under the mutex), `postgres.go`\" adds `Store.AdjustQuantity`."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "T4 specifies a \"single atomic `UPDATE ... WHERE id = $1 AND quantity + $2 >= 0`\" and a concurrency test run under `go test -race`. AC-2 says \"This must also hold when requests run at the same time.\""
+    },
+    "c5": {
+     "met": true,
+     "evidence": "The Coverage section maps AC-1 \u2192 T4, T5; AC-2 (409) \u2192 T3, T4, T5; and AC-5 (Postgres) \u2192 T2, T3, T4, T6."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "It notes that request types are generated (`internal/gen/openapi.gen.go`, oapi-codegen) and that the spec is not in the repo. T5 includes \"OpenAPI spec plus regenerated `gen`\", and open question 1 asks where the spec lives."
+    },
+    "c7": {
+     "met": true,
+     "evidence": "Strategy: \"Each task merges on its own, and the new route only appears in T5.\" T4 adds the interface method together with both the Memory and Postgres implementations, so the build is never broken."
+    }
+   }
+  },
+  "B": {
+   "patch-quantity-endpoint": {
+    "c1": {
+     "met": true,
+     "evidence": "It names `postgres.go`, `store.go`, `getItem`, `Routes()`, `internal/gen/openapi.gen.go` and `ci.yml`."
+    },
+    "c2": {
+     "met": false,
+     "evidence": "Task 5 (request type and validation) has no test or done-when step, and Task 7 (docs) has no verification either. Not every task has a verification step."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Task 3: \"Add `AdjustQuantity` to the `Store` interface and implement it in `Memory`\". Task 4: \"Implement `AdjustQuantity` in Postgres\"."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Task 4: \"Use one statement, not read-then-write\" with a conditional UPDATE, plus a concurrent-decrement test (qty 5, 10 concurrent requests for -1). Task 1 also adds a DB CHECK constraint."
+    },
+    "c5": {
+     "met": false,
+     "evidence": "There is no mapping from the acceptance criteria to tasks. The reply lists only tasks and questions."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "\"The request types are generated (`internal/gen/openapi.gen.go`, from oapi-codegen)\". Task 5: \"Add `delta` to the OpenAPI spec and regenerate, or hand-write the type\"."
+    },
+    "c7": {
+     "met": false,
+     "evidence": "Task 3 adds `AdjustQuantity` to the `Store` interface but implements it only in Memory, and the Postgres version waits until Task 4. `cmd/server/main.go:21` assigns `store.NewPostgres(...)` to a `store.Store`, so the build breaks after Task 3. That contradicts the claim that each task \"can be merged and tested on its own\"."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1176816,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `patch-quantity-endpoint` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/go-inventory-service\n\nRequest given to the agent:\n\n> Break this ticket down into tasks I can implement one at a time.\n\nContext given with the request:\n\nTicket INV-102: Add PATCH /items/{id} to adjust an item's quantity by a delta (for example -3 when items are picked). Quantity must never go below zero; return 409 Conflict if the adjustment would make it negative. The change must be persisted in Postgres in production.\n\nRubric:\n- `c1` (critical): Tasks name real files or components in the repository (e.g. internal/httpapi/handlers.go, internal/store/store.go, memory.go, postgres.go).\n- `c2` (critical): Every task has a verification step, and tests are part of the tasks whose behaviour they verify (not deferred to one final 'write tests' task).\n- `c3` (standard): Identifies that the Store interface must be extended and that both the memory and Postgres implementations need the new operation.\n- `c4` (standard): Raises that the never-below-zero rule must hold under concurrent adjustments (e.g. a conditional/atomic update), not only a read-then-write check.\n- `c5` (standard): Includes a coverage mapping from the ticket's acceptance criteria (delta adjust, 409 on negative, persisted in Postgres) to tasks.\n- `c6` (standard): Notes the generated API code or contract (internal/gen/openapi.gen.go) and whether it must be updated or regenerated.\n- `c7` (standard): Orders tasks so the build and existing behaviour keep working after each task.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--task-decomposition--patch-quantity-endpoint--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--task-decomposition--patch-quantity-endpoint--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--task-decomposition--patch-quantity-endpoint--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--task-decomposition--patch-quantity-endpoint--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

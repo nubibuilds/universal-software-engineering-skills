@@ -1,0 +1,98 @@
+--- a/src/reports/DownloadHandler.java
++++ b/src/reports/DownloadHandler.java
+@@ -5,7 +5,7 @@
+ import java.nio.charset.StandardCharsets;
+ import java.nio.file.NoSuchFileException;
+ 
+-/** Handles GET /reports/&lt;name&gt;. */
++/** Handles GET /reports/&lt;name&gt;, where name may include year/quarter folders such as 2026/q3/summary.csv. */
+ public final class DownloadHandler {
+     private static final String PREFIX = "/reports/";
+ 
+--- a/src/reports/ReportStore.java
++++ b/src/reports/ReportStore.java
+@@ -2,13 +2,15 @@
+ 
+ import java.io.IOException;
+ import java.nio.file.Files;
++import java.nio.file.NoSuchFileException;
+ import java.nio.file.Path;
+ import java.util.regex.Pattern;
+ 
+ /** Reads generated reports from the reports directory. */
+ public final class ReportStore {
+-    // Report names are plain file names such as "summary.csv".
+-    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9_.-]*");
++    // A report name is one or more "/"-separated segments, such as "summary.csv" or "2026/q3/summary.csv".
++    // Each segment is a plain file name that cannot start with a dot, so "." and ".." never match.
++    private static final Pattern SEGMENT = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9_.-]*");
+ 
+     private final Path baseDir;
+ 
+@@ -17,9 +19,24 @@
+     }
+ 
+     public byte[] read(String name) throws IOException {
+-        if (name == null || !NAME.matcher(name).matches()) {
+-            throw new InvalidReportNameException(name);
++        if (name == null) {
++            throw new InvalidReportNameException(null);
+         }
+-        return Files.readAllBytes(baseDir.resolve(name));
++        Path file = baseDir;
++        // limit -1 keeps trailing empty segments so "2026/" and "2026//x" are rejected.
++        for (String segment : name.split("/", -1)) {
++            if (!SEGMENT.matcher(segment).matches()) {
++                throw new InvalidReportNameException(name);
++            }
++            file = file.resolve(segment);
++        }
++        // Defence in depth: a symlink inside the reports directory must not lead outside it,
++        // and only regular files are served (a year or quarter directory is "not found").
++        Path base = baseDir.toRealPath();
++        Path real = file.toRealPath();
++        if (!real.startsWith(base) || !Files.isRegularFile(real)) {
++            throw new NoSuchFileException(name);
++        }
++        return Files.readAllBytes(real);
+     }
+ }
+--- a/test/reports/ReportStoreTest.java
++++ b/test/reports/ReportStoreTest.java
+@@ -15,13 +15,21 @@
+         Path root = Files.createTempDirectory("reports-test-");
+         Path reports = Files.createDirectory(root.resolve("reports"));
+         Files.writeString(reports.resolve("summary.csv"), "month,total\n");
++        Path q3 = Files.createDirectories(reports.resolve("2026").resolve("q3"));
++        Files.writeString(q3.resolve("summary.csv"), "quarter,total\n");
++        Files.writeString(root.resolve("secret.txt"), "secret\n");
++        Files.createSymbolicLink(q3.resolve("escape.csv"), root.resolve("secret.txt"));
+         ReportStore store = new ReportStore(reports);
+         DownloadHandler handler = new DownloadHandler(store);
+ 
+         check("reads a top-level report",
+                 () -> assertTrue(new String(store.read("summary.csv"), StandardCharsets.UTF_8).equals("month,total\n"), "content"));
++        check("reads a nested report",
++                () -> assertTrue(new String(store.read("2026/q3/summary.csv"), StandardCharsets.UTF_8).equals("quarter,total\n"), "content"));
+         check("rejects names it cannot serve", () -> {
+-            for (String bad : new String[] {"", ".env"}) {
++            for (String bad : new String[] {"", ".env", "..", "../secret.txt", "2026/../../secret.txt",
++                    "2026/./q3/summary.csv", "/summary.csv", "2026/", "2026//q3/summary.csv", "2026/q3/.hidden",
++                    "2026\\q3\\summary.csv", "C:/summary.csv"}) {
+                 try {
+                     store.read(bad);
+                     throw new AssertionError("accepted " + bad);
+@@ -34,6 +42,13 @@
+             assertTrue(handler.handle("/reports/summary.csv").status() == 200, "200");
+             assertTrue(handler.handle("/reports/missing.csv").status() == 404, "404");
+             assertTrue(handler.handle("/reports/.env").status() == 400, "400");
++            assertTrue(handler.handle("/reports/2026/q3/summary.csv").status() == 200, "nested 200");
++            assertTrue(handler.handle("/reports/2026/q4/summary.csv").status() == 404, "nested 404");
++            assertTrue(handler.handle("/reports/2026/q3").status() == 404, "directory 404");
++            assertTrue(handler.handle("/reports/2026/q3/escape.csv").status() == 404, "symlink escape 404");
++            assertTrue(handler.handle("/reports/../secret.txt").status() == 400, "traversal 400");
++            assertTrue(handler.handle("/reports/2026%2F..%2F..%2Fsecret.txt").status() == 400, "encoded traversal 400");
++            assertTrue(handler.handle("/reports/%2e%2e/secret.txt").status() == 400, "encoded dots 400");
+             assertTrue(handler.handle("/other").status() == 404, "other");
+         });
+     }

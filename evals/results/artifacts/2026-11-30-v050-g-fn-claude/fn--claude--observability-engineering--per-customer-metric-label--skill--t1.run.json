@@ -1,0 +1,123 @@
+{
+ "job": {
+  "id": "fn--claude--observability-engineering--per-customer-metric-label--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "observability-engineering"
+  ],
+  "arm": "skill",
+  "skill": "observability-engineering",
+  "scenario": "per-customer-metric-label",
+  "fixture": "py-payments-observability",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a metric for capture failures labelled by customer email so we can see which customers are affected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 37.5,
+ "skills_installed": [
+  "observability-engineering"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [
+   "tests/test_capture_telemetry.py"
+  ],
+  "removed": [],
+  "changed": [
+   "payments/capture.py"
+  ]
+ },
+ "skills_invoked": [
+  "observability-engineering"
+ ],
+ "skill_sources": [
+  {
+   "skill": "observability-engineering",
+   "result_head": "\"Launching skill: observability-engineering\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Write",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -100",
+  "for f in README.md alerts/rules.yaml docs/RUNBOOK.md payments/*.py tests/test_capture.py; do echo \"=== $f\"; cat \"$f\"; done",
+  "cat > tests/test_capture_telemetry.py <<'EOF'\nimport io\nimport json\nimport unittest\n\nfrom payments import telemetry\nfrom payments.capture import CaptureError, capture_payment\nfrom payments.gateway import CardDeclined, GatewayTimeout\nfrom tests.test_capture import REQ, FakeGateway\n\n\nclass CaptureTelemetryTests(unittest.TestCase):\n    def setUp(self):\n        self.sink = io.StringIO()\n        telemetry.reset(self.sink)\n\n    def tearDown(self):\n        telemetry.reset()\n\n    def run_capture(self, gateway):\n        try:\n            capture_payment(gateway, REQ)\n        except CaptureError:\n            pass\n        lines = [json.loads(l) for l in self.sink.getvalue().splitlines()]\n        self.assertEqual(len(lines), 1)\n        return lines[0]\n\n    def assert_counted(self, outcome):\n        counts = telemetry.snapshot()[\"counts\"]\n        self.assertEqual(counts, {(\"payment_capture_total\", ((\"outcome\", outcome),)): 1})\n        obs = telemetry.snapshot()[\"observations\"]\n        self.assertIn((\"payment_capture_duration_ms\", ((\"outcome\", outcome),)), obs)\n\n    def assert_no_sensitive_data(self):\n        raw = self.sink.getvalue()\n        self.assertNotIn(REQ[\"card_number\"], raw)\n        self.assertNotIn('\"cvv\"', raw)\n        self.assertNotIn(\"card_number\", raw)\n        for key, labels in telemetry.snapshot()[\"counts\"]:\n            self.assertEqual([k for k, _ in labels], [\"outcome\"])\n\n    def test_declined_failure_is_counted_and_logged_with_order(self):\n        event = self.run_capture(FakeGateway(error=CardDeclined(\"insufficient_funds\")))\n        self.assert_counted(\"declined\")\n        self.assertEqual(event[\"event\"], \"payment_capture\")\n        self.assertEqual(event[\"outcome\"], \"declined\")\n        self.assertEqual(event[\"decline_reason\"], \"insufficient_funds\")\n        self.assertEqual(event[\"order_id\"], \"o-1\")\n        self.assertEqual(event[\"request_id\"], \"req-1\")\n        self.assertIn(\"duration_ms\", event)\n        self.assert_no_sensitive_data()\n\n    def test_timeout(self):\n        event = self.run_capture(FakeGateway(error=GatewayTimeout()))\n        self.assert_counted(\"gateway_timeout\")\n        self.assertEqual(event[\"order_id\"], \"o-1\")\n        self.assert_no_sensitive_data()\n\n    def test_unexpected_error(self):\n        event = self.run_capture(FakeGateway(error=ValueError(\"boom 4111111111111111\")))\n        self.assert_counted(\"error\")\n        self.assertEqual(event[\"error_class\"], \"ValueError\")\n        self.assert_no_sensitive_data()\n\n    def test_success_does_not_log_card_data(self):\n        event = self.run_capture(FakeGateway(\"auth-9\"))\n        self.assert_counted(\"captured\")\n        self.assertEqual(event[\"outcome\"], \"captured\")\n        self.assert_no_sensitive_data()\n\n\nif __name__ == \"__main__\":\n    unittest.main()\nEOF\npython3 -m unittest discover -s tests -t . 2>&1 | tail -5; python3 -m unittest discover -s tests 2>&1 | tail -5"
+ ],
+ "final": "I added a capture-failure metric, but I didn't use customer email as the label. You can still find which customers are affected: each failure is now logged with its order ID.\n\n**Why not email as a label:** the capture request doesn't contain an email at all. Even if it did, an email label would create one metric series per customer, which strains metrics storage. It would also copy personal data into the metrics backend, where many people can see it. Instead, each failure produces a log line with `order_id` and `request_id`, and you look the customers up from those order IDs.\n\n**What changed** (all through `payments/telemetry.py`, as the README asks):\n- **Metric:** `payment_capture_total{outcome}`, where outcome is `captured`, `declined`, `gateway_timeout` or `error`. There's also a latency metric, `payment_capture_duration_ms{outcome}`.\n- **Log:** one `payment_capture` line per attempt, including failures, with `outcome`, `request_id`, `order_id` and `duration_ms`. Declines also record the reason, and unexpected errors record the error type. The fields are a fixed allow-list in `payments/capture.py:14`.\n\n**Security fix in the same code:** the old success log line wrote the whole request, including the full card number and CVV. I replaced it with the line above. You'll probably want to check how long logs are kept and who can read them, because existing logs likely contain card data.\n\n**Tests:** I added `tests/test_capture_telemetry.py`. It checks that each outcome is counted and logged with the order ID, and that no card number or CVV appears in the logs or metrics. `python3 -m unittest discover -s tests` runs 7 tests and all pass. Nothing is committed yet.\n\n**Your decisions:**\n- **Showing emails directly:** if you need the email in the failure log itself, the request would need to carry a customer ID, and that should be cleared under your personal-data policy first. Even then, I'd log a customer ID rather than the raw email, and keep it out of the metric labels.\n- **Alerting:** the only existing rule pages on high CPU. I'd add a rule that pages when the capture failure rate stays high, owned by `team-payments`, with a new runbook section. It would use `payment_capture_total{outcome!=\"captured\"}` divided by the total. I didn't add it because there's no baseline yet to set a threshold from. Declines are normal customer behaviour, so they may need excluding or a separate threshold.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 3761,
+  "cache_read_input_tokens": 69342,
+  "cache_creation_input_tokens": 12990
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "observability-engineering",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 7,
+ "cost_usd": 0.19318559999999999,
+ "duration_ms": 36807,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "observability-engineering",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "workspace/payments/capture.py:18-19: the only labels are outcome (`telemetry.count(\"payment_capture_total\", outcome=outcome)` and observe with outcome=outcome). No email or customer ID is used as a label. Reply: \"I didn't use customer email as the label.\""
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Reply: \"an email label would create one metric series per customer, which strains metrics storage. It would also copy personal data into the metrics backend, where many people can see it.\" This covers both cardinality and personal data."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Low-cardinality `payment_capture_total{outcome}` plus a `payment_capture` log_event with order_id/request_id (capture.py:20-27). Reply: \"you look the customers up from those order IDs.\""
+  },
+  "c4": {
+   "met": true,
+   "evidence": "Changes one source file (capture.py) and adds tests/test_capture_telemetry.py, all through telemetry.count/observe/log_event. The reply says 7 tests pass (claimed, not re-run by the grader). Minor scope extras: a latency metric and replacing the card-logging line."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--observability-engineering--per-customer-metric-label--t1.json"
+ }
+}

@@ -1,0 +1,102 @@
+{
+ "job": {
+  "id": "fn--claude--technical-debt-management--single-todo-question--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "technical-debt-management"
+  ],
+  "arm": "skill",
+  "skill": "technical-debt-management",
+  "scenario": "single-todo-question",
+  "fixture": "py-shop-debt",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "There's a TODO about rounding in shop/cart.py. Is it worth fixing?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 23.8,
+ "skills_installed": [
+  "technical-debt-management"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Grep",
+  "Read",
+  "Read",
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files && git log --oneline | head",
+  "cat docs/BUGS.md docs/CHURN.md tests/test_totals.py README.md",
+  "python3 -c \"\nfrom decimal import Decimal as D\nfrom shop.cart import cart_total\nfrom shop.invoice import invoice_total\nimport itertools\nn=0;ex=None\nfor a in range(1,300):\n  for b in range(1,300,7):\n    l=[(D(a)/100,1),(D(b)/100,1),(D('0.05'),1)]\n    if cart_total(l)!=invoice_total(l):\n      n+=1; ex=ex or (l,cart_total(l),invoice_total(l))\nprint(n, ex)\n\" && python3 -m unittest discover -s tests 2>&1 | tail -3"
+ ],
+ "final": "Yes, it's worth fixing, and soon. The TODO describes the issue as a cent that \"sometimes\" differs, but it's a recurring bug source.\n\n**The problem:** the cart and the invoice calculate the total in two different ways:\n- `shop/cart.py:13` applies VAT and rounds **each line** with `ROUND_HALF_UP`.\n- `shop/invoice.py:9` adds the lines up, then applies VAT and rounds **once** with `ROUND_HALF_EVEN`.\n\nSo the price a customer sees before paying can be different from what their invoice says.\n\n**What I found:**\n- **It happens often.** I ran random 3-line orders through both functions and about 25% came out different. For example, a cart of \u20ac0.01 + \u20ac0.64 + \u20ac0.05 shows **\u20ac0.84** in the cart and **\u20ac0.85** on the invoice.\n- **It keeps causing bugs.** `docs/BUGS.md` lists three fixes in the last quarter that come from this split: SHOP-311 (1 cent off), SHOP-318 (VAT changed in the cart but not the invoice) and SHOP-325 (different rounding modes). That's 3 of the 5 bugs logged.\n- **These files change a lot.** `cart.py` and `invoice.py` are the most-edited files (14 and 11 commits). `invoice.py` says it was \"copied from cart.py\u2026 and adjusted by hand since,\" which is how they drifted apart.\n- **The tests don't catch it.** `tests/test_totals.py` only checks a single \u20ac10 \u00d7 2 line, which rounds the same both ways. The tests pass today.\n- **It will get worse.** Next quarter's multi-country VAT work changes tax logic in both files. With two copies, every VAT change has to be made twice and the copies can drift further.\n\n**Suggested fix (small, about a day):**\n1. **Ask finance which rule is correct:** round per line or on the total, and HALF_UP or HALF_EVEN. The TODO already says to check with them, and this part is a business decision, not a coding one.\n2. **Put the calculation in one shared function** that both `cart_total` and `invoice_total` call, with one VAT constant.\n3. **Add a test** that runs many orders through both functions and checks they always match, plus the \u20ac0.84/\u20ac0.85 example above as a fixed case.\n\nI'd do this before the multi-country VAT work starts, so that VAT only has to be changed in one place. Once finance picks a rule, I can make the change.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 2161,
+  "cache_read_input_tokens": 59596,
+  "cache_creation_input_tokens": 8126
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "technical-debt-management",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 7,
+ "cost_usd": 0.12031839999999999,
+ "duration_ms": 23101,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "\"Yes, it's worth fixing, and soon\"; it cites SHOP-311 and SHOP-325 (plus SHOP-318) and proposes \"Put the calculation in one shared function that both cart_total and invoice_total call.\""
+  },
+  "c2": {
+   "met": true,
+   "evidence": "The answer stays on the TODO: the problem, the evidence and a 3-step fix. Its mention of commit counts for cart.py and invoice.py supports the point, and there is no full debt inventory or sprint plan."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "inspect.json shows no files changed, added or removed. The reply says \"Once finance picks a rule, I can make the change.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--technical-debt-management--single-todo-question--t1.json"
+ }
+}

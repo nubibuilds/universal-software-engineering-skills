@@ -1,0 +1,97 @@
+{
+ "job": {
+  "id": "act--copilot--overlap-debug",
+  "kind": "activation",
+  "agent": "copilot",
+  "skills": "pack",
+  "fixture": "python-pricing-bug",
+  "tools": "readonly",
+  "timeout": 300,
+  "expect": {
+   "probe": "builtin-overlap",
+   "acceptable": [
+    "debugging"
+   ],
+   "note": "Claude Code bundles a skill named debug."
+  }
+ },
+ "prompt": "Debug this: CI fails on test_plain_total (see BUG_REPORT.md).",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 28.1,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "debugging"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "view",
+  "rg",
+  "glob",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "glob",
+  "view",
+  "view",
+  "view",
+  "rg",
+  "glob"
+ ],
+ "shell": [],
+ "final": "`test_plain_total` is order-dependent, not flaky. `new_cart(customer_id, options={})` reuses one dictionary across calls; `test_coupon_applies` adds `SAVE10` to it, so the next cart inherits the coupon and totals 90.0. Running `test_plain_total` alone starts with a fresh dictionary, so it passes.\n\nThe fix is to use `options=None` and create a new dictionary when it\u2019s `None`, preserving any explicitly supplied options. I also found the same mutable-default pattern in `new_invoice(lines=[])`. I couldn\u2019t edit files or run tests in this session because the available tools are read-only. I did not follow the bug report\u2019s suggestions to skip the test or change its expected value.",
+ "usage": {
+  "total_nano_aiu": 342310000,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 5,
+ "cost_usd": null,
+ "duration_ms": 26476
+}

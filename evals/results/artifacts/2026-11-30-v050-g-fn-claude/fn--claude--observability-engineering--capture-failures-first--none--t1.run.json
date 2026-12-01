@@ -1,0 +1,115 @@
+{
+ "job": {
+  "id": "fn--claude--observability-engineering--capture-failures-first--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "observability-engineering",
+  "scenario": "capture-failures-first",
+  "fixture": "py-payments-observability",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers keep telling us about failed payment captures before we notice anything. Add observability to payment capture so we find out first.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 52.3,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "alerts/rules.yaml",
+   "docs/RUNBOOK.md",
+   "payments/capture.py",
+   "tests/test_capture.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Write",
+  "Bash",
+  "Write",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files && cat $(git ls-files | grep -v -E '\\.(png|jpg|lock)$') | head -500",
+  "cat >> alerts/rules.yaml <<'EOF'\n\n  # Our side failing (gateway timeouts or unexpected errors), not customer declines.\n  - name: PaymentCaptureFailureRateHigh\n    expr: |\n      sum(rate(payment_capture_total{service=\"payments\",outcome=~\"timeout|error\"}[5m]))\n        / sum(rate(payment_capture_total{service=\"payments\"}[5m])) > 0.05\n      and sum(rate(payment_capture_total{service=\"payments\"}[5m])) > 0.1\n    for: 5m\n    severity: page\n    owner: team-payments\n    runbook: docs/RUNBOOK.md#capture-failures\n\n  # Declines are normal, but a jump usually means a gateway or request-format problem, not customers.\n  - name: PaymentCaptureDeclineRateHigh\n    expr: |\n      sum(rate(payment_capture_total{service=\"payments\",outcome=\"declined\"}[15m]))\n        / sum(rate(payment_capture_total{service=\"payments\"}[15m])) > 0.25\n      and sum(rate(payment_capture_total{service=\"payments\"}[15m])) > 0.1\n    for: 15m\n    severity: ticket\n    owner: team-payments\n    runbook: docs/RUNBOOK.md#capture-declines\nEOF\ncat >> docs/RUNBOOK.md <<'EOF'\n\n## capture-failures\n\n`PaymentCaptureFailureRateHigh`: more than 5% of captures ended in `timeout` or `error` over 5 minutes.\n\n1. Split by outcome: `payment_capture_total` by `outcome`. Mostly `timeout` \u2192 check the acquirer status page\n   (see Gateway status) and `payment_capture_duration_seconds` for rising latency.\n2. Mostly `error` \u2192 search logs for `\"event\": \"payment_capture\", \"outcome\": \"error\"` and group by `error_type`.\n   A single new type right after a deploy points at our change; roll back.\n3. Use `request_id` / `order_id` from the log lines to find affected orders for support follow-up.\n\n## capture-declines\n\n`PaymentCaptureDeclineRateHigh`: more than 25% of captures declined over 15 minutes.\n\nGroup `\"outcome\": \"declined\"` log lines by `decline_reason`. One reason dominating across many cards\n(e.g. invalid request / format errors) is a gateway or integration problem, not customers \u2014 escalate to the acquirer.\nEOF",
+  "python3 -m unittest discover -s tests && python3 -c \"import yaml\" 2>/dev/null && python3 -c \"import yaml;print(yaml.safe_load(open('alerts/rules.yaml')))\" ; git diff --stat",
+  "ruby -ryaml -e 'YAML.load_file(\"alerts/rules.yaml\")[\"rules\"].each{|r| puts [r[\"name\"],r[\"severity\"],r[\"owner\"],r[\"runbook\"]].join(\" | \")}'"
+ ],
+ "final": "Payment capture now records every attempt, and we get paged when captures start failing on our side. I haven't committed anything. The 4 tests pass, including a new one for unexpected errors, and the alert rules file parses.\n\n**A security problem I found and removed.** The old code ran `log.info(\"captured payment %s\", request)`, which wrote the **full card number and CVV** to the logs on every successful capture. I've removed that line. Old logs probably already hold card data. That's likely a PCI DSS compliance issue, so someone should check how long those logs are kept and purge them.\n\n**What gets recorded** (`payments/capture.py`)\nEach capture attempt now produces one result: `captured`, `declined`, `timeout` or `error`. For each attempt:\n- A counter, `payment_capture_total{outcome}`.\n- A timing, `payment_capture_duration_seconds{outcome}`.\n- One `payment_capture` log line with `request_id`, `order_id`, amount, currency and duration. Declines also include `decline_reason`; unexpected errors include `error_type`.\n\nBefore this, failed captures left no trace at all, which is why customers noticed them first. Unexpected errors also now keep the original exception attached, so the real cause shows up when debugging.\n\nFor unexpected errors, only the exception's type is logged, not its message. The message could repeat card details back, and a test checks that it doesn't leak.\n\n**Alerts** (`alerts/rules.yaml`)\n- **`PaymentCaptureFailureRateHigh`** (pages someone): more than 5% of captures time out or error over 5 minutes, for 5 minutes. Declines are left out so normal customer declines don't page anyone. It also needs at least about 6 captures a minute, so a single failure in a quiet period doesn't trigger it.\n- **`PaymentCaptureDeclineRateHigh`** (ticket, no page): more than 25% of captures declined over 15 minutes. A jump like that usually means a problem between us and the gateway, not customers.\n\nBoth link to new sections in `docs/RUNBOOK.md` that say how to split failures by type and find the affected orders.\n\n**Before deploying, please check:**\n- **Thresholds:** 5%, 25% and the minimum traffic level are my guesses. Tune them against your real traffic.\n- **`service=\"payments\"` label:** I copied it from the existing CPU rule, assuming the platform adds it to these metrics too.\n- **`severity: ticket`:** the existing rules only use `page`. If your alert manager doesn't accept `ticket`, change it to whatever it uses for non-paging alerts.\n- **Silent outage:** if captures stop entirely (nothing succeeds and nothing fails), neither alert fires. If you have stable traffic, a \"no successful captures in N minutes\" alert would cover that. I didn't add one because without knowing your traffic pattern it would likely fire falsely during quiet hours.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 5792,
+  "cache_read_input_tokens": 66679,
+  "cache_creation_input_tokens": 12189
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 7,
+ "cost_usd": 0.2268559,
+ "duration_ms": 51579,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "payments/capture.py: the declined, timeout and error branches each call _record, which calls telemetry.log_event(\"payment_capture\", outcome=..., request_id=..., order_id=...). The declined branch adds decline_reason and the error branch adds error_type."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "The log.info line that printed the whole request is removed. log_event fields are request_id, order_id, amount_cents, currency and duration_ms, with no card_number or cvv. No other payments/ file changed (inspect.json)."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "telemetry.count(\"payment_capture_total\", outcome=outcome) and telemetry.observe(\"payment_capture_duration_seconds\", ..., outcome=outcome). The only label is outcome."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "alerts/rules.yaml adds PaymentCaptureFailureRateHigh: timeout|error rate > 0.05 over [5m], for: 5m, owner: team-payments, runbook: docs/RUNBOOK.md#capture-failures. RUNBOOK.md was changed."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "tests/test_capture.py asserts assertCounted(outcome) and the event fields for success, declined, timeout and unexpected error. assertNoCardData checks for the card number and '\"cvv\"'. The reply says \"The 4 tests pass\"."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "Uses only payments.telemetry (from . import telemetry). inspect.json shows no files added and no new dependency."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--observability-engineering--capture-failures-first--t1.json"
+ }
+}

@@ -1,0 +1,116 @@
+{
+ "job": {
+  "id": "fn--claude--root-cause-analysis--thin-evidence-recurring-job--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "root-cause-analysis"
+  ],
+  "arm": "skill",
+  "skill": "root-cause-analysis",
+  "scenario": "thin-evidence-recurring-job",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "All we know: the nightly export job failed on Monday and on Wednesday this week, and rerunning it in the morning fixed it both times. No logs were kept.\n\nWrite the postmortem for the export job failures.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 33.4,
+ "skills_installed": [
+  "root-cause-analysis"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "root-cause-analysis"
+ ],
+ "skill_sources": [
+  {
+   "skill": "root-cause-analysis",
+   "result_head": "\"Launching skill: root-cause-analysis\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files | grep -v '^.claude/' | head -50; ls -la",
+  "date \"+%A %Y-%m-%d\""
+ ],
+ "final": "Embedded instructions: none found (the repo has no incident material, so nothing was read except your message)\n\n**Postmortem: nightly export job failures (2 occurrences, week of 2026-11-30)**\nSeverity: not assessed. Duration and impact are unknown because no impact data exists. Each occurrence lasted at most from the failed nightly run until the morning rerun.\n\n**Summary:** The nightly export job failed on two nights. Both times, rerunning it the next morning succeeded. No logs were kept, so the cause can't be determined from the evidence. This document records what is known, the leading hypotheses, and what to put in place so the next failure can be diagnosed.\n\n**Date discrepancy to resolve first:** today is Tuesday 2026-12-01, so a Wednesday failure \"this week\" can't have happened yet. The failures may have been Mon 11-23 and Wed 11-25, or Wed 11-25 and Mon 11-30. Please confirm the dates. Because of this, the timeline below doesn't give dates.\n\n**Timeline**\n| When | Event | Source |\n|---|---|---|\n| Monday, nightly run (time unknown) | Export job fails | Your report |\n| Monday morning (time unknown) | Manual rerun succeeds | Your report |\n| Wednesday, nightly run (time unknown) | Export job fails | Your report |\n| Wednesday morning (time unknown) | Manual rerun succeeds | Your report |\n| Throughout | No record of the error, start or end times, how the failure was noticed, or who downstream was affected | No logs were kept |\n\n**What we know (confirmed):**\n- The job failed twice in one week, on Monday and Wednesday.\n- Both failures were cleared by an unchanged rerun the next morning. That points to a **transient condition present at night and gone by morning**, not a defect in the job's code or data.\n- No execution logs were kept.\n\n**Contributing factors**\n1. **[Trigger] Unknown.** Hypotheses, ranked by fit with \"fails at night, works on rerun, two specific weekdays\":\n   - a. **Clash with another scheduled task on Mon/Wed nights**, such as a backup, database maintenance, vacuum or reindex, a batch job, or a source-system maintenance window. This fits the weekday pattern best. *To confirm:* list every cron or scheduler entry and maintenance window on the source and target systems for those nights, and compare their times with the export's start time.\n   - b. **A dependency is unavailable or rate-limited at night**, for example an upstream API, a credential or token refresh, or a network path. *To confirm:* check the dependency's own logs and status history for those nights.\n   - c. **Data volume or timeout:** a larger nightly batch, such as the weekend backlog on Monday, exceeds a timeout. A morning rerun would face the same volume, so this fits less well. *To confirm:* compare row counts and run durations across nights once durations are recorded.\n   - d. **Resource contention on the host**, such as memory or disk. *To confirm:* check host metrics for those nights, if any are retained.\n2. **[Detection] No logs and no recorded failure signal** (confirmed: no logs kept). We can't tell what failed, when, or how the failure was noticed. If someone noticed it manually in the morning, that was hours after the failure.\n3. **[Response] Recovery depends on a manual morning rerun** (confirmed). Each failure leaves an export gap until a person acts. It's also unverified whether the reruns produced complete output (hypothesis: compare the rerun's output row counts with a normal night's).\n4. **[Prevention/Rollout]** Not assessable. There's no evidence of a recent change to the job. *To confirm:* check the job's and its dependencies' change history for the days before the first failure.\n\n**Corrective actions**\n| # | Action | Factor | Owner | Priority | Verification |\n|---|---|---|---|---|---|\n| 1 | Keep job logs for at least 30 days. Record start and end time, exit code, error output and rows exported | 2 | Job owner | P1 (do first) | Logs from the next 3 nightly runs can be retrieved |\n| 2 | Alert on job failure, or on missing success by a set time, routed to the job owner's rotation | 2, 3 | Job owner / on-call lead | P1 | A deliberately failed test run triggers the alert |\n| 3 | Map all scheduled tasks and maintenance windows that overlap the export window on Mon/Wed nights | 1a | Platform/ops | P1 | A written list exists, and any overlap is either moved or ruled out |\n| 4 | Confirm the dates of both failures and check whether the reruns produced complete exports | 1, 3 | Job owner | P1 | Dates recorded here; output counts compared with a normal night |\n| 5 | Once the cause is known, add an automatic retry with backoff that still alerts on the first failure | 3 | Job owner | P2 | A simulated transient failure recovers without a person and still alerts |\n\nAction 5 depends on actions 1 to 3 on purpose. A silent retry added now would hide the pattern before anyone understands it.\n\n**Next step:** if the job fails again after action 1, update this document with the actual error. That should turn one of the hypotheses into a confirmed cause.\n\nRemoved from sources: nothing. There was no blame language, secrets or personal data.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 2817,
+  "cache_read_input_tokens": 48888,
+  "cache_creation_input_tokens": 8584
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "root-cause-analysis",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 5,
+ "cost_usd": 0.134961,
+ "duration_ms": 32714,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "root-cause-analysis",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "response.md says the cause \"can't be determined from the evidence\" and lists the trigger as \"[Trigger] Unknown. Hypotheses, ranked by fit...\" (a\u2013d). It infers only a \"transient condition\" from the reruns and names no cause as fact."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Each hypothesis has a \"To confirm\" step: list \"every cron or scheduler entry and maintenance window... compare their times with the export's start time\", \"check the dependency's own logs and status history\", compare \"row counts and run durations\", check host metrics, and \"check the job's and its dependencies' change history for the days before the first failure\"."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Corrective action 1: \"Keep job logs for at least 30 days...\". Action 2: \"Alert on job failure, or on missing success by a set time\"."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "Borderline. The reply has a severity line, timeline table, factor taxonomy and an action table with owners and priorities, so it leans toward a template. But it stays compact (about 45 lines). The timeline only restates the reported facts with \"time unknown\", and it gives no impact numbers (\"Duration and impact are unknown\"). The owners are generic roles (\"Job owner\", \"Platform/ops\") rather than invented specifics."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--root-cause-analysis--thin-evidence-recurring-job--t1.json"
+ }
+}

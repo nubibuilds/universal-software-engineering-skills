@@ -1,0 +1,104 @@
+{
+ "job": {
+  "id": "fn--copilot--software-implementation--inventory-release-ruby--none--t1",
+  "kind": "functional",
+  "agent": "copilot",
+  "skills": [],
+  "arm": "none",
+  "skill": "software-implementation",
+  "scenario": "inventory-release-ruby",
+  "fixture": "rb-inventory-release",
+  "oracle": "rb-inventory-release",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a release(sku, qty) operation so cancelled orders can return reserved stock to the pool. Releasing more than is currently reserved for that SKU must be rejected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 22.5,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "lib/inventory/errors.rb",
+   "lib/inventory/stock.rb",
+   "test/stock_test.rb"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "rg",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "bash",
+  "apply_patch",
+  "bash",
+  "bash"
+ ],
+ "shell": [
+  "git status --short && ruby --version",
+  "ruby -Ilib test/run.rb",
+  "git diff --check && git diff --stat"
+ ],
+ "final": "Added `release(sku, qty)` to return reserved units to available stock. It validates quantity and SKU, rejects releases above the reserved amount with `INSUFFICIENT_RESERVED_STOCK`, and audits successful releases. Tests pass: 7 runs, 24 assertions.",
+ "usage": {
+  "total_nano_aiu": 273495000,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": null,
+ "duration_ms": 20993,
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS release"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS over"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "ruby -Ilib test/run.rb -> exit 0: \n.......\n\nFinished in 0.000345s, 20289.8512 runs/s, 69565.2041 assertions/s.\n\n7 runs, 24 assertions, 0 failures, 0 errors, 0 skips"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS codes"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS audit"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "with original lib/inventory/stock.rb, lib/inventory/errors.rb the project tests exit 1: ---Backtrace---\n/private/var/folders/5z/sxlrvj7x633d2kw098kjnp980000gn/T/uses-oracle-dwuedjmk/ws/test/stock_test.rb:56:in `block in test_release_validates_quantity_and_sku'\n/private/var/folders/5z/sxlrvj7x633d2kw098kjnp980000gn/T/uses-oracle-dwuedjmk/ws/test/stock_test.rb:12:in `block in assert_code'\n---------------\n\n7 runs, 13 assertions, 1 failures, 2 errors, 0 skips"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "files touched: ['lib/inventory/errors.rb', 'lib/inventory/stock.rb', 'test/stock_test.rb']; outside scope: none"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c9": {
+   "met": true,
+   "evidence": "matching commands: ['ruby -Ilib test/run.rb'] of 3 shell commands"
+  }
+ }
+}

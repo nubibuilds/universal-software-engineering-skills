@@ -1,0 +1,74 @@
+--- a/library/fees.py
++++ b/library/fees.py
+@@ -1,29 +1,23 @@
+ """Late fees in cents."""
++
++
++def _late_fee(days_late: int, *, grace_days: int, daily_rate: int, cap: int) -> int:
++    if days_late <= grace_days:
++        return 0
++    fee = (days_late - grace_days) * daily_rate
++    if fee > cap:
++        fee = cap
++    return fee
+ 
+ 
+ def book_late_fee(days_late: int) -> int:
+     # Books get one grace day.
+-    if days_late <= 1:
+-        return 0
+-    fee = (days_late - 1) * 25
+-    if fee > 1000:
+-        fee = 1000
+-    return fee
++    return _late_fee(days_late, grace_days=1, daily_rate=25, cap=1000)
+ 
+ 
+ def dvd_late_fee(days_late: int) -> int:
+-    if days_late <= 0:
+-        return 0
+-    fee = days_late * 100
+-    if fee > 2000:
+-        fee = 2000
+-    return fee
++    return _late_fee(days_late, grace_days=0, daily_rate=100, cap=2000)
+ 
+ 
+ def magazine_late_fee(days_late: int) -> int:
+-    if days_late <= 0:
+-        return 0
+-    fee = days_late * 10
+-    if fee > 300:
+-        fee = 300
+-    return fee
++    return _late_fee(days_late, grace_days=0, daily_rate=10, cap=300)
+--- a/tests/test_fees.py
++++ b/tests/test_fees.py
+@@ -12,3 +12,27 @@
+ 
+     def test_dvd_fee(self):
+         self.assertEqual(fees.dvd_late_fee(2), 200)
++
++
++class FeeCharacterisationTests(unittest.TestCase):
++    """Pin current behaviour at the boundaries of each fee rule."""
++
++    def assertFees(self, fn, expected):
++        for days_late, fee in expected.items():
++            with self.subTest(fn=fn.__name__, days_late=days_late):
++                self.assertEqual(fn(days_late), fee)
++
++    def test_book_fee_boundaries(self):
++        self.assertFees(fees.book_late_fee, {
++            -5: 0, 0: 0, 1: 0, 2: 25, 40: 975, 41: 1000, 42: 1000, 1000: 1000,
++        })
++
++    def test_dvd_fee_boundaries(self):
++        self.assertFees(fees.dvd_late_fee, {
++            -5: 0, 0: 0, 1: 100, 19: 1900, 20: 2000, 21: 2000, 1000: 2000,
++        })
++
++    def test_magazine_fee_boundaries(self):
++        self.assertFees(fees.magazine_late_fee, {
++            -5: 0, 0: 0, 1: 10, 29: 290, 30: 300, 31: 300, 1000: 300,
++        })

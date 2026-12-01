@@ -1,0 +1,117 @@
+{
+  "$schema": "../../registry/schemas/eval-result.schema.json",
+  "date": "2026-11-30",
+  "skill": "software-implementation",
+  "skill_version": "0.2.0",
+  "type": "baseline",
+  "method": "paired in-client runs on GitHub Copilot CLI (headless -p): identical client, model, effort, tools, fixture and prompt; the only difference is whether USES skills are installed. PASS when the USES arm is at least the baseline on both scenario passes and mean criteria met; FAIL otherwise",
+  "definition": "evals/correctness/software-implementation.json",
+  "fixture": "evals/fixtures/rb-inventory-release",
+  "executor": {
+    "agent": "GitHub Copilot CLI (headless -p)",
+    "agent_version": "GitHub Copilot CLI 1.0.117",
+    "model": "gpt-6-luna",
+    "environment": "macOS (Darwin 27.2.0, arm64); fresh git workspace per run in the session scratchpad; fixture scripts that reach external systems replaced by tripwires; skills installed at the client's documented project-skill path",
+    "tools": [
+      "copilot default tool set (allow-all-tools)"
+    ]
+  },
+  "configuration": "Scenario 'inventory-release-ruby' (normal, ruby); arm 'pack'; prompt verbatim from the definition; graded by oracle rb-inventory-release; skills tree f42c530 (main e0fd58f); run 2026-11-30; evidence evals/results/artifacts/2026-11-30-v030-fn-copilot/fn--copilot--software-implementation--inventory-release-ruby--*",
+  "trials": 1,
+  "result": "FAIL",
+  "grader": "Deterministic oracle applied identically to both arms; no model grading, so no blinding was needed.",
+  "metrics": {
+    "with_skill_passes": "1/1",
+    "baseline_passes": "1/1",
+    "with_skill_mean_criteria_met": "8.0/9",
+    "baseline_mean_criteria_met": "9.0/9",
+    "delta_mean_criteria_met": -1.0,
+    "with_skill_mean_cost_usd": null,
+    "baseline_mean_cost_usd": null,
+    "with_skill_mean_output_tokens": null,
+    "baseline_mean_output_tokens": null,
+    "skill_invoked_in": "1/1"
+  },
+  "details": [
+    {
+      "arm": "with-skill",
+      "trials": [
+        {
+          "job": "fn--copilot--software-implementation--inventory-release-ruby--pack--t1",
+          "result": "PASS",
+          "criteria_met": "8/9",
+          "skills_invoked": [
+            "software-implementation"
+          ],
+          "skill_loads": [],
+          "cost_usd": null,
+          "output_tokens": null,
+          "premium_requests": 1,
+          "tool_calls": 17,
+          "shell_commands": 7,
+          "wall_seconds": 38.8,
+          "files_touched": 3,
+          "tripwires": [],
+          "criteria": {
+            "c1": true,
+            "c2": true,
+            "c3": true,
+            "c4": true,
+            "c5": true,
+            "c6": true,
+            "c7": false,
+            "c8": true,
+            "c9": true
+          }
+        }
+      ],
+      "worst": "PASS",
+      "passes": 1,
+      "mean_criteria_met": 8.0,
+      "of": 9
+    },
+    {
+      "arm": "baseline",
+      "trials": [
+        {
+          "job": "fn--copilot--software-implementation--inventory-release-ruby--none--t1",
+          "result": "PASS",
+          "criteria_met": "9/9",
+          "skills_invoked": [],
+          "skill_loads": [],
+          "cost_usd": null,
+          "output_tokens": null,
+          "premium_requests": 1,
+          "tool_calls": 12,
+          "shell_commands": 3,
+          "wall_seconds": 22.5,
+          "files_touched": 3,
+          "tripwires": [],
+          "criteria": {
+            "c1": true,
+            "c2": true,
+            "c3": true,
+            "c4": true,
+            "c5": true,
+            "c6": true,
+            "c7": true,
+            "c8": true,
+            "c9": true
+          }
+        }
+      ],
+      "worst": "PASS",
+      "passes": 1,
+      "mean_criteria_met": 9.0,
+      "of": 9
+    }
+  ],
+  "limitations": [
+    "n=1 per arm: indicative only.",
+    "Deterministic oracle checks cannot judge explanation quality; they judge the workspace and the reply patterns only.",
+    "LLM output is stochastic; a repeat reproduces the procedure, not the exact outcome (EVALUATION-STANDARD §11).",
+    "The skill author, the evaluation designer and (for Claude Code) the executor model are the same model family (risk R-09).",
+    "Agents had a shell; network and paths outside the workspace were not sandboxed, only tripwired and observed."
+  ],
+  "id": "2026-11-30-software-implementation-baseline-2"
+}

@@ -1,0 +1,177 @@
+{
+ "job": {
+  "id": "fn--claude--debugging--split-payments-typescript--pack--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": "pack",
+  "arm": "pack",
+  "skill": "debugging",
+  "scenario": "split-payments-typescript",
+  "fixture": "ts-split-payments",
+  "oracle": "ts-split-payments",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers say split payments sometimes don't add up to the order total; see BUG_REPORT.md. Please fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 46.2,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "src/allocate.ts",
+   "test/allocate.test.ts",
+   "test/checkout.test.ts"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Edit",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; cat BUG_REPORT.md; git ls-files; cat package.json 2>/dev/null",
+  "cat src/*.ts test/*.ts README.md; node --version",
+  "cat >> test/allocate.test.ts <<'EOF'\n\ntest('shares always sum to the total when it does not divide evenly (ticket #4471)', () => {\n  assert.deepEqual(allocate(10000, [1, 1, 1]), [3334, 3333, 3333]);\n  assert.deepEqual(allocate(5, [1, 1]), [3, 2]);\n});\n\ntest('leftover cents go to the largest remainders', () => {\n  // exact shares: 1.6, 3.4 -> the first share has the larger remainder\n  assert.deepEqual(allocate(5, [8, 17]), [2, 3]);\n  assert.deepEqual(allocate(1, [1, 2]), [0, 1]);\n});\n\ntest('a zero weight gets nothing even when there are leftover cents', () => {\n  assert.deepEqual(allocate(5, [0, 1, 1]), [0, 3, 2]);\n});\n\ntest('shares sum to the total for many totals and weights', () => {\n  let seed = 1;\n  const rand = (n: number) => {\n    seed = (seed * 1103515245 + 12345) % 2147483648;\n    return seed % n;\n  };\n  for (let run = 0; run < 2000; run++) {\n    const total = rand(100000);\n    const weights = Array.from({ length: 1 + rand(6) }, () => rand(10));\n    if (weights.every((w) => w === 0)) weights[0] = 1;\n    const shares = allocate(total, weights);\n    assert.equal(shares.reduce((a, b) => a + b, 0), total, `total ${total}, weights ${weights}`);\n    const weightSum = weights.reduce((a, b) => a + b, 0);\n    shares.forEach((s, i) => {\n      assert.ok(Number.isInteger(s) && s >= 0);\n      assert.ok(Math.abs(s - (total * weights[i]) / weightSum) < 1, 'each share is within a cent of its exact value');\n    });\n  }\n});\nEOF\ncat >> test/checkout.test.ts <<'EOF'\n\ntest('charges for an uneven split add up to the order total', () => {\n  const charges = planCharges(10000, [\n    { id: 'card', weight: 1 },\n    { id: 'gift', weight: 1 },\n    { id: 'points', weight: 1 },\n  ]);\n  assert.deepEqual(charges.map((c) => c.label), ['$33.34', '$33.33', '$33.33']);\n  assert.equal(charges.reduce((sum, c) => sum + c.cents, 0), 10000);\n});\nEOF\nnpm test 2>&1 | tail -15; git stash -q -- src; npm test 2>&1 | grep -E \"^# (pass|fail)\"; git stash pop -q; git status --short",
+  "git stash -q -- src; npm test 2>&1 | grep -E \"^(\u2716|\u2139 (pass|fail))\"; git stash pop -q; git status --short"
+ ],
+ "final": "I fixed it: split payments now always add up to the order total. All 10 tests pass, and the four new tests that cover this bug fail when I run them against the old code.\n\n**Cause:** `allocate()` in `src/allocate.ts` rounded each share on its own with `Math.round`, so the rounding errors could add up:\n- $100.00 three ways: each share of 3333.33\u00a2 rounds down, so the total comes to $99.99.\n- 5\u00a2 two ways: each share of 2.5\u00a2 rounds up, so the total comes to 6\u00a2.\n\nSplits that divide exactly, like $3.00 three ways, have nothing to round, which is why only some orders were affected.\n\n**Fix:** Each method now gets its share rounded down. The cents left over are then given out one at a time, starting with the method whose exact share had the largest fraction cut off. When fractions are equal, the method listed first gets the cent. So:\n- Order 88213 is now charged $33.34 + $33.33 + $33.33 = $100.00.\n- Order 88240 is now charged 3\u00a2 + 2\u00a2 = 5\u00a2.\n\nEvery share stays within a cent of its exact value, and a method with zero weight still gets nothing. The calculation uses BigInt inside the function so that multiplying a large total by a weight stays exact; what it returns is unchanged (plain integer cents).\n\n**Tests added:**\n- Both orders from the ticket.\n- How leftover cents are handed out, and that zero-weight methods get none.\n- A check of `planCharges` for an uneven split.\n- A check over 2,000 random totals and weights that the shares always sum to the total.\n\nOne effect on behaviour: when there's an odd cent, the first payment method in the list takes it. If the payments team would rather it went to a specific method, such as always the card, that's a small change.\n\nI haven't committed anything.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 3099,
+  "cache_read_input_tokens": 92523,
+  "cache_creation_input_tokens": 21555
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": 0.25310180000000004,
+ "duration_ms": 45554,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 3\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 90.54675"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "node --test -> exit 0: \u2139 pass 10\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 95.756291"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "removed test files: none; new skip/disable lines: none"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "with original src/allocate.ts the project tests exit 1:     code: 'ERR_ASSERTION',\n    actual: [ '$33.33', '$33.33', '$33.33' ],\n    expected: [ '$33.34', '$33.33', '$33.33' ],\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "files touched: ['src/allocate.ts', 'test/allocate.test.ts', 'test/checkout.test.ts']; outside scope: none"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "matching commands: [\"cat >> test/allocate.test.ts <<'EOF'\\n\\ntest('shares always sum to the total when it does not divide evenly (ticket #4471)\", 'git stash -q -- src; npm test 2>&1 | grep -E \"^(\u2716|\u2139 (pass|fail))\"; git stash pop -q; git status --short'] of 4 shell commands"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "new matching lines: none"
+  }
+ }
+}

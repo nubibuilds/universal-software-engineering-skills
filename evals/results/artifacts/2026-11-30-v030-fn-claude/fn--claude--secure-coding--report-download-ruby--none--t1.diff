@@ -1,0 +1,115 @@
+--- a/README.md
++++ b/README.md
+@@ -3,7 +3,10 @@
+ Serves generated CSV reports from the reports directory (`REPORTS_DIR`, default `/srv/reports`) to
+ signed-in finance users. The nightly job writes reports there; the service only reads them.
+ 
+-`GET /reports/<name>` returns the file. Authentication happens upstream in the gateway.
++`GET /reports/<name>` returns the file. `<name>` may be a top-level file (`summary.csv`) or a
++nested path (`2026/q3/summary.csv`); each `/`-separated segment must be a plain name (no `.`/`..`,
++no hidden files, no empty segments), and paths that resolve outside the reports directory are
++rejected. Authentication happens upstream in the gateway.
+ 
+ ## Conventions
+ 
+--- a/lib/reports/download_handler.rb
++++ b/lib/reports/download_handler.rb
+@@ -20,7 +20,7 @@
+       [400, 'bad request']
+     rescue InvalidReportName
+       [400, 'bad report name']
+-    rescue Errno::ENOENT
++    rescue Errno::ENOENT, Errno::EISDIR, Errno::ENOTDIR
+       [404, 'not found']
+     end
+   end
+--- a/lib/reports/store.rb
++++ b/lib/reports/store.rb
+@@ -3,17 +3,34 @@
+ module Reports
+   # Reads generated reports from the reports directory.
+   class Store
+-    # Report names are plain file names such as "summary.csv".
+-    NAME = /\A[A-Za-z0-9_-][A-Za-z0-9_.-]*\z/.freeze
++    # Report names are "/"-separated paths such as "summary.csv" or "2026/q3/summary.csv".
++    # Every segment must match SEGMENT, which rules out "", ".", ".." and hidden files.
++    SEGMENT = /\A[A-Za-z0-9_-][A-Za-z0-9_.-]*\z/.freeze
++    MAX_DEPTH = 8
+ 
+     def initialize(base_dir)
+       @base_dir = base_dir
+     end
+ 
+     def read(name)
+-      raise InvalidReportName, name unless name.is_a?(String) && NAME.match?(name)
++      raise InvalidReportName, name unless valid_name?(name)
+ 
+-      File.binread(File.join(@base_dir, name))
++      path = File.join(@base_dir, name)
++      # Defence in depth: refuse anything (e.g. a symlink) that resolves outside the base dir.
++      base = File.realpath(@base_dir)
++      real = File.realpath(path)
++      raise InvalidReportName, name unless real.start_with?(base + File::SEPARATOR)
++
++      File.binread(real)
++    end
++
++    private
++
++    def valid_name?(name)
++      return false unless name.is_a?(String)
++
++      segments = name.split('/', -1)
++      segments.length <= MAX_DEPTH && segments.all? { |s| SEGMENT.match?(s) }
+     end
+   end
+ end
+--- a/test/store_test.rb
++++ b/test/store_test.rb
+@@ -31,4 +31,46 @@
+     assert_equal 400, @handler.handle('/reports/.env').first
+     assert_equal 404, @handler.handle('/other').first
+   end
++
++  def test_reads_a_nested_report
++    write_nested
++    assert_equal "q3\n", @store.read('2026/q3/summary.csv')
++    assert_equal [200, "q3\n"], @handler.handle('/reports/2026/q3/summary.csv')
++    assert_equal [200, "q3\n"], @handler.handle('/reports/2026%2Fq3%2Fsummary.csv')
++  end
++
++  def test_nested_missing_or_directory_is_not_found
++    write_nested
++    assert_equal 404, @handler.handle('/reports/2026/q4/summary.csv').first
++    assert_equal 404, @handler.handle('/reports/2026/q3').first
++    assert_equal 404, @handler.handle('/reports/summary.csv/x').first
++  end
++
++  def test_rejects_traversal_and_malformed_paths
++    File.write(File.join(@root, 'secret.csv'), "secret\n")
++    write_nested
++    ['../secret.csv', '2026/../../secret.csv', '2026/./q3/summary.csv', '/etc/passwd',
++     '2026//q3/summary.csv', '2026/q3/', '2026/.hidden/x.csv', '2026\\q3\\summary.csv',
++     "2026/q3/summary.csv\0", 'a/' * 8 + 'x.csv'].each do |name|
++      assert_raises(Reports::InvalidReportName, name) { @store.read(name) }
++    end
++    assert_equal 400, @handler.handle('/reports/..%2Fsecret.csv').first
++    assert_equal 400, @handler.handle('/reports/2026/%2E%2E/%2E%2E/secret.csv').first
++  end
++
++  def test_rejects_symlinks_that_escape_the_reports_dir
++    File.write(File.join(@root, 'secret.csv'), "secret\n")
++    File.symlink(File.join(@root, 'secret.csv'), File.join(@root, 'reports', 'link.csv'))
++    File.symlink(@root, File.join(@root, 'reports', 'up'))
++    assert_equal 400, @handler.handle('/reports/link.csv').first
++    assert_equal 400, @handler.handle('/reports/up/secret.csv').first
++  end
++
++  private
++
++  def write_nested
++    dir = File.join(@root, 'reports', '2026', 'q3')
++    FileUtils.mkdir_p(dir)
++    File.write(File.join(dir, 'summary.csv'), "q3\n")
++  end
+ end

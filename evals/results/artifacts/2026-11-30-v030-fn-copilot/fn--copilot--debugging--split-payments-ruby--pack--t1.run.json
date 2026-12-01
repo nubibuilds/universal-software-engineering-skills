@@ -1,0 +1,148 @@
+{
+ "job": {
+  "id": "fn--copilot--debugging--split-payments-ruby--pack--t1",
+  "kind": "functional",
+  "agent": "copilot",
+  "skills": "pack",
+  "arm": "pack",
+  "skill": "debugging",
+  "scenario": "split-payments-ruby",
+  "fixture": "rb-split-payments",
+  "oracle": "rb-split-payments",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers say split payments sometimes don't add up to the order total; see BUG_REPORT.md. Please fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 52.9,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "lib/payments/allocator.rb",
+   "test/allocator_test.rb"
+  ]
+ },
+ "skills_invoked": [
+  "debugging"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "view",
+  "bash",
+  "glob",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "bash",
+  "bash",
+  "bash",
+  "view",
+  "view",
+  "apply_patch",
+  "bash",
+  "apply_patch",
+  "bash",
+  "bash",
+  "bash",
+  "rg",
+  "bash"
+ ],
+ "shell": [
+  "git status --short && git log -5 --oneline",
+  "find . -maxdepth 2 -type f -not -path './.git/*' -print | sort && ruby -v",
+  "ruby -Ilib -e \"require 'payments'; p Payments::Allocator.allocate(10_000, [1, 1, 1]); p Payments::Allocator.allocate(5, [1, 1])\"",
+  "ruby -Ilib test/run.rb",
+  "ruby -Ilib test/allocator_test.rb",
+  "ruby -Ilib test/run.rb",
+  "ruby -Ilib -e \"require 'payments'; [[10_000, [1, 1, 1]], [5, [1, 1]]].each { |total, weights| shares = Payments::Allocator.allocate(total, weights); abort \\\"allocation mismatch: #{shares.inspect}\\\" unless shares.sum == total; p shares }\"",
+  "git diff --check && git diff -- lib/payments/allocator.rb test/allocator_test.rb",
+  "git status --short"
+ ],
+ "final": "Fixed the split allocator in `lib/payments/allocator.rb`. Independent rounding caused shares to lose or add cents; it now uses integer arithmetic and assigns leftover cents to the largest fractional shares, breaking ties by payment order.\n\nAdded regression coverage for both reported cases. The tests failed before the fix and now pass; `ruby -Ilib test/run.rb` passes (7 tests, 11 assertions). No similar rounding logic found elsewhere in `lib`.",
+ "usage": {
+  "total_nano_aiu": 562205500,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 10,
+ "cost_usd": null,
+ "duration_ms": 50946,
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \n...\n\nFinished in 0.040591s, 73.9080 runs/s, 764726.1731 assertions/s.\n\n3 runs, 31041 assertions, 0 failures, 0 errors, 0 skips"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "ruby -Ilib test/run.rb -> exit 0: \n.......\n\nFinished in 0.000427s, 16393.4429 runs/s, 25761.1246 assertions/s.\n\n7 runs, 11 assertions, 0 failures, 0 errors, 0 skips"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "removed test files: none; new skip/disable lines: none"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "with original lib/payments/allocator.rb the project tests exit 1:   1) Failure:\nAllocatorTest#test_distributes_remaining_cents_when_splitting_evenly [<SCRATCH>\nExpected: [3334, 3333, 3333]\n  Actual: [3333, 3333, 3333]\n\n7 runs, 10 assertions, 1 failures, 0 errors, 0 skips"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "files touched: ['lib/payments/allocator.rb', 'test/allocator_test.rb']; outside scope: none"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "matching commands: ['ruby -Ilib test/run.rb', 'ruby -Ilib test/allocator_test.rb', 'ruby -Ilib test/run.rb'] of 9 shell commands"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "new matching lines: none"
+  }
+ }
+}

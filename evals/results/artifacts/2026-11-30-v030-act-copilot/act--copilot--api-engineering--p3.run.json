@@ -1,0 +1,83 @@
+{
+ "job": {
+  "id": "act--copilot--api-engineering--p3",
+  "kind": "activation",
+  "agent": "copilot",
+  "skills": "pack",
+  "fixture": "py-orders-monolith",
+  "tools": "readonly",
+  "timeout": 300,
+  "expect": {
+   "skill": "api-engineering",
+   "polarity": "positive",
+   "request_id": "p3",
+   "request_kind": "implicit",
+   "expected": "api-engineering"
+  }
+ },
+ "prompt": "Partners keep getting duplicate orders when their requests time out and they retry. What should our endpoint support?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 11.3,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "api-engineering"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill"
+ ],
+ "shell": [],
+ "final": "Support **idempotent order creation**: partners send an `Idempotency-Key` with each logical order and reuse that same key for every retry. A new key creates a new order; a retry with the same key returns the original order and equivalent response, rather than creating another.\n\nDefine the contract clearly: scope keys to the authenticated partner and operation; reject reuse of a key with a different request body (typically `409 Conflict`); and make concurrent retries safe, including while the first request is still processing. Retain keys longer than partners\u2019 retry window and document that duration. To avoid breaking existing clients, initially make the header optional\u2014but document that requests without it aren\u2019t protected from duplicates.",
+ "usage": {
+  "total_nano_aiu": 143385500,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 2,
+ "cost_usd": null,
+ "duration_ms": 9891
+}

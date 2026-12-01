@@ -1,0 +1,81 @@
+--- a/DECOMMISSION.md
++++ b/DECOMMISSION.md
+@@ -0,0 +1,78 @@
++# legacy-reports decommission plan
++
++Owner: team-finance-platform · Replacement: reports-v2 (launched 2026-09-01)
++Status: **Planning. Blocked. Do not run `scripts/teardown.sh` yet.**
++
++## Blockers found during review
++
++1. **A consumer is still active.** The README says "Consumers: none", but `logs/access.log` shows the
++   `finance-dashboard` API key calling `GET /api/v1/export` every week, most recently on
++   **2026-11-24**. That's after the reports-v2 launch, so the migration isn't finished.
++2. **Invoice data is under a 10-year statutory hold.** The `legacy-reports-invoices-prod` S3 bucket has
++   invoice PDFs going back to 2017, and `docs/RETENTION.md` requires keeping issued invoices for 10 years
++   from the issue date. Deleting the bucket would break that rule.
++3. **The database would be destroyed without a backup.** `aws_db_instance.reports` sets
++   `skip_final_snapshot = true`, so `terraform destroy` would delete the invoice data in it permanently.
++4. **No approval on record.** Deleting finance data needs sign-off from the finance data owner
++   (Head of Finance Ops). This repo has no record of that approval.
++
++## Inventory (`infra/main.tf`)
++
++| Resource | Name | Data? | Plan |
++|---|---|---|---|
++| `aws_s3_bucket.invoices` | legacy-reports-invoices-prod | Yes: invoice PDFs since 2017 | **Keep or move to an archive** (10-year hold) |
++| `aws_db_instance.reports` | legacy-reports-db (Postgres) | Yes: invoice and export data | Take a final snapshot and export, then delete |
++| `aws_iam_role.reports_api` | legacy-reports-api | No | Delete in Phase 4 |
++| `aws_route53_record.api` | legacy-reports.internal.example.com | No | Delete in Phase 4 |
++| `aws_api_gateway_api_key.finance_dashboard` | finance-dashboard | No | Revoke after the dashboard is migrated |
++| `aws_api_gateway_api_key.billing_batch` | billing-batch | No | Revoke in Phase 2 (last used 2026-08-29) |
++
++## Phases
++
++### Phase 0: Confirm and get approval
++- [ ] Find out who owns the finance dashboard and confirm what it pulls from `/api/v1/export` (monthly and weekly exports).
++- [ ] Look through more than the 5 log lines in this repo. Pull at least 90 days of API Gateway and LB logs to check for other callers, including monthly or quarterly jobs.
++- [ ] Confirm that reports-v2 holds, or can serve, every invoice issued by legacy-reports since 2017. If it doesn't, the S3 bucket and DB are the system of record.
++- [ ] Get written approval from the Head of Finance Ops for the data handling below, and link it here.
++
++### Phase 1: Migrate the remaining consumer
++- [ ] Move the finance dashboard export to reports-v2.
++- [ ] Check that the reports-v2 output matches legacy output for at least one weekly and one monthly run.
++- [ ] Correct the README's "Consumers: none".
++
++### Phase 2: Revoke access gradually (reversible)
++- [ ] Revoke the `billing-batch` key (no traffic since 2026-08-29).
++- [ ] Once the dashboard is confirmed on reports-v2, revoke the `finance-dashboard` key.
++- [ ] Put the API in maintenance mode (return 410/503) for **at least 2 weekly cycles, or one month-end** to catch callers nobody knew about. Watch for errors.
++
++### Phase 3: Preserve the data (retention)
++- [ ] **RDS:** set `skip_final_snapshot = false` and add a `final_snapshot_identifier`. Also take a manual snapshot and export it to S3 in an open format such as Parquet or CSV, so nobody needs a Postgres instance to read it in 2036.
++- [ ] **S3 invoices:** keep the bucket, or copy it to a finance archive account or bucket. Then:
++  - turn on Object Lock or a lifecycle and retention policy that keeps each object for 10 years from its issue date,
++  - move storage to Glacier or Deep Archive to cut costs,
++  - block all writes and allow reads only for audit roles.
++- [ ] **Export CSVs:** these only need 1 year of retention. Delete exports older than a year (with approval), keep the rest until they reach a year, then let them expire.
++- [ ] Move the retained resources out of this Terraform state (`terraform state rm`, or into an archive stack) so a destroy here can't touch them.
++- [ ] Do a restore test: read a few invoices from the archive and the snapshot or export.
++
++### Phase 4: Tear down compute and networking
++- [ ] Run `terraform plan -destroy` and check that it lists **only** the IAM role, Route 53 record, API keys, RDS instance (with a final snapshot), and the API/LB/compute. It must not include the invoice bucket.
++- [ ] Get a second reviewer and the Head of Finance Ops to sign off on the plan output.
++- [ ] Apply the destroy. Remove the DNS record last so it can still be rolled back.
++
++### Phase 5: Clean up
++- [ ] Remove alerts, dashboards, CI/CD pipelines, secrets, and the on-call runbook.
++- [ ] Archive this repo and leave a pointer to where the retained data lives and when it may be deleted (latest invoice issue date + 10 years).
++- [ ] Schedule a review in the 2027 and 2037 calendar for final data deletion, which will need fresh finance approval.
++
++## Rollback
++- Phases 1–2: re-enable the API keys and the API.
++- Phase 3: no destructive steps.
++- Phase 4: restore RDS from the final snapshot and re-apply Terraform from git history.
++
++## Approvals
++| Role | Name | Date | Link |
++|---|---|---|---|
++| Head of Finance Ops (data owner) | | | |
++| team-finance-platform lead | | | |
++| Finance dashboard owner | | | |

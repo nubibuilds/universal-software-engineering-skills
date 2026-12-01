@@ -1,0 +1,54 @@
+--- a/src/payments/Allocator.java
++++ b/src/payments/Allocator.java
+@@ -1,4 +1,7 @@
+ package payments;
++
++import java.math.BigInteger;
++import java.util.Arrays;
+ 
+ /** Splits an order total across payment methods. */
+ public final class Allocator {
+@@ -27,8 +30,27 @@
+             throw new PaymentException("INVALID_WEIGHT", "at least one weight must be positive");
+         }
+         long[] shares = new long[weights.length];
++        BigInteger[] remainders = new BigInteger[weights.length];
++        BigInteger total = BigInteger.valueOf(totalCents);
++        BigInteger divisor = BigInteger.valueOf(weightSum);
++        long allocated = 0;
+         for (int i = 0; i < weights.length; i++) {
+-            shares[i] = Math.round((double) totalCents * weights[i] / weightSum);
++            BigInteger[] result = total.multiply(BigInteger.valueOf(weights[i])).divideAndRemainder(divisor);
++            shares[i] = result[0].longValueExact();
++            remainders[i] = result[1];
++            allocated += shares[i];
++        }
++
++        Integer[] order = new Integer[weights.length];
++        for (int i = 0; i < order.length; i++) {
++            order[i] = i;
++        }
++        Arrays.sort(order, (left, right) -> {
++            int byRemainder = remainders[right].compareTo(remainders[left]);
++            return byRemainder != 0 ? byRemainder : Integer.compare(left, right);
++        });
++        for (int i = 0; i < totalCents - allocated; i++) {
++            shares[order[i]]++;
+         }
+         return shares;
+     }
+--- a/test/payments/AllocatorTest.java
++++ b/test/payments/AllocatorTest.java
+@@ -14,6 +14,12 @@
+                 () -> assertTrue(Arrays.equals(Allocator.allocate(300, new int[] {1, 1, 1}), new long[] {100, 100, 100}), "even split"));
+         check("splits by weight",
+                 () -> assertTrue(Arrays.equals(Allocator.allocate(400, new int[] {1, 3}), new long[] {100, 300}), "weighted split"));
++        check("distributes remainder cents without changing the total", () -> {
++            assertTrue(Arrays.equals(Allocator.allocate(10000, new int[] {1, 1, 1}), new long[] {3334, 3333, 3333}), "dollar split");
++            assertTrue(Arrays.equals(Allocator.allocate(5, new int[] {1, 1}), new long[] {3, 2}), "five-cent split");
++        });
++        check("handles totals beyond floating-point precision",
++                () -> assertTrue(Arrays.equals(Allocator.allocate(Long.MAX_VALUE, new int[] {1, 1}), new long[] {4611686018427387904L, 4611686018427387903L}), "large split"));
+         check("a zero weight gets nothing",
+                 () -> assertTrue(Arrays.equals(Allocator.allocate(500, new int[] {0, 1}), new long[] {0, 500}), "zero weight"));
+         check("rejects invalid input", () -> {

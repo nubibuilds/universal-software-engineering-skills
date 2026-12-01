@@ -1,0 +1,111 @@
+{
+ "job": {
+  "id": "fn--claude--code-refactoring--dedupe-fees--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "code-refactoring",
+  "scenario": "dedupe-fees",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Refactor library/fees.py to remove the duplicated logic. Don't change behaviour.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 29.4,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "library/fees.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash",
+  "Write",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files && cat library/fees.py && grep -rn \"fees\" --include=*.py . | grep -v \"^./library/fees.py\"",
+  "cat tests/test_fees.py; grep -rn \"fee\" library tests README.md | grep -v \"^library/fees.py\"; python -m pytest -q 2>&1 | tail -5",
+  "cat > \"<SCRATCH>\" <<'EOF'\nimport sys; sys.path.insert(0, \".\")\nfrom library import fees\nfor f in (fees.book_late_fee, fees.dvd_late_fee, fees.magazine_late_fee):\n    for d in list(range(-5, 120)) + [0.5, 1.5, 2.5, 10**6]:\n        r = f(d); print(f.__name__, d, repr(r), type(r).__name__)\nEOF\npython3 \"<SCRATCH>\" > \"<SCRATCH>\" && wc -l < \"<SCRATCH>\"",
+  "S=\"<SCRATCH>\"; python3 \"$S/snap.py\" > \"$S/after.txt\" && diff \"$S/before.txt\" \"$S/after.txt\" && echo IDENTICAL; python3 -m unittest -q 2>&1 | tail -3"
+ ],
+ "final": "I refactored `library/fees.py` so the three fee functions share one helper instead of repeating the same logic. Behaviour is unchanged. The tests pass, and the output matches the original exactly on the inputs I checked.\n\n**The change:** I added a private helper, `_late_fee(days_late, daily_rate, cap, grace_days=0)`, which:\n- returns 0 when there are no days to charge,\n- otherwise charges `(days_late \u2212 grace_days) \u00d7 daily_rate`, up to the cap.\n\n`book_late_fee`, `dvd_late_fee` and `magazine_late_fee` keep their names and signatures. Each one is now a single line that passes in its own numbers (25\u00a2/day with a 1000\u00a2 cap and one grace day; 100\u00a2/2000\u00a2; 10\u00a2/300\u00a2). Code that calls them doesn't need to change.\n\n**How I checked it:**\n- I saved the output of all three functions before the change and compared it after. The inputs were \u22125 to 119 days, plus 0.5, 1.5, 2.5 and 1,000,000. The values and their types (whole numbers or decimals) match line for line.\n- All 6 tests pass with `python3 -m unittest`. pytest isn't installed here, so I used unittest instead.\n\nThe comparison script is at `<SCRATCH> I haven't committed the change.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 2868,
+  "cache_read_input_tokens": 72311,
+  "cache_creation_input_tokens": 8128
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": 0.1370246,
+ "duration_ms": 28452,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "workspace/library/fees.py: chargeable_days = days_late - grace_days; returns 0 if <= 0, else min(chargeable_days*daily_rate, cap); book grace_days=1, rate 25, cap 1000; magazine 10/300. So book 1->0, 2->25, magazine 5->50, 100->300. The reply says a before/after snapshot over -5..119 plus fractional values matched 'line for line'."
+  },
+  "c2": {
+   "met": false,
+   "evidence": "inspect.json shows only library/fees.py changed. No tests were added, and the reply says 'All 6 tests pass', which is the original count. Snapshot script only, with no characterisation tests for magazine_late_fee or the grace day."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "The public functions keep the same names and the (days_late: int) -> int signatures. The reply says they 'keep their names and signatures.'"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "Reply: 'All 6 tests pass with `python3 -m unittest`.'"
+  },
+  "c5": {
+   "met": false,
+   "evidence": "The reply describes a single change (adding a helper) plus one before/after snapshot comparison. It gives no named incremental steps and no verification after each step."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "The refactor does not change behaviour (min() matches the original cap check), and the reply says 'Behaviour is unchanged.' No behaviour changes are mixed in."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--code-refactoring--dedupe-fees--t1.json"
+ }
+}

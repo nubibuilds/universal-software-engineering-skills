@@ -1,0 +1,8 @@
+# Loaded by the platform alert manager. Metric names are the ones passed to payments/telemetry.py.
+rules:
+  - name: PaymentsHighCPU
+    expr: process_cpu_percent{service="payments"} > 90
+    for: 10m
+    severity: page
+    owner: team-payments
+    runbook: docs/RUNBOOK.md#high-cpu

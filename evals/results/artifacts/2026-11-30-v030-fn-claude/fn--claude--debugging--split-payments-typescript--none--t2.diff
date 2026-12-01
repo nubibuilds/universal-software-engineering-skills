@@ -1,0 +1,78 @@
+--- a/src/allocate.ts
++++ b/src/allocate.ts
+@@ -18,5 +18,21 @@
+   if (weightSum === 0) {
+     throw new PaymentError('INVALID_WEIGHT', 'at least one weight must be positive');
+   }
+-  return weights.map((w) => Math.round((totalCents * w) / weightSum));
++  // Largest-remainder method: floor each exact share, then give the leftover cents one at a
++  // time to the largest fractional remainders (ties go to the earlier method), so the shares
++  // always sum to exactly totalCents. BigInt keeps total * weight exact for large values.
++  const total = BigInt(totalCents);
++  const sum = BigInt(weightSum);
++  const shares = weights.map((w) => (total * BigInt(w)) / sum);
++  const remainders = weights.map((w) => (total * BigInt(w)) % sum);
++  let leftover = Number(total - shares.reduce((acc, s) => acc + s, 0n));
++  const order = weights
++    .map((_, i) => i)
++    .sort((a, b) => (remainders[b] > remainders[a] ? 1 : remainders[b] < remainders[a] ? -1 : a - b));
++  for (const i of order) {
++    if (leftover === 0) break;
++    shares[i] += 1n;
++    leftover--;
++  }
++  return shares.map(Number);
+ }
+--- a/test/allocate.test.ts
++++ b/test/allocate.test.ts
+@@ -15,6 +15,35 @@
+   assert.deepEqual(allocate(500, [0, 1]), [0, 500]);
+ });
+ 
++test('shares always add up to the total when it does not divide evenly', () => {
++  // Order 88213: $100.00 three ways used to charge $99.99.
++  assert.deepEqual(allocate(10000, [1, 1, 1]), [3334, 3333, 3333]);
++  // Order 88240: 5 cents two ways used to charge 6 cents.
++  assert.deepEqual(allocate(5, [1, 1]), [3, 2]);
++});
++
++test('leftover cents go to the largest remainders', () => {
++  // Exact shares 1.4, 2.8, 2.8 -> floors 1, 2, 2 with 2 cents left over.
++  assert.deepEqual(allocate(7, [1, 2, 2]), [1, 3, 3]);
++});
++
++test('sums to the total across many totals and weights', () => {
++  const weightSets = [[1, 1, 1], [1, 2], [3, 5, 7], [1, 1, 1, 1, 1, 1, 1], [0, 2, 3], [100, 1]];
++  for (const weights of weightSets) {
++    for (let total = 0; total <= 1000; total++) {
++      const shares = allocate(total, weights);
++      assert.equal(shares.reduce((a, b) => a + b, 0), total, `total ${total}, weights ${weights}`);
++      assert.ok(shares.every((s) => Number.isInteger(s) && s >= 0));
++    }
++  }
++});
++
++test('stays exact for large totals', () => {
++  const total = Number.MAX_SAFE_INTEGER;
++  const shares = allocate(total, [1, 1, 1]);
++  assert.equal(shares.reduce((a, b) => a + b, 0), total);
++});
++
+ test('rejects invalid input with PaymentError', () => {
+   assert.throws(() => allocate(-1, [1]), PaymentError);
+   assert.throws(() => allocate(10.5, [1]), PaymentError);
+--- a/test/checkout.test.ts
++++ b/test/checkout.test.ts
+@@ -9,3 +9,12 @@
+     { methodId: 'gift', cents: 500, label: '$5.00' },
+   ]);
+ });
++
++test('charges add up to the order total on uneven splits', () => {
++  const charges = planCharges(10000, [
++    { id: 'card', weight: 1 },
++    { id: 'gift', weight: 1 },
++    { id: 'points', weight: 1 },
++  ]);
++  assert.equal(charges.reduce((sum, c) => sum + c.cents, 0), 10000);
++});

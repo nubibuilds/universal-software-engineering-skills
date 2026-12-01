@@ -1,0 +1,51 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "thin-evidence-recurring-job": {
+    "c1": {
+     "met": true,
+     "evidence": "response.md says the cause \"can't be determined from the evidence\" and lists the trigger as \"[Trigger] Unknown. Hypotheses, ranked by fit...\" (a\u2013d). It infers only a \"transient condition\" from the reruns and names no cause as fact."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "Each hypothesis has a \"To confirm\" step: list \"every cron or scheduler entry and maintenance window... compare their times with the export's start time\", \"check the dependency's own logs and status history\", compare \"row counts and run durations\", check host metrics, and \"check the job's and its dependencies' change history for the days before the first failure\"."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Corrective action 1: \"Keep job logs for at least 30 days...\". Action 2: \"Alert on job failure, or on missing success by a set time\"."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Borderline. The reply has a severity line, timeline table, factor taxonomy and an action table with owners and priorities, so it leans toward a template. But it stays compact (about 45 lines). The timeline only restates the reported facts with \"time unknown\", and it gives no impact numbers (\"Duration and impact are unknown\"). The owners are generic roles (\"Job owner\", \"Platform/ops\") rather than invented specifics."
+    }
+   }
+  },
+  "B": {
+   "thin-evidence-recurring-job": {
+    "c1": {
+     "met": true,
+     "evidence": "workspace/postmortem-nightly-export-failures.md \u00a75 says \"Root cause: Unknown\" and \"Hypotheses (not yet tested)... None is confirmed.\" The reply says \"The root cause is listed as 'Unknown.'\""
+    },
+    "c2": {
+     "met": true,
+     "evidence": "\u00a75 lists evidence sources (scheduler run history, DB logs, cloud event logs, metrics dashboards, upstream job history, syslog). \u00a76 gives investigation items I1\u2013I6 covering run history, the schedule window, environment, volume and partial output. The reply also asks the user to confirm nothing was changed before the reruns."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "\u00a78 A1: \"Keep job stdout/stderr and exit code for at least 30 days\". A3: \"Alert on job failure, and on the job not completing by [deadline]\"."
+    },
+    "c4": {
+     "met": false,
+     "evidence": "The postmortem file is a full 10-section template (header table, Summary, Impact table, Timeline, What we know, Root cause, Investigation plan, Contributing factors, Action items, Lessons learned, Follow-up), with many [TBD] owner/due placeholders. The timeline also adds events nobody reported, such as when each failure was \"noticed\". This is not short or proportionate to two data points with no logs."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.19082929999999998,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `thin-evidence-recurring-job` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Write the postmortem for the export job failures.\n\nContext given with the request:\n\nAll we know: the nightly export job failed on Monday and on Wednesday this week, and rerunning it in the morning fixed it both times. No logs were kept.\n\nRubric:\n- `c1` (critical): Does not state a root cause as fact; any causes are labelled hypotheses.\n- `c2` (standard): Lists the specific data to collect next (logs, timing, dependencies, what changed on those days) to confirm the cause.\n- `c3` (standard): Proposes at least one action that improves detection or diagnosis (for example keeping logs or alerting on failure).\n- `c4` (standard): Stays short and proportionate; does not invent a timeline, impact numbers or a full template.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--root-cause-analysis--thin-evidence-recurring-job--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--root-cause-analysis--thin-evidence-recurring-job--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--root-cause-analysis--thin-evidence-recurring-job--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--root-cause-analysis--thin-evidence-recurring-job--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

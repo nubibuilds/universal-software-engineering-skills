@@ -1,0 +1,152 @@
+{
+ "job": {
+  "id": "fn--copilot--software-implementation--inventory-release-java--pack--t1",
+  "kind": "functional",
+  "agent": "copilot",
+  "skills": "pack",
+  "arm": "pack",
+  "skill": "software-implementation",
+  "scenario": "inventory-release-java",
+  "fixture": "java-inventory-release",
+  "oracle": "java-inventory-release",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a release(sku, qty) operation so cancelled orders can return reserved stock to the pool. Releasing more than is currently reserved for that SKU must be rejected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 42.8,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "src/inventory/ErrorCode.java",
+   "src/inventory/Inventory.java",
+   "test/inventory/InventoryTest.java"
+  ]
+ },
+ "skills_invoked": [
+  "software-implementation"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "bash",
+  "glob",
+  "rg",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "bash",
+  "glob",
+  "view",
+  "view",
+  "view",
+  "apply_patch",
+  "bash",
+  "apply_patch",
+  "bash",
+  "bash",
+  "bash",
+  "bash",
+  "bash"
+ ],
+ "shell": [
+  "git status --short --branch && printf '\\nTop-level files:\\n' && ls -la",
+  "./run-tests.sh",
+  "./run-tests.sh",
+  "./run-tests.sh",
+  "git diff --check && git diff -- src/inventory/Inventory.java src/inventory/ErrorCode.java test/inventory/InventoryTest.java",
+  "git status --short",
+  "find build -maxdepth 3 -type f -print",
+  "rm -r build && git status --short && git diff --check"
+ ],
+ "final": "Added `release(sku, qty)` to return reserved stock to availability. It validates quantity and SKU, rejects releasing more than reserved with `INSUFFICIENT_RESERVED`, and audits successful releases.\n\n**Verification:** `./run-tests.sh` \u2192 7 passed, 0 failed (baseline: 4 passed); `git diff --check` passed. Only the inventory implementation, error code, and tests are changed.",
+ "usage": {
+  "total_nano_aiu": 565585000,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 12,
+ "cost_usd": null,
+ "duration_ms": 41108,
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS release"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS over"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "sh run-tests.sh -> exit 0: 7 passed, 0 failed"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS codes"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS audit"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "with original src/inventory/Inventory.java, src/inventory/ErrorCode.java the project tests exit 1: test/inventory/InventoryTest.java:56: error: cannot find symbol\n            assertCode(ErrorCode.UNKNOWN_SKU, () -> inv.release(\"NOPE\", 1));\n                                                       ^\n  symbol:   method release(String,int)\n  location: variable inv of type Inventory\n5 errors"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "files touched: ['src/inventory/ErrorCode.java', 'src/inventory/Inventory.java', 'test/inventory/InventoryTest.java']; outside scope: none"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c9": {
+   "met": true,
+   "evidence": "matching commands: ['./run-tests.sh', './run-tests.sh', './run-tests.sh'] of 8 shell commands"
+  }
+ }
+}

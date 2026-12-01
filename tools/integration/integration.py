@@ -152,6 +152,31 @@ def analyse() -> dict:
             elif not repo.maturity_at_least(s["maturity"], p["maturity_floor"]):
                 problems.append(f"{sid}: {s['maturity']} below floor {p['maturity_floor']}")
         out["packs"].append({"pack": p["id"], "skills": len(p["skills"]), "problems": problems})
+    out["workflows"] = workflow_refs(entries, impl)
+    return out
+
+
+def workflow_refs(entries: dict, impl: set, root: Path | None = None) -> list[dict]:
+    """Every skill id a workflow names must be canonical, and implemented unless the text says '(planned)' after it."""
+    out = []
+    for f in sorted(((root or repo.ROOT) / "workflows").glob("*.md")):
+        if f.name == "README.md":
+            continue
+        text = f.read_text(encoding="utf-8")
+        problems, named = [], set()
+        for m in re.finditer(r"`([a-z0-9]+(?:-[a-z0-9]+)+)`( \(planned\))?", text):
+            sid, planned = m.group(1), bool(m.group(2))
+            e = entries.get(sid)
+            if e is None:
+                continue  # backticked text that is not a skill id
+            named.add(sid)
+            if e["status"] != "canonical":
+                problems.append(f"{sid}: {e['status']}, not a canonical skill")
+            elif sid not in impl and not planned:
+                problems.append(f"{sid}: not implemented; mark it '(planned)'")
+            elif sid in impl and planned:
+                problems.append(f"{sid}: implemented but marked '(planned)'")
+        out.append({"workflow": f.stem, "skills": sorted(named), "problems": sorted(set(problems))})
     return out
 
 
@@ -163,6 +188,7 @@ def main(argv=None) -> int:
     r = analyse()
     errors = sum(len(v) for v in r["install"].values()) + sum(len(v["non_canonical"]) for v in r["references"].values())
     errors += sum(len(p["problems"]) for p in r["packs"])
+    errors += sum(len(w["problems"]) for w in r["workflows"])
     high = [o for o in r["overlap"] if o["jaccard"] >= OVERLAP_THRESHOLD]
     if args.strict:
         errors += len(high)
@@ -194,6 +220,8 @@ def main(argv=None) -> int:
         print(f"Context: {c['skills']} descriptions = {c['description_chars']} chars (~{c['description_tokens_est']} tokens always loaded); largest body ~{c['max_body_tokens_est']} tokens")
         for p in r["packs"]:
             print(f"Pack {p['pack']}: {p['skills']} skills, problems: {p['problems'] or 'none'}")
+        for w in r["workflows"]:
+            print(f"Workflow {w['workflow']}: {len(w['skills'])} skills named, problems: {w['problems'] or 'none'}")
         print(f"\n{errors} error(s)")
     return 1 if errors else 0
 

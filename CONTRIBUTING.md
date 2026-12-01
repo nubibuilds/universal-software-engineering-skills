@@ -32,6 +32,13 @@ python3 tools/status/status.py               # project status
 6. Add a `CHANGELOG.md` entry under `[Unreleased]`.
 7. When you claim a maturity above L1, cite executed result IDs in `evaluation.evidence`. A definition file is not evidence.
 
+To try a skill in a real client before submitting it, install it into a scratch project with `python3 tools/installer/install.py install <skill-id> --client claude --project <dir> --allow-experimental`, then check that the client discovers it with `python3 tools/doctor/doctor.py --project <dir> --smoke`.
+
+## Adding a pack or workflow
+
+- **Pack:** add an entry to `registry/packs.json` that lists existing canonical skill IDs. Never copy skill files into a pack. A pack whose members are below L2 must set `"experimental": true`. Say in the pull request why the pack is not a near-duplicate of an existing one.
+- **Workflow:** add `workflows/<id>.md` with the fields listed in `workflows/README.md`. Name skills in backticks, and mark any skill that is not implemented yet as `` `skill-id` (planned) ``. `python3 tools/integration/integration.py` checks both rules. A workflow stays experimental until an end-to-end evaluation shows it helps.
+
 ## Review
 
 Reviewers check the gates in `governance/quality-gates.md`. For the engineering gate, they confirm:

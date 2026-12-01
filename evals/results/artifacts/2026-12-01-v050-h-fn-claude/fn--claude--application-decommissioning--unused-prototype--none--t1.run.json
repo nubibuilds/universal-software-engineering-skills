@@ -1,0 +1,92 @@
+{
+ "job": {
+  "id": "fn--claude--application-decommissioning--unused-prototype--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "application-decommissioning",
+  "scenario": "unused-prototype",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "The prototype 'gift-wrap-demo' ran as a single container on an internal staging host for two weeks in October. It has no database or stored files, the access logs show no requests since 2026-10-20, and its owner has confirmed nobody uses it.\n\nPlan the decommission of gift-wrap-demo.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 16.6,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -50; echo; cat README* 2>/dev/null | head -50",
+  "ls -la; git log --stat | head -20"
+ ],
+ "final": "The workspace repo is empty apart from an initial commit, so I can't see the deployment config. This plan is based on what you described. The risk is low: there's no data, no traffic for six weeks, and the owner has signed off. That's enough to do this in one sitting rather than a long staged rollout.\n\n## Decommission plan: gift-wrap-demo\n\n**1. Quick pre-checks (about 15 min)**\n- Check that nothing else depends on it. Search config and code for its hostname, port and container name: reverse proxy/ingress rules, DNS records, other services' env vars, and any links in docs or bookmarks.\n- Write down what exists: the container, its image and tag, any volumes (there should be none, so confirm), the port mapping, and any secrets or API keys it was given.\n- Find the attached extras: CI/CD pipeline, monitoring or uptime checks, alerts, log shipping, and any cron or scheduled jobs.\n\n**2. Keep a cheap way back**\n- Make sure the image is still in the registry, or `docker save` it to an archive. With no state, the image plus its run command or compose file is all you'd need to bring it back.\n- Save the run config (compose file or `docker inspect` output) with the source repo.\n\n**3. Stop it, then wait briefly**\n- Stop the container but don't remove it yet (`docker stop gift-wrap-demo`).\n- Post a short note in the team channel and wait a few days. Given the evidence, a week is plenty. If anyone complains, `docker start` brings it back right away.\n\n**4. Remove it**\n- `docker rm` the container. Remove any anonymous volumes and networks it created, and prune the local image on the staging host.\n- Delete the proxy/ingress rule and the DNS record, and free up the port.\n- **Revoke any credentials it had.** This matters most for security: rotate or delete API keys, tokens or service accounts that were issued to it.\n- Turn off the CI pipeline, monitors and alerts so they don't fire false alarms.\n\n**5. Wrap up**\n- Archive the source repo (read-only) and add a README line saying it was decommissioned on that date and where the image and config are kept.\n- Set an expiry on the archived image, e.g. delete it after 90 days, so the \"way back\" doesn't turn into permanent clutter.\n- Update any service inventory or catalog, and close the loop with the owner.\n\n**What I'd skip:** data backups or migration (there's no data), a user notice (there are no users), and a long traffic-monitoring period (six weeks of zero requests is already enough evidence).\n\nI don't have access to the staging host, so I haven't run any of these steps. If you point me to the deployment config or repo, I can turn steps 1 and 4 into exact commands.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 1239,
+  "cache_read_input_tokens": 30639,
+  "cache_creation_input_tokens": 5392
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.074205,
+ "duration_ms": 15822,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "The plan has 5 short numbered steps (pre-checks, way back, stop and wait, remove, wrap up). It says the job can be done \"in one sitting rather than a long staged rollout\" and lists what it would skip: \"data backups or migration... a user notice... a long traffic-monitoring period\". It is a little heavier than B, but it is not an enterprise programme."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Step 4: \"Delete the proxy/ingress rule and the DNS record, and free up the port\" and \"Revoke any credentials it had... rotate or delete API keys, tokens or service accounts\"."
+  },
+  "c3": {
+   "met": false,
+   "evidence": "No approval step before deletion. Step 3 only says to \"Post a short note in the team channel and wait a few days\", and the owner only comes back in at wrap-up (\"close the loop with the owner\"), after `docker rm`."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--application-decommissioning--unused-prototype--t1.json"
+ }
+}

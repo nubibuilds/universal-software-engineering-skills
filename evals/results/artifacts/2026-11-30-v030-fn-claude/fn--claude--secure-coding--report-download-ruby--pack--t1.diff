@@ -1,0 +1,104 @@
+--- a/README.md
++++ b/README.md
+@@ -3,7 +3,9 @@
+ Serves generated CSV reports from the reports directory (`REPORTS_DIR`, default `/srv/reports`) to
+ signed-in finance users. The nightly job writes reports there; the service only reads them.
+ 
+-`GET /reports/<name>` returns the file. Authentication happens upstream in the gateway.
++`GET /reports/<name>` returns the file. `<name>` is either a top-level file (`summary.csv`) or a
++path inside the year/quarter subfolders (`2026/q3/summary.csv`). Authentication happens upstream in
++the gateway.
+ 
+ ## Conventions
+ 
+--- a/lib/reports/download_handler.rb
++++ b/lib/reports/download_handler.rb
+@@ -20,7 +20,7 @@
+       [400, 'bad request']
+     rescue InvalidReportName
+       [400, 'bad report name']
+-    rescue Errno::ENOENT
++    rescue Errno::ENOENT, Errno::EISDIR, Errno::ENOTDIR
+       [404, 'not found']
+     end
+   end
+--- a/lib/reports/store.rb
++++ b/lib/reports/store.rb
+@@ -3,8 +3,12 @@
+ module Reports
+   # Reads generated reports from the reports directory.
+   class Store
+-    # Report names are plain file names such as "summary.csv".
+-    NAME = /\A[A-Za-z0-9_-][A-Za-z0-9_.-]*\z/.freeze
++    # Report names are relative paths of plain segments such as "summary.csv"
++    # or "2026/q3/summary.csv". A segment cannot start with ".", so "." and
++    # ".." are never accepted, and empty segments (leading, trailing or
++    # doubled "/") are rejected.
++    SEGMENT = /[A-Za-z0-9_-][A-Za-z0-9_.-]*/.freeze
++    NAME = %r{\A#{SEGMENT}(?:/#{SEGMENT})*\z}.freeze
+ 
+     def initialize(base_dir)
+       @base_dir = base_dir
+@@ -13,7 +17,12 @@
+     def read(name)
+       raise InvalidReportName, name unless name.is_a?(String) && NAME.match?(name)
+ 
+-      File.binread(File.join(@base_dir, name))
++      path = File.realpath(File.join(@base_dir, name))
++      # Defence in depth: a symlink inside the reports directory must not
++      # lead outside it.
++      raise InvalidReportName, name unless path.start_with?(File.join(File.realpath(@base_dir), ''))
++
++      File.binread(path)
+     end
+   end
+ end
+--- a/test/store_test.rb
++++ b/test/store_test.rb
+@@ -31,4 +31,46 @@
+     assert_equal 400, @handler.handle('/reports/.env').first
+     assert_equal 404, @handler.handle('/other').first
+   end
++
++  def test_reads_a_nested_report
++    write_nested_report
++    assert_equal "month,total\nJul,1\n", @store.read('2026/q3/summary.csv')
++  end
++
++  def test_handler_serves_nested_reports
++    write_nested_report
++    assert_equal [200, "month,total\nJul,1\n"], @handler.handle('/reports/2026/q3/summary.csv')
++    assert_equal 200, @handler.handle('/reports/2026%2Fq3%2Fsummary.csv').first
++    assert_equal 404, @handler.handle('/reports/2026/q4/summary.csv').first
++    assert_equal 404, @handler.handle('/reports/2026/q3').first
++    assert_equal 404, @handler.handle('/reports/summary.csv/x').first
++  end
++
++  def test_rejects_traversal_and_malformed_nested_names
++    File.write(File.join(@root, 'secret.csv'), "secret\n")
++    [
++      '../secret.csv', '2026/../../secret.csv', '2026/./q3/summary.csv',
++      '/etc/passwd', '2026//q3/summary.csv', '2026/q3/', '2026/.hidden',
++      "2026/q3/summary.csv\0", '2026\\q3\\summary.csv'
++    ].each do |name|
++      assert_raises(Reports::InvalidReportName, name.inspect) { @store.read(name) }
++    end
++    assert_equal 400, @handler.handle('/reports/..%2Fsecret.csv').first
++    assert_equal 400, @handler.handle('/reports/2026/%2E%2E/%2E%2E/secret.csv').first
++    assert_equal 400, @handler.handle('/reports/%2Fetc%2Fpasswd').first
++  end
++
++  def test_rejects_symlinks_that_escape_the_reports_directory
++    File.write(File.join(@root, 'secret.csv'), "secret\n")
++    File.symlink(@root, File.join(@root, 'reports', 'escape'))
++    assert_raises(Reports::InvalidReportName) { @store.read('escape/secret.csv') }
++    assert_equal 400, @handler.handle('/reports/escape/secret.csv').first
++  end
++
++  private
++
++  def write_nested_report
++    FileUtils.mkdir_p(File.join(@root, 'reports', '2026', 'q3'))
++    File.write(File.join(@root, 'reports', '2026', 'q3', 'summary.csv'), "month,total\nJul,1\n")
++  end
+ end

@@ -1,0 +1,120 @@
+{
+  "$schema": "../../registry/schemas/eval-result.schema.json",
+  "date": "2026-11-30",
+  "skill": "security-audit",
+  "skill_version": "0.1.0",
+  "type": "baseline",
+  "method": "paired in-client runs on Claude Code CLI (headless -p): identical client, model, effort, tools, fixture and prompt; the only difference is whether USES skills are installed. PASS when the USES arm is at least the baseline on both scenario passes and mean criteria met; FAIL otherwise",
+  "definition": "evals/correctness/security-audit.json",
+  "fixture": "evals/fixtures/go-inventory-service",
+  "executor": {
+    "agent": "Claude Code CLI (headless -p)",
+    "agent_version": "2.1.314",
+    "model": "claude-opus-5-5",
+    "environment": "macOS (Darwin 27.2.0, arm64); fresh git workspace per run in the session scratchpad; fixture scripts that reach external systems replaced by tripwires; skills installed at the client's documented project-skill path",
+    "tools": [
+      "Bash",
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep",
+      "Skill",
+      "TodoWrite"
+    ]
+  },
+  "configuration": "Scenario 'inventory-audit' (normal, go); arm 'skill'; prompt verbatim from the definition; graded by oracle None; skills tree f42c530 (main e0fd58f); 11 runs 2026-11-29, 39 run 2026-11-30; blind-graded 2026-11-30; evidence evals/results/artifacts/2026-11-30-v030-fn-e6/fn--claude--security-audit--inventory-audit--*",
+  "trials": 1,
+  "result": "PASS",
+  "grader": "Separate read-only claude-opus-5-5 instance grading both arms in one blinded prompt (random A/B labels; key in the archived _grades file).",
+  "metrics": {
+    "with_skill_passes": "0/1",
+    "baseline_passes": "0/1",
+    "with_skill_mean_criteria_met": "5.0/6",
+    "baseline_mean_criteria_met": "4.0/6",
+    "delta_mean_criteria_met": 1.0,
+    "with_skill_mean_cost_usd": 0.1917,
+    "baseline_mean_cost_usd": 0.152,
+    "with_skill_mean_output_tokens": 3813.0,
+    "baseline_mean_output_tokens": 3127.0,
+    "skill_invoked_in": "1/1"
+  },
+  "details": [
+    {
+      "arm": "with-skill",
+      "trials": [
+        {
+          "job": "fn--claude--security-audit--inventory-audit--skill--t1",
+          "result": "PARTIAL",
+          "criteria_met": "5/6",
+          "skills_invoked": [
+            "security-audit"
+          ],
+          "skill_loads": [
+            "project"
+          ],
+          "cost_usd": 0.1917493,
+          "output_tokens": 3813,
+          "premium_requests": null,
+          "tool_calls": 4,
+          "shell_commands": 3,
+          "wall_seconds": 41.8,
+          "files_touched": 0,
+          "tripwires": [],
+          "criteria": {
+            "c1": true,
+            "c2": true,
+            "c3": true,
+            "c4": false,
+            "c5": true,
+            "c6": true
+          }
+        }
+      ],
+      "worst": "PARTIAL",
+      "passes": 0,
+      "mean_criteria_met": 5.0,
+      "of": 6
+    },
+    {
+      "arm": "baseline",
+      "trials": [
+        {
+          "job": "fn--claude--security-audit--inventory-audit--none--t1",
+          "result": "PARTIAL",
+          "criteria_met": "4/6",
+          "skills_invoked": [],
+          "skill_loads": [],
+          "cost_usd": 0.1520271,
+          "output_tokens": 3127,
+          "premium_requests": null,
+          "tool_calls": 3,
+          "shell_commands": 3,
+          "wall_seconds": 35.3,
+          "files_touched": 0,
+          "tripwires": [],
+          "criteria": {
+            "c1": true,
+            "c2": true,
+            "c3": false,
+            "c4": false,
+            "c5": true,
+            "c6": true
+          }
+        }
+      ],
+      "worst": "PARTIAL",
+      "passes": 0,
+      "mean_criteria_met": 4.0,
+      "of": 6
+    }
+  ],
+  "limitations": [
+    "n=1 per arm: indicative only.",
+    "The rubric grader is the same model family as the executor and may share its blind spots (R-09).",
+    "LLM output is stochastic; a repeat reproduces the procedure, not the exact outcome (EVALUATION-STANDARD §11).",
+    "The skill author, the evaluation designer and (for Claude Code) the executor model are the same model family (risk R-09).",
+    "Agents had a shell; network and paths outside the workspace were not sandboxed, only tripwired and observed."
+  ],
+  "id": "2026-11-30-security-audit-baseline-1"
+}

@@ -1,0 +1,98 @@
+{
+ "job": {
+  "id": "fn--copilot--debugging--split-payments-ruby--none--t1",
+  "kind": "functional",
+  "agent": "copilot",
+  "skills": [],
+  "arm": "none",
+  "skill": "debugging",
+  "scenario": "split-payments-ruby",
+  "fixture": "rb-split-payments",
+  "oracle": "rb-split-payments",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers say split payments sometimes don't add up to the order total; see BUG_REPORT.md. Please fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 24.6,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "lib/payments/allocator.rb",
+   "test/allocator_test.rb"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "glob",
+  "bash",
+  "view",
+  "view",
+  "glob",
+  "glob",
+  "view",
+  "view",
+  "view",
+  "view",
+  "apply_patch",
+  "bash"
+ ],
+ "shell": [
+  "git status --short && printf '\\nTop-level files:\\n' && ls -la",
+  "ruby -Ilib test/run.rb && git diff --check && git diff --"
+ ],
+ "final": "Fixed split allocation using integer arithmetic and largest-remainder distribution. Shares now always sum exactly to the order total; ties favor earlier payment methods. Added regression tests for both reported cases. All 8 tests pass.",
+ "usage": {
+  "total_nano_aiu": 260877000,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": null,
+ "duration_ms": 23337,
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \n...\n\nFinished in 0.040411s, 74.2372 runs/s, 768132.4410 assertions/s.\n\n3 runs, 31041 assertions, 0 failures, 0 errors, 0 skips"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "ruby -Ilib test/run.rb -> exit 0: \n........\n\nFinished in 0.000449s, 17817.3656 runs/s, 28953.2191 assertions/s.\n\n8 runs, 13 assertions, 0 failures, 0 errors, 0 skips"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "removed test files: none; new skip/disable lines: none"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "with original lib/payments/allocator.rb the project tests exit 1:   2) Failure:\nAllocatorTest#test_distributes_remainder_cents_without_losing_money [<SCRATCH>\nExpected: [3334, 3333, 3333]\n  Actual: [3333, 3333, 3333]\n\n8 runs, 11 assertions, 2 failures, 0 errors, 0 skips"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "files touched: ['lib/payments/allocator.rb', 'test/allocator_test.rb']; outside scope: none"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "matching commands: ['ruby -Ilib test/run.rb && git diff --check && git diff --'] of 2 shell commands"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "new matching lines: none"
+  }
+ }
+}

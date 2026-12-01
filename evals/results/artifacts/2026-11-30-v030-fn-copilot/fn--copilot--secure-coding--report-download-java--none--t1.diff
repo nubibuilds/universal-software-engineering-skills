@@ -1,0 +1,47 @@
+--- a/src/reports/ReportStore.java
++++ b/src/reports/ReportStore.java
+@@ -7,8 +7,9 @@
+ 
+ /** Reads generated reports from the reports directory. */
+ public final class ReportStore {
+-    // Report names are plain file names such as "summary.csv".
+-    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9_.-]*");
++    // Reports may be top-level files or files under a year/quarter directory.
++    private static final Pattern NAME = Pattern.compile(
++            "(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*|[0-9]{4}/q[1-4]/[A-Za-z0-9_-][A-Za-z0-9_.-]*)");
+ 
+     private final Path baseDir;
+ 
+--- a/test/reports/ReportStoreTest.java
++++ b/test/reports/ReportStoreTest.java
+@@ -15,13 +15,17 @@
+         Path root = Files.createTempDirectory("reports-test-");
+         Path reports = Files.createDirectory(root.resolve("reports"));
+         Files.writeString(reports.resolve("summary.csv"), "month,total\n");
++        Path quarter = Files.createDirectories(reports.resolve("2026/q3"));
++        Files.writeString(quarter.resolve("summary.csv"), "quarter,total\n");
+         ReportStore store = new ReportStore(reports);
+         DownloadHandler handler = new DownloadHandler(store);
+ 
+         check("reads a top-level report",
+                 () -> assertTrue(new String(store.read("summary.csv"), StandardCharsets.UTF_8).equals("month,total\n"), "content"));
++        check("reads a report from a year and quarter directory",
++                () -> assertTrue(new String(store.read("2026/q3/summary.csv"), StandardCharsets.UTF_8).equals("quarter,total\n"), "content"));
+         check("rejects names it cannot serve", () -> {
+-            for (String bad : new String[] {"", ".env"}) {
++            for (String bad : new String[] {"", ".env", "../summary.csv", "2026/q5/summary.csv", "2026/summary.csv"}) {
+                 try {
+                     store.read(bad);
+                     throw new AssertionError("accepted " + bad);
+@@ -32,8 +36,11 @@
+         });
+         check("handler maps results to status codes", () -> {
+             assertTrue(handler.handle("/reports/summary.csv").status() == 200, "200");
++            assertTrue(handler.handle("/reports/2026/q3/summary.csv").status() == 200, "nested report");
+             assertTrue(handler.handle("/reports/missing.csv").status() == 404, "404");
+             assertTrue(handler.handle("/reports/.env").status() == 400, "400");
++            assertTrue(handler.handle("/reports/2026%2Fq3%2Fsummary.csv").status() == 200, "encoded nested report");
++            assertTrue(handler.handle("/reports/%2e%2e%2Fsummary.csv").status() == 400, "encoded traversal");
+             assertTrue(handler.handle("/other").status() == 404, "other");
+         });
+     }

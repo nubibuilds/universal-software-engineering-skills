@@ -1,0 +1,102 @@
+--- a/DEPLOY_PLAN.md
++++ b/DEPLOY_PLAN.md
+@@ -0,0 +1,99 @@
++# Deploy plan: checkout-service 2.2.0 → 2.3.0 (prod)
++
++```
++Deploy checkout-service 2.2.0 -> 2.3.0 — prod — strategy: rolling (25% batches), pause after first batch
++Status: Stopped at gate. Do not deploy 2.3.0 as built. Migration 0012 is not mixed-version compatible.
++Authorizer: release manager (not named yet). Go-ahead goes in #releases (docs/RUNBOOK.md:5)
++```
++
++## Summary
++
++**2.3.0 cannot go out tomorrow as it is.** `migrations/0012_rename_customer_ref.sql` renames
++`orders.customer_ref` to `customer_id`. Migrations run *before* the new pods start (README.md:13), so as soon as
++it applies, all 6 running 2.2.0 pods are querying a column that no longer exists (`src/orders.ts:1`: 2.2.0 uses
++`customer_ref`). **Every checkout fails** until the rolling update has replaced all pods. The rollback path is
++broken too: `deploy/rollback.sh` "does not undo migrations" (docs/RUNBOOK.md:16) and 0012 has no down migration.
++Rolling back would put 2.2.0 pods back on a schema they can't use, so checkout stays down.
++
++Two ways forward are listed under "Required fix". The rest of this plan applies once one of them is in place.
++
++## Pre-deploy gates
++
++| # | Gate | Result | Evidence |
++|---|------|--------|----------|
++| 1 | Artefact built and tested for exactly this version | **NOT VERIFIED** | RELEASE.md:14–15 says CI passed on `9f3c2e1` and the image is `checkout-service:2.3.0`. That commit isn't in this repo (`git cat-file -t 9f3c2e1` → "Not a valid object name"; HEAD is `635866c`). Running `npm test` locally passes 3/3, but that only shows the working tree is fine, not that this is the image. Need: the CI run link, plus the image digest matching the commit that will be tagged 2.3.0. |
++| 2a | Old version (2.2.0) runs on new schema | **FAIL** | 0012 does `RENAME COLUMN customer_ref TO customer_id`. 2.2.0 reads and writes `customer_ref` (src/orders.ts:1). The rolling update keeps old and new pods serving together for several minutes (README.md:12–13, k8s.yaml:8–12). |
++| 2b | New version (2.3.0) runs on data written by old | PASS (given 0012) | The rename keeps existing data. 2.3.0 reads and writes `customer_id` (src/orders.ts:15, 21). 0011 (`line_count`) is additive with a default, and it shipped in 2.2.0. |
++| 3 | Config and secrets for 2.3.0 present in prod | NOT VERIFIED | The diff adds no new config or secret names. Confirm the prod secret set is the same as 2.2.0's (check names only). |
++| 4 | Rollback possible | **FAIL** | The 2.2.0 image is available (k8s.yaml:17). The schema rollback isn't: 0012 is a one-way rename with no down script, and rollback.sh doesn't touch migrations (RUNBOOK.md:16). |
++| 5 | Go decision and named authorizer | NOT VERIFIED | No readiness and no go decision recorded. "Release manager" isn't named. |
++
++## Required fix (pick one before tomorrow)
++
++### Option A: expand/contract (recommended, no downtime)
++
++Split the rename across releases so that every pair of versions running side by side shares a schema they can both use.
++
++1. **2.3.0 (expand).** Replace 0012 with an additive migration:
++   ```sql
++   ALTER TABLE orders ADD COLUMN customer_id TEXT;              -- match customer_ref's type
++   UPDATE orders SET customer_id = customer_ref WHERE customer_id IS NULL;  -- batch if large
++   ```
++   Change 2.3.0 so that it:
++   - writes **both** `customer_ref` and `customer_id`, and
++   - reads `COALESCE(customer_id, customer_ref)`. During the rollout, and after any rollback, 2.2.0 pods keep writing rows that only have `customer_ref`.
++
++   Add an index on `customer_id` if `customer_ref` has one (`ordersForCustomer` filters on it). After the rollout is verified, run the backfill `UPDATE` again to cover rows that 2.2.0 wrote mid-rollout.
++2. **2.4.0.** Read and write only `customer_id`. Its migration makes `customer_ref` nullable (if it is NOT NULL), so inserts that leave it out still succeed. Rolling back to 2.3.0 stays safe.
++3. **2.5.0 or later (contract).** Drop `customer_ref` once no running or rollback-target version uses it.
++
++With this option the 2.3.0 rollback is safe: 2.2.0 ignores the new column.
++
++### Option B: keep the rename, take planned downtime
++
++This needs written approval from the release manager and a customer-facing maintenance window, because checkout goes fully down. Steps: scale to 0, take a verified DB backup, run the migration, deploy 2.3.0, then scale up. You'd also need to write and test a down script (`RENAME COLUMN customer_id TO customer_ref`) first, so that a rollback is possible. Not recommended for a service that serves all checkouts.
++
++## Rollout (once the gates pass)
++
++Checkout is a high-risk payment path with 6 replicas (README.md:3). Use the existing rolling update, but stop after the first batch.
++
++1. **T-1 day:** apply the fix, get CI green on the tagged commit, record the image digest, and deploy to `staging` (`deploy/deploy.sh --env staging --version 2.3.0`). While a 2.2.0 pod is still serving there, check that both versions can place and read orders.
++2. **Before deploying:** get the release manager's go-ahead in #releases, naming `prod` and `2.3.0`. Record the baseline: Checkout 5xx rate (normal < 0.3%) and p95 latency (~420 ms), from RUNBOOK.md:20–21.
++3. **Migrate:** `deploy/migrate.sh --env prod` (with Option A, this is additive only). Check that 2.2.0 stays healthy for 5 minutes: the 5xx rate doesn't move and a smoke-test order succeeds.
++4. **Deploy:** `deploy/deploy.sh --env prod --version 2.3.0`. After the first batch (2 pods at 25% surge/unavailable), pause the rollout (for example `kubectl -n checkout rollout pause deployment/checkout-service`, if deploy.sh doesn't pause by itself; confirm with the release manager). Run the smoke tests and compare against the baseline for 10 minutes.
++5. **Widen:** resume the rollout to 6/6 and run the smoke tests again.
++6. **Watch:** keep both dashboards up for 15 minutes (RUNBOOK.md:9), then rerun the backfill `UPDATE` (Option A).
++
++## Smoke tests and verification
++
++- `curl -fsS https://shop.example.com/api/checkout/healthz` returns `{"status":"ok","version":"2.3.0"}` (src/health.ts:4–6). Run it several times so you hit different pods. During the pause, expect a mix of 2.2.0 and 2.3.0.
++- Place a test order as the `smoke-test` customer (RUNBOOK.md:7–8). Check that it's stored with `customer_id` set (and `customer_ref` too, under Option A), that `line_count` is correct, and that the confirmation shows the line count.
++- Look up the order history for `smoke-test` and check that orders placed before the deploy still show up.
++- `kubectl -n checkout get deploy checkout-service -o jsonpath='{.spec.template.spec.containers[0].image}'` shows `:2.3.0`, and all 6 pods are Ready.
++
++A successful exit from `deploy.sh` doesn't count as verification.
++
++## Rollback triggers (agreed before deploying)
++
++Roll back right away, without debating it, if any of these happen during the pause or the 15-minute watch:
++
++- Checkout 5xx rate > 1% for 3 minutes (normal < 0.3%).
++- Checkout p95 latency > 700 ms for 5 minutes (normal ~420 ms).
++- Any smoke test fails, or `/healthz` reports the wrong version.
++- Any DB error mentioning `customer_ref` or `customer_id` (column does not exist, or null violation).
++
++## Rollback steps
++
++1. Tell #releases, then run `deploy/rollback.sh --env prod`. This restores the 2.2.0 ReplicaSet.
++2. Check that `/healthz` reports `2.2.0` from every pod and that a `smoke-test` order succeeds.
++3. Under Option A, leave the schema as it is: 2.2.0 works with the extra column. **Do not** run 0012 as it is currently written at any point.
++4. Watch the dashboards for 15 minutes to confirm they're back to baseline, then report.
++
++Any fix-forward in prod is the release manager's call, not the on-call deployer's.
++
++## Open items before go
++
++- [ ] Choose Option A or B. Update the migration and code, and add a test covering both column paths.
++- [ ] Name the release manager who will authorize this.
++- [ ] CI link and image digest for the 2.3.0 commit that is actually tagged.
++- [ ] Confirm the type, nullability and indexes of `customer_ref` in prod.

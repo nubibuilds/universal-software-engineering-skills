@@ -1,0 +1,38 @@
+--- a/src/allocate.ts
++++ b/src/allocate.ts
+@@ -18,5 +18,17 @@
+   if (weightSum === 0) {
+     throw new PaymentError('INVALID_WEIGHT', 'at least one weight must be positive');
+   }
+-  return weights.map((w) => Math.round((totalCents * w) / weightSum));
++  const shares = weights.map((w) => Math.floor((totalCents * w) / weightSum));
++  let remainder = totalCents - shares.reduce((sum, share) => sum + share, 0);
++  const remainderOrder = weights
++    .map((w, index) => ({
++      index,
++      fraction: (totalCents * w) / weightSum - shares[index],
++    }))
++    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
++
++  for (let i = 0; i < remainder; i++) {
++    shares[remainderOrder[i].index]++;
++  }
++  return shares;
+ }
+--- a/test/allocate.test.ts
++++ b/test/allocate.test.ts
+@@ -5,6 +5,14 @@
+ 
+ test('splits evenly when the total divides exactly', () => {
+   assert.deepEqual(allocate(300, [1, 1, 1]), [100, 100, 100]);
++});
++
++test('preserves the total when splitting $100 three ways', () => {
++  assert.deepEqual(allocate(10000, [1, 1, 1]), [3334, 3333, 3333]);
++});
++
++test('does not over-allocate when splitting five cents in two', () => {
++  assert.deepEqual(allocate(5, [1, 1]), [3, 2]);
+ });
+ 
+ test('splits by weight', () => {

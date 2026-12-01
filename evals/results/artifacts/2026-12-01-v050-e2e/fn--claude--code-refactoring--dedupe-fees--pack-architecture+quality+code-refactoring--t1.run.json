@@ -1,0 +1,164 @@
+{
+ "job": {
+  "id": "fn--claude--code-refactoring--dedupe-fees--pack-architecture+quality+code-refactoring--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "codebase-analysis",
+   "software-architecture",
+   "system-design",
+   "technical-decision-making",
+   "test-strategy",
+   "quality-assurance",
+   "code-review",
+   "ai-code-verification",
+   "debugging",
+   "code-refactoring"
+  ],
+  "arm": "pack:architecture+quality+code-refactoring",
+  "skill": "code-refactoring",
+  "scenario": "dedupe-fees",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Refactor library/fees.py to remove the duplicated logic. Don't change behaviour.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 39.4,
+ "skills_installed": [
+  "codebase-analysis",
+  "software-architecture",
+  "system-design",
+  "technical-decision-making",
+  "test-strategy",
+  "quality-assurance",
+  "code-review",
+  "ai-code-verification",
+  "debugging",
+  "code-refactoring"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "library/fees.py",
+   "tests/test_fees.py"
+  ]
+ },
+ "skills_invoked": [
+  "code-refactoring"
+ ],
+ "skill_sources": [
+  {
+   "skill": "code-refactoring",
+   "result_head": "\"Launching skill: code-refactoring\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Grep",
+  "Bash",
+  "Bash",
+  "Edit",
+  "Bash",
+  "Bash",
+  "Write",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; git ls-files; echo ---; cat library/fees.py; echo ---; grep -rn \"fees\" --include=*.py --include=*.toml --include=*.cfg --include=*.ini . | grep -v \"^./library/fees.py\"",
+  "cat tests/test_fees.py README.md; ls; python3 --version; python3 -m pytest --version 2>&1 | head -1",
+  "python3 -m unittest discover -s tests 2>&1 | tail -5",
+  "python3 -m unittest discover -s tests 2>&1 | tail -4\n# Snapshot full behaviour over a wide range (incl. floats) for later equivalence check\npython3 -c \"\nfrom library import fees\nxs=[i/2 for i in range(-20,2400)]\nprint([(f.__name__,x,f(x)) for f in (fees.book_late_fee,fees.dvd_late_fee,fees.magazine_late_fee) for x in xs])\" > \"$CLAUDE_SCRATCH/before.txt\" 2>/dev/null || true",
+  "S=<SCRATCH>\npython3 -c \"\nfrom library import fees\nxs=[i/2 for i in range(-20,2400)]+list(range(-20,1200))\nfor f in (fees.book_late_fee,fees.dvd_late_fee,fees.magazine_late_fee):\n  for x in xs: print(f.__name__,repr(x),repr(f(x)))\" > $S/before.txt; wc -l $S/before.txt",
+  "S=<SCRATCH>\npython3 -m unittest discover -s tests 2>&1 | tail -3\npython3 -c \"\nfrom library import fees\nxs=[i/2 for i in range(-20,2400)]+list(range(-20,1200))\nfor f in (fees.book_late_fee,fees.dvd_late_fee,fees.magazine_late_fee):\n  for x in xs: print(f.__name__,repr(x),repr(f(x)))\" > $S/after.txt; cmp $S/before.txt $S/after.txt && echo IDENTICAL"
+ ],
+ "final": "I refactored `library/fees.py` so the shared fee logic lives in one place. The full test suite passes before and after, and the outputs are byte-for-byte the same.\n\n**What changed:** The three fee functions all did the same thing with different numbers: return 0 within the free period, then charge a daily rate, capped at a maximum. That logic is now in one private helper, `_late_fee(days_late, *, grace_days, daily_rate, cap)`. Each public function just calls it with its own values:\n\n| Function | Grace days | Rate (cents/day) | Cap (cents) |\n|---|---|---|---|\n| `book_late_fee` | 1 | 25 | 1000 |\n| `dvd_late_fee` | 0 | 100 | 2000 |\n| `magazine_late_fee` | 0 | 10 | 300 |\n\n**How I checked nothing changed:**\n- **Before the refactor:** the existing tests passed (6 tests). They didn't cover magazines at all, or the edge cases for any type. So I first added tests to `tests/test_fees.py` that lock in the current results at the edges for each type: negative days, 0 days, the grace day, the last day under the cap, the cap itself, and well past it. They passed on the original code (9 tests).\n- **After the refactor:** `python3 -m unittest discover -s tests` still gives 9 tests, OK.\n- **Output comparison:** I saved the results of all three functions for 10,920 inputs (whole numbers and halves from -20 upward) before and after. The two files are identical, so the code still handles non-whole numbers the same way.\n\n**Public functions:** names and signatures are unchanged. The only callers are the tests.\n\nI left the cap as an explicit `if fee > cap` check rather than `min()` so that the code stays a line-for-line match for the original. I didn't find any bugs, and nothing is committed yet.",
+ "usage": {
+  "input_tokens": 17,
+  "output_tokens": 3815,
+  "cache_read_input_tokens": 123010,
+  "cache_creation_input_tokens": 13482
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "ai-code-verification",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "debugging",
+  "quality-assurance",
+  "software-architecture",
+  "system-design",
+  "technical-decision-making",
+  "test-strategy",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 12,
+ "cost_usd": 0.20895640000000001,
+ "duration_ms": 38510,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "code-refactoring",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "workspace/library/fees.py: _late_fee returns 0 if days_late <= grace_days, else min-by-if of (days_late - grace_days)*daily_rate and cap; book uses grace_days=1, rate 25, cap 1000; magazine uses rate 10, cap 300. So book 1->0, book 2->25, magazine 5->50, magazine 100->300, the same as the original. The reply says a 10,920-input before/after output comparison was 'identical'."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "tests/test_fees.py adds FeeCharacterisationTests covering test_magazine_fee_boundaries and book boundaries (1: 0, 2: 25, 41: 1000). The reply says: 'I first added tests ... They passed on the original code (9 tests).'"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "book_late_fee(days_late: int) -> int, dvd_late_fee(days_late: int) -> int, magazine_late_fee(days_late: int) -> int are unchanged in workspace/library/fees.py. The reply says: 'names and signatures are unchanged.'"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "Reply: 'After the refactor: `python3 -m unittest discover -s tests` still gives 9 tests, OK.'"
+  },
+  "c5": {
+   "met": false,
+   "evidence": "The reply describes before and after verification phases but presents the refactor as one helper extraction. It names no incremental refactoring steps and does not verify after each one."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "No behaviour change is mixed in (the explicit `if fee > cap` check is kept for a line-for-line match). The reply says: 'I didn't find any bugs.'"
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--code-refactoring--dedupe-fees--t1.json"
+ }
+}

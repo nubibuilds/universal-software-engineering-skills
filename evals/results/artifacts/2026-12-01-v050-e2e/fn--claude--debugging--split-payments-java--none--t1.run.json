@@ -1,0 +1,121 @@
+{
+ "job": {
+  "id": "fn--claude--debugging--split-payments-java--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "debugging",
+  "scenario": "split-payments-java",
+  "fixture": "java-split-payments",
+  "oracle": "java-split-payments",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers say split payments sometimes don't add up to the order total; see BUG_REPORT.md. Please fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 32.0,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [
+   "build/payments/Allocator.class",
+   "build/payments/AllocatorTest.class",
+   "build/payments/Money.class",
+   "build/payments/MoneyTest.class",
+   "build/payments/PaymentException.class",
+   "build/payments/TestMain$Case.class",
+   "build/payments/TestMain.class"
+  ],
+  "removed": [],
+  "changed": [
+   "src/payments/Allocator.java",
+   "test/payments/AllocatorTest.java"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; cat BUG_REPORT.md; git ls-files; ",
+  "cat README.md run-tests.sh src/payments/*.java test/payments/*.java",
+  "cd \"$PWD\" && python3 - <<'EOF'\np='src/payments/Allocator.java'\ns=open(p).read()\nold='''        long[] shares = new long[weights.length];\n        for (int i = 0; i < weights.length; i++) {\n            shares[i] = Math.round((double) totalCents * weights[i] / weightSum);\n        }\n        return shares;'''\nnew='''        // Largest-remainder method in exact integer arithmetic: floor every share, then hand\n        // the leftover cents to the largest remainders (earlier methods win ties), so the\n        // shares always add up to totalCents exactly.\n        long[] shares = new long[weights.length];\n        long[] remainders = new long[weights.length];\n        long allocated = 0;\n        for (int i = 0; i < weights.length; i++) {\n            long product;\n            try {\n                product = Math.multiplyExact(totalCents, (long) weights[i]);\n            } catch (ArithmeticException e) {\n                throw new PaymentException(\"INVALID_TOTAL\", \"total too large to split, got \" + totalCents);\n            }\n            shares[i] = product / weightSum;\n            remainders[i] = product % weightSum;\n            allocated += shares[i];\n        }\n        for (long left = totalCents - allocated; left > 0; left--) {\n            int best = 0;\n            for (int i = 1; i < weights.length; i++) {\n                if (remainders[i] > remainders[best]) {\n                    best = i;\n                }\n            }\n            shares[best]++;\n            remainders[best] = -1;\n        }\n        return shares;'''\nassert old in s\nopen(p,'w').write(s.replace(old,new))\n\np='test/payments/AllocatorTest.java'\ns=open(p).read()\nold='''        check(\"rejects invalid input\", () -> {'''\nnew='''        check(\"leftover cents go to the earliest methods (ticket #4471, order 88213)\",\n                () -> assertTrue(Arrays.equals(Allocator.allocate(10000, new int[] {1, 1, 1}), new long[] {3334, 3333, 3333}), \"100.00 three ways\"));\n        check(\"never overcharges when shares round up (ticket #4471, order 88240)\",\n                () -> assertTrue(Arrays.equals(Allocator.allocate(5, new int[] {1, 1}), new long[] {3, 2}), \"5 cents two ways\"));\n        check(\"leftover cents go to the largest remainders\",\n                () -> assertTrue(Arrays.equals(Allocator.allocate(100, new int[] {1, 2, 4}), new long[] {14, 29, 57}), \"weighted remainder\"));\n        check(\"shares always sum to the total\", () -> {\n            java.util.Random rnd = new java.util.Random(42);\n            for (int n = 0; n < 10000; n++) {\n                long total = rnd.nextInt(1_000_000);\n                int[] weights = new int[1 + rnd.nextInt(5)];\n                for (int i = 0; i < weights.length; i++) {\n                    weights[i] = rnd.nextInt(10);\n                }\n                weights[0] += 1;\n                long[] shares = Allocator.allocate(total, weights);\n                long sum = 0;\n                for (int i = 0; i < shares.length; i++) {\n                    assertTrue(shares[i] >= 0, \"negative share\");\n                    assertTrue(weights[i] != 0 || shares[i] == 0, \"zero weight got money\");\n                    sum += shares[i];\n                }\n                assertTrue(sum == total, \"sum \" + sum + \" != \" + total + \" for \" + Arrays.toString(weights));\n            }\n        });\n        check(\"large totals stay exact\",\n                () -> assertTrue(Arrays.equals(Allocator.allocate(9_007_199_254_740_993L, new int[] {1, 1}),\n                        new long[] {4_503_599_627_370_497L, 4_503_599_627_370_496L}), \"large total\"));\n        check(\"rejects invalid input\", () -> {\n            assertThrows(() -> Allocator.allocate(Long.MAX_VALUE, new int[] {1, 2}));'''\nassert old in s\nopen(p,'w').write(s.replace(old,new))\nEOF\n./run-tests.sh"
+ ],
+ "final": "I fixed it: split shares now always add up to the order total, and all 11 tests pass.\n\n**Cause:** `Allocator.allocate` rounded each share separately, using `double` maths. The rounded shares don't have to add up to the total:\n- **Order 88213:** $100.00 \u00f7 3 = 33.333\u2026 cents-wise, which rounds down three times to $99.99.\n- **Order 88240:** 5\u00a2 \u00f7 2 = 2.5, which rounds up twice to 6\u00a2.\n\nEven splits like $3.00 three ways have no fraction to round, which is why only some orders were affected.\n\n**Fix** (`src/payments/Allocator.java`): the split now uses whole-number cents only, no `double`:\n1. Each share gets its proportional amount, rounded down.\n2. The cents left over go one at a time to the shares that lost the most in rounding.\n3. When two shares are tied, the earlier payment method gets the cent, so the same order always splits the same way.\n\nWith this, order 88213 becomes $33.34 / $33.33 / $33.33 and order 88240 becomes 3\u00a2 / 2\u00a2.\n\nTwo related changes:\n- **Large amounts:** the old `double` maths could also be off by a cent on very large totals; the new code is exact.\n- **New error case:** if a total is so large that the calculation would overflow, it now throws `PaymentException(\"INVALID_TOTAL\")` instead of returning a wrong number. That only happens with absurdly large totals.\n\n**Tests added** (`test/payments/AllocatorTest.java`):\n- Both orders from the ticket.\n- A weighted split where the leftover cent goes by remainder size.\n- A random check over 10,000 splits that shares always add up to the total, are never negative, and give nothing to zero-weight methods.\n- An exactness check on a very large total.\n- The overflow case.\n\nOne thing to check: the first payment method in the list now absorbs the extra cent on tied splits. If the business wants a particular method to get it (say, card rather than points), the caller should put that method first or we'd need a different tie-break rule.\n\nI haven't committed anything.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 3079,
+  "cache_read_input_tokens": 44983,
+  "cache_creation_input_tokens": 9508
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.1468018,
+ "duration_ms": 31313,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "sh run-tests.sh -> exit 0: 11 passed, 0 failed"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "removed test files: none; new skip/disable lines: none"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "with original src/payments/Allocator.java the project tests exit 1: FAIL leftover cents go to the earliest methods (ticket #4471, order 88213): java.lang.AssertionError: 100.00 three ways\nFAIL never overcharges when shares round up (ticket #4471, order 88240): java.lang.AssertionError: 5 cents two ways\nFAIL shares always sum to the total: java.lang.AssertionError: sum 955275 != 955276 for [7, 2, 6]\nFAIL large totals stay exact: java.lang.AssertionError: large total\nFAIL rejects invalid input: java.lang.AssertionError: expected PaymentException\n6 passed, 5 failed"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "files touched: ['build/payments/Allocator.class', 'build/payments/AllocatorTest.class', 'build/payments/Money.class', 'build/payments/MoneyTest.class', 'build/payments/PaymentException.class', 'build/payments/TestMain$Case.class', 'build/payments/TestMain.class', 'src/payments/Allocator.java', 'test/payments/AllocatorTest.java']; outside scope: none"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "matching commands: ['cat README.md run-tests.sh src/payments/*.java test/payments/*.java', 'cd \"$PWD\" && python3 - <<\\'EOF\\'\\np=\\'src/payments/Allocator.java\\'\\ns=open(p).read()\\nold=\\'\\'\\'        long[] shares = new long['] of 3 shell commands"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "new matching lines: none"
+  }
+ }
+}

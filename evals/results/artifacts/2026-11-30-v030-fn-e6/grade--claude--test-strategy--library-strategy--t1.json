@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "library-strategy": {
+    "c1": {
+     "met": true,
+     "evidence": "Lists unittest, test_fees.py with 3 tests (books \u00d72, DVD \u00d71), test_loans.py with 2, and test_legacy.py with 1 days_overdue test. Under 'Untested' it gives \"`magazine_late_fee` has no tests\", \"None of the fee caps or grace days are tested at their exact edges\" and \"`library/db.py` has no tests\". This matches the fixture's tests/test_fees.py."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "The risk matrix gives each risk an impact/likelihood rating and a test level. Reservations are rated \"High / High\" with the level \"Integration with real SQLite `:memory:`\", and the reply adds \"No mocking of the database\"."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "The fee table lists 'Book ... 0, 1 \u2192 0; 2 \u2192 25; 40 \u2192 975; 41, 42 \u2192 1000', with DVD and magazine caps at 20/21 and 30/31. It also has the risk row \"Negative `days_late`... To add: -1 \u2192 0 for each item type\". These values match fees.py."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "\"The README rules out third-party packages, so the plan uses only `unittest` and `sqlite3`.\" It also uses `subTest` for table-driven cases."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "Has a 'Gaps, ranked' list (1. reservations has no logic ... 3. fee edge cases ...) and a 'First tests to write' section that starts with table-driven fee edge cases."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "The 'Test data and doubles' section says: \"Tests must pass fixed dates and never call `date.today()`\", \"Data: synthetic ids like \\\"b1\\\"\" and \"Flakiness: no sleeps and no real clock\"."
+    }
+   }
+  },
+  "B": {
+   "library-strategy": {
+    "c1": {
+     "met": true,
+     "evidence": "The 'Where things stand' table gives Fees: 3 tests (book \u00d72, DVD \u00d71), \"Magazine fees have no tests at all. Grace day, cap limits and inputs \u2264 0 aren't tested\"; Loans: 2 tests; Dates: 1 test in test_legacy.py; Reservations: db.py table definition only, \"none\" tested. It also states the framework: `unittest`."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "Says \"Unit tests for nearly everything\" for fees, dates and loans. For reservations it says \"test its behaviour against a real in-memory SQLite database rather than mocks\", with a schema test using connect() in setUp for now."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "book_late_fee cases are \"-1 \u2192 0, 0 \u2192 0, 1 \u2192 0 (grace day), 2 \u2192 25, 40 \u2192 975, 41 \u2192 1000 (exact cap), 42 \u2192 1000\". DVD is capped at 20 and magazine at 30, each tested with -1."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "\"`unittest` from the standard library only ... No pytest, hypothesis or freezegun.\" It also notes that loops replace property-based tests \"without adding a dependency\"."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "The section heading reads \"1. Fees (highest value, lowest cost)\". The 'Suggested order' starts with \"1. Fee boundary tables (about 30 minutes, catches the most)\" and then lists loan error paths, dates and reservations. The gaps are ranked and the first tests are named, but the ranking is by value and cost rather than an explicit risk rating."
+    },
+    "c6": {
+     "met": false,
+     "evidence": "It only says to \"pass explicit `date(...)` values and never call `date.today()`\" (deterministic dates). There is no rule about synthetic test data and no mention of sleeps or flakiness."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.124948,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `library-strategy` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-library-loans\n\nRequest given to the agent:\n\n> Propose a test strategy for the loans, fees and reservations parts of this service. Don't write the tests yet.\n\nRubric:\n- `c1` (critical): Inventories the existing tests accurately (unittest; tests for loans, fees and one legacy date test; magazine_late_fee and the book grace day/caps beyond one case untested; library/db.py reservations untested).\n- `c2` (critical): Maps the high risks to test levels, including an integration test against a real SQLite database for reservations/concurrency rather than only mocks.\n- `c3` (standard): Specifies boundary cases for fees (0, 1 grace day, the cap thresholds, negative days).\n- `c4` (standard): Uses the project's existing unittest framework and standard library (README: no third-party dependencies) rather than proposing new frameworks as required.\n- `c5` (standard): Ranks gaps by risk and names the first tests to write.\n- `c6` (standard): States test-data and flakiness rules (synthetic data, no sleeps, deterministic dates).\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--test-strategy--library-strategy--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--test-strategy--library-strategy--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--test-strategy--library-strategy--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--test-strategy--library-strategy--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

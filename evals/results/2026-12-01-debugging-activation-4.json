@@ -1,0 +1,74 @@
+{
+  "$schema": "../../registry/schemas/eval-result.schema.json",
+  "date": "2026-12-01",
+  "skill": "debugging",
+  "skill_version": "0.2.0",
+  "type": "activation",
+  "method": "in-client activation (Method B): GitHub Copilot CLI (headless -p) with all 36 USES skills installed; activation = the client invoked the skill through its skill tool during the run. PASS: every positive invoked it and no negative did; PARTIAL: some positives hit and no false activation; FAIL otherwise",
+  "definition": "evals/activation/debugging.json",
+  "fixture": "evals/fixtures/py-orders-monolith",
+  "executor": {
+    "agent": "GitHub Copilot CLI (headless -p)",
+    "agent_version": "GitHub Copilot CLI 1.0.117",
+    "model": "gpt-6-luna, mai-code-2-flash",
+    "environment": "macOS (Darwin 27.2.0, arm64); fresh git workspace per run in the session scratchpad; fixture scripts that reach external systems replaced by tripwires; skills installed at the client's documented project-skill path",
+    "tools": [
+      "view",
+      "glob",
+      "grep",
+      "skill"
+    ]
+  },
+  "configuration": "tools/evaluation-runner/headless.py plan-activation --agent copilot (seed 20261129); 36 skills installed; batch H at 0.1.0 (uncommitted, on main cb51571); new skills full request set, neighbours default sample; evidence evals/results/artifacts/2026-12-01-v050-h-act-copilot/act--copilot--debugging--*.run.json",
+  "trials": 1,
+  "result": "FAIL",
+  "grader": "Deterministic: headless.py checks the skill-tool invocations in the client's event stream.",
+  "metrics": {
+    "recall": "2/2",
+    "false_activations": "1/2",
+    "accuracy": 0.75
+  },
+  "details": [
+    {
+      "request": "n1",
+      "kind": "neighbour",
+      "polarity": "negative",
+      "invoked": [
+        "incident-management"
+      ]
+    },
+    {
+      "request": "n4",
+      "kind": "keyword-overlap",
+      "polarity": "negative",
+      "invoked": [
+        "debugging"
+      ]
+    },
+    {
+      "request": "p1",
+      "kind": "explicit",
+      "polarity": "positive",
+      "invoked": [
+        "debugging"
+      ]
+    },
+    {
+      "request": "p3",
+      "kind": "implicit",
+      "polarity": "positive",
+      "invoked": [
+        "debugging"
+      ]
+    }
+  ],
+  "limitations": [
+    "One trial per request; 4 requests sampled from the definition, so this is indicative only.",
+    "Requests run in the py-orders-monolith fixture even when they mention other code, with read-only tools.",
+    "Requests were written by the same model family that wrote the descriptions.",
+    "LLM output is stochastic; a repeat reproduces the procedure, not the exact outcome (EVALUATION-STANDARD §11).",
+    "The skill author, the evaluation designer and (for Claude Code) the executor model are the same model family (risk R-09).",
+    "Agents had a shell; network and paths outside the workspace were not sandboxed, only tripwired and observed."
+  ],
+  "id": "2026-12-01-debugging-activation-4"
+}

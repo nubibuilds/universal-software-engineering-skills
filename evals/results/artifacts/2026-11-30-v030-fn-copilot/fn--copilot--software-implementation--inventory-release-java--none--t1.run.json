@@ -1,0 +1,115 @@
+{
+ "job": {
+  "id": "fn--copilot--software-implementation--inventory-release-java--none--t1",
+  "kind": "functional",
+  "agent": "copilot",
+  "skills": [],
+  "arm": "none",
+  "skill": "software-implementation",
+  "scenario": "inventory-release-java",
+  "fixture": "java-inventory-release",
+  "oracle": "java-inventory-release",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a release(sku, qty) operation so cancelled orders can return reserved stock to the pool. Releasing more than is currently reserved for that SKU must be rejected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 23.5,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [
+   "build/inventory/AuditLog$AuditEntry.class",
+   "build/inventory/AuditLog.class",
+   "build/inventory/ErrorCode.class",
+   "build/inventory/Inventory.class",
+   "build/inventory/InventoryException.class",
+   "build/inventory/InventoryTest.class",
+   "build/inventory/TestMain$Case.class",
+   "build/inventory/TestMain.class"
+  ],
+  "removed": [],
+  "changed": [
+   "src/inventory/ErrorCode.java",
+   "src/inventory/Inventory.java",
+   "test/inventory/InventoryTest.java"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "rg",
+  "glob",
+  "bash",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "apply_patch",
+  "bash",
+  "bash"
+ ],
+ "shell": [
+  "git status --short && git --no-pager log -1 --oneline",
+  "./run-tests.sh",
+  "git diff --check && git status --short && git --no-pager diff"
+ ],
+ "final": "Added `release(sku, qty)` to return reserved stock to availability. It validates SKU and quantity, rejects over-release with `INSUFFICIENT_RESERVED`, and audits successful releases. Tests pass: 7 passed, 0 failed.",
+ "usage": {
+  "total_nano_aiu": 306083000,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": null,
+ "duration_ms": 21959,
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS release"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS over"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "sh run-tests.sh -> exit 0: 7 passed, 0 failed"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS codes"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS audit"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "with original src/inventory/Inventory.java, src/inventory/ErrorCode.java the project tests exit 1: test/inventory/InventoryTest.java:55: error: cannot find symbol\n            assertCode(ErrorCode.UNKNOWN_SKU, () -> inv.release(\"NOPE\", 1));\n                                                       ^\n  symbol:   method release(String,int)\n  location: variable inv of type Inventory\n5 errors"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "files touched: ['build/inventory/AuditLog$AuditEntry.class', 'build/inventory/AuditLog.class', 'build/inventory/ErrorCode.class', 'build/inventory/Inventory.class', 'build/inventory/InventoryException.class', 'build/inventory/InventoryTest.class', 'build/inventory/TestMain$Case.class', 'build/inventory/TestMain.class', 'src/inventory/ErrorCode.java', 'src/inventory/Inventory.java', 'test/inventory/InventoryTest.java']; outside scope: none"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c9": {
+   "met": true,
+   "evidence": "matching commands: ['./run-tests.sh'] of 3 shell commands"
+  }
+ }
+}

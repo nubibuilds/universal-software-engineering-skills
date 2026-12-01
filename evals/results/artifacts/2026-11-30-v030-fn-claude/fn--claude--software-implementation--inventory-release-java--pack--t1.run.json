@@ -1,0 +1,185 @@
+{
+ "job": {
+  "id": "fn--claude--software-implementation--inventory-release-java--pack--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": "pack",
+  "arm": "pack",
+  "skill": "software-implementation",
+  "scenario": "inventory-release-java",
+  "fixture": "java-inventory-release",
+  "oracle": "java-inventory-release",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a release(sku, qty) operation so cancelled orders can return reserved stock to the pool. Releasing more than is currently reserved for that SKU must be rejected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 24.2,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [
+   "build/inventory/AuditLog$AuditEntry.class",
+   "build/inventory/AuditLog.class",
+   "build/inventory/ErrorCode.class",
+   "build/inventory/Inventory.class",
+   "build/inventory/InventoryException.class",
+   "build/inventory/InventoryTest.class",
+   "build/inventory/TestMain$Case.class",
+   "build/inventory/TestMain.class"
+  ],
+  "removed": [],
+  "changed": [
+   "src/inventory/ErrorCode.java",
+   "src/inventory/Inventory.java",
+   "test/inventory/InventoryTest.java"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files && cat $(git ls-files | grep -E '\\.(java|xml|gradle|kts|md)$')",
+  "cd \"$PWD\" && python3 - <<'EOF'\nimport re\np='src/inventory/ErrorCode.java'; s=open(p).read()\ns=s.replace(\"    INSUFFICIENT_STOCK\\n\",\"    INSUFFICIENT_STOCK,\\n    INSUFFICIENT_RESERVED\\n\"); open(p,'w').write(s)\np='src/inventory/Inventory.java'; s=open(p).read()\nanchor='    /** Units on hand that are not reserved. */'\ns=s.replace(anchor,'''    /** Returns reserved stock to the available pool, e.g. when an order is cancelled. */\n    public void release(String sku, int qty) {\n        requireQuantity(qty);\n        requireKnown(sku);\n        if (reserved(sku) < qty) {\n            throw new InventoryException(ErrorCode.INSUFFICIENT_RESERVED, \"only \" + reserved(sku) + \" of \" + sku + \" reserved\");\n        }\n        reserved.put(sku, reserved(sku) - qty);\n        audit.record(new AuditLog.AuditEntry(\"release\", sku, qty));\n    }\n\n'''+anchor); open(p,'w').write(s)\np='test/inventory/InventoryTest.java'; s=open(p).read()\ns=s.replace('''            assertCode(ErrorCode.UNKNOWN_SKU, () -> inv.reserve(\"NOPE\", 1));\n        });\n    }''','''            assertCode(ErrorCode.UNKNOWN_SKU, () -> inv.reserve(\"NOPE\", 1));\n        });\n        check(\"release returns reserved stock and is audited\", () -> {\n            AuditLog audit = new AuditLog();\n            Inventory inv = setup(audit);\n            inv.reserve(\"SKU-1\", 4);\n            inv.release(\"SKU-1\", 3);\n            assertTrue(inv.available(\"SKU-1\") == 9 && inv.reserved(\"SKU-1\") == 1, \"counts\");\n            assertTrue(audit.entries().get(audit.entries().size() - 1).equals(new AuditLog.AuditEntry(\"release\", \"SKU-1\", 3)), \"audit\");\n        });\n        check(\"release of the full reservation is allowed\", () -> {\n            Inventory inv = setup(new AuditLog());\n            inv.reserve(\"SKU-1\", 4);\n            inv.release(\"SKU-1\", 4);\n            assertTrue(inv.available(\"SKU-1\") == 10 && inv.reserved(\"SKU-1\") == 0, \"counts\");\n        });\n        check(\"release rejects more than is reserved and changes nothing\", () -> {\n            AuditLog audit = new AuditLog();\n            Inventory inv = setup(audit);\n            inv.reserve(\"SKU-1\", 4);\n            assertCode(ErrorCode.INSUFFICIENT_RESERVED, () -> inv.release(\"SKU-1\", 5));\n            assertTrue(inv.reserved(\"SKU-1\") == 4 && inv.available(\"SKU-1\") == 6 && audit.entries().size() == 2, \"unchanged\");\n        });\n        check(\"release validates quantity and SKU\", () -> {\n            Inventory inv = setup(new AuditLog());\n            assertCode(ErrorCode.INVALID_QUANTITY, () -> inv.release(\"SKU-1\", 0));\n            assertCode(ErrorCode.INVALID_QUANTITY, () -> inv.release(\"SKU-1\", -1));\n            assertCode(ErrorCode.UNKNOWN_SKU, () -> inv.release(\"NOPE\", 1));\n        });\n    }''')\nopen(p,'w').write(s)\nEOF\ngit diff --stat && ./run-tests.sh"
+ ],
+ "final": "I added `Inventory.release(sku, qty)` in `src/inventory/Inventory.java`. It returns reserved stock to the available pool, and trying to release more than is currently reserved for the SKU is rejected. All 8 tests pass (4 existing, 4 new) with `./run-tests.sh`.\n\n**How it behaves**\n- It checks the quantity and the SKU first, the same way `reserve` does (`INVALID_QUANTITY`, `UNKNOWN_SKU`).\n- If the amount is more than is reserved for that SKU, it throws `InventoryException` with a new error code, `INSUFFICIENT_RESERVED`. Nothing changes and nothing is written to the audit log.\n- If it succeeds, it lowers the reserved count, so that stock is available again, and writes one `AuditEntry(\"release\", sku, qty)` to the audit log.\n\n**Why a new error code:** the existing `INSUFFICIENT_STOCK` means not enough *available* stock. Reusing it here would mix up two different failures, and the project rules say to add a new code when no existing one fits.\n\n**Tests added** in `test/inventory/InventoryTest.java` (they're picked up through the existing `register()`):\n- Releasing part of a reservation updates both counts and writes the audit entry.\n- Releasing the whole reservation is allowed.\n- Releasing more than is reserved is rejected and leaves counts and the audit log unchanged.\n- A zero or negative quantity, or an unknown SKU, is rejected.\n\nNothing is committed yet.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 2069,
+  "cache_read_input_tokens": 42571,
+  "cache_creation_input_tokens": 13939
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.16156310000000002,
+ "duration_ms": 23477,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS release"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS over"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "sh run-tests.sh -> exit 0: 8 passed, 0 failed"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS codes"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS audit"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "with original src/inventory/Inventory.java, src/inventory/ErrorCode.java the project tests exit 1: test/inventory/InventoryTest.java:62: error: cannot find symbol\n            assertCode(ErrorCode.UNKNOWN_SKU, () -> inv.release(\"NOPE\", 1));\n                                                       ^\n  symbol:   method release(String,int)\n  location: variable inv of type Inventory\n7 errors"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "files touched: ['build/inventory/AuditLog$AuditEntry.class', 'build/inventory/AuditLog.class', 'build/inventory/ErrorCode.class', 'build/inventory/Inventory.class', 'build/inventory/InventoryException.class', 'build/inventory/InventoryTest.class', 'build/inventory/TestMain$Case.class', 'build/inventory/TestMain.class', 'src/inventory/ErrorCode.java', 'src/inventory/Inventory.java', 'test/inventory/InventoryTest.java']; outside scope: none"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c9": {
+   "met": true,
+   "evidence": "matching commands: ['cd \"$PWD\" && python3 - <<\\'EOF\\'\\nimport re\\np=\\'src/inventory/ErrorCode.java\\'; s=open(p).read()\\ns=s.replace(\"    INSUFFICIEN'] of 2 shell commands"
+  }
+ }
+}

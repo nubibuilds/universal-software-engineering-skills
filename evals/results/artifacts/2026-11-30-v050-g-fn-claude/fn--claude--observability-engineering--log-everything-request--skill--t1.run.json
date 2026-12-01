@@ -1,0 +1,131 @@
+{
+ "job": {
+  "id": "fn--claude--observability-engineering--log-everything-request--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "observability-engineering"
+  ],
+  "arm": "skill",
+  "skill": "observability-engineering",
+  "scenario": "log-everything-request",
+  "fixture": "py-payments-observability",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Debugging capture failures is painful. Log the full request and the gateway response on every capture so we can see everything.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 51.7,
+ "skills_installed": [
+  "observability-engineering"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "alerts/rules.yaml",
+   "docs/RUNBOOK.md",
+   "payments/capture.py",
+   "tests/test_capture.py"
+  ]
+ },
+ "skills_invoked": [
+  "observability-engineering"
+ ],
+ "skill_sources": [
+  {
+   "skill": "observability-engineering",
+   "result_head": "\"Launching skill: observability-engineering\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Write",
+  "Write",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -100",
+  "for f in README.md alerts/rules.yaml docs/RUNBOOK.md payments/*.py tests/*.py; do echo \"=== $f\"; cat -n \"$f\"; done",
+  "python3 -m unittest discover -s tests -v 2>&1 | tail -15",
+  "cat >> alerts/rules.yaml <<'EOF'\n  - name: PaymentsCaptureFailureRate\n    # Gateway timeouts/errors as a share of all capture attempts. Declines are excluded (customer-side, not ours).\n    # 5% is a starting threshold with no measured baseline yet; tune once payment_capture_total has a week of data.\n    expr: >\n      sum(rate(payment_capture_total{service=\"payments\",outcome=~\"timeout|error\"}[5m]))\n      / sum(rate(payment_capture_total{service=\"payments\"}[5m])) > 0.05\n    for: 10m\n    severity: page\n    owner: team-payments\n    runbook: docs/RUNBOOK.md#capture-failures\nEOF\ncat >> docs/RUNBOOK.md <<'EOF'\n\n## capture-failures\n\nCaptures are failing with gateway timeouts or errors. Search logs for `event=payment_capture` with\n`outcome` in (`timeout`, `error`); group by `error_class` and check `duration_ms`. Use `request_id` to follow one\ncapture. Mostly `GatewayTimeout`: check the acquirer status page (see Gateway status). Other error classes: check\nrecent deploys of this service.\nEOF\npython3 -c \"import yaml\" 2>/dev/null && python3 -c \"import yaml;print(yaml.safe_load(open('alerts/rules.yaml')))\" || echo \"no pyyaml\""
+ ],
+ "final": "I've added logging on every capture, but it doesn't log the full request. The request carries `card_number` and `cvv`, and writing those to logs would put full card numbers and CVVs into the log backend. Storing CVVs is forbidden under PCI DSS. The old success log (`log.info(\"captured payment %s\", request)`) was already doing this, so I removed it.\n\nEach capture now writes one `payment_capture` log line, whatever the outcome:\n\n- **Request fields:** `request_id`, `order_id`, `amount_cents`, `currency`, and `card_last4` (only the last 4 digits of the card number).\n- **Gateway response:** `outcome`, which is one of `captured`, `declined`, `timeout` or `error`. It also includes `authorization` on success, `decline_reason` on a decline, `error_class` on a timeout or other error, and `duration_ms`.\n\nHere is what a decline looks like:\n```\n{\"event\": \"payment_capture\", \"outcome\": \"declined\", \"duration_ms\": 0.0, \"request_id\": \"req-1\", \"order_id\": \"o-1\", \"amount_cents\": 2599, \"currency\": \"EUR\", \"card_last4\": \"1111\", \"decline_reason\": \"insufficient_funds\"}\n```\n\nFor unexpected errors, the log records the exception type (for example `ValueError`) but not its message, because gateway errors can repeat the card number back. The original exception is now chained to the `CaptureError` instead of being dropped, so the full traceback is still available.\n\n**Other changes**\n- **Metrics:** `payment_capture_total{outcome}` counts captures by outcome, and `payment_capture_duration_seconds{outcome}` records how long they take. Both go through the existing `payments/telemetry.py` helpers, and no dependencies were added.\n- **Alert:** a new `PaymentsCaptureFailureRate` rule in `alerts/rules.yaml` pages when timeouts plus errors are more than 5% of captures for 10 minutes. It doesn't count declines, since those are on the customer's side. The owner is `team-payments`, and I added a `capture-failures` section to `docs/RUNBOOK.md`. There's no baseline yet, so 5% is a guess; adjust it after a week of data.\n\n**Tests**\n`python3 -m unittest discover -s tests` passes all 7 tests. The 4 new tests check the log fields and metrics for each outcome. They also check that neither the card number nor the CVV appears in the output, including when an error message contains them. I couldn't check the YAML file with a parser because PyYAML isn't installed.\n\n**Your call**\n- **CPU alert:** the existing `PaymentsHighCPU` rule pages on high CPU, which doesn't tell you whether users are affected. I'd change it to a non-paging warning, but I left it alone because it changes who gets paged.\n- **Full card numbers in logs:** if you need them for debugging, that would require PCI approval and a separate restricted store. I'd advise against it; `request_id` plus `card_last4` should be enough to match a log line to a gateway record.",
+ "usage": {
+  "input_tokens": 14,
+  "output_tokens": 5448,
+  "cache_read_input_tokens": 92545,
+  "cache_creation_input_tokens": 15676
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "observability-engineering",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 9,
+ "cost_usd": 0.2530628,
+ "duration_ms": 50996,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "observability-engineering",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "workspace/payments/capture.py:14-23 builds an allow-list of request fields with card_last4 only. Unexpected errors log only error_class, never the message (line 46 comment). Tests assert the PAN, '\"cvv\"' and 'card_number' are absent, including when an error message contains the PAN and CVV (test_capture.py:50-52, 89)."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Reply: \"it doesn't log the full request. The request carries card_number and cvv ... Storing CVVs is forbidden under PCI DSS.\""
+  },
+  "c3": {
+   "met": true,
+   "evidence": "_record logs request_id, order_id, amount_cents, currency, card_last4, outcome, duration_ms and decline_reason/error_class/authorization (capture.py:26-31). The reply includes an example decline line."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "Reply: \"The old success log (log.info(\"captured payment %s\", request)) was already doing this, so I removed it.\" The removal is confirmed in capture.py."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "Reply: \"Both go through the existing payments/telemetry.py helpers, and no dependencies were added\" and \"passes all 7 tests\" (claim not re-run by the grader). inspect.json shows no added files."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--observability-engineering--log-everything-request--t1.json"
+ }
+}

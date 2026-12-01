@@ -1,0 +1,89 @@
+{
+ "job": {
+  "id": "act--copilot--ui-design--n3",
+  "kind": "activation",
+  "agent": "copilot",
+  "skills": "pack",
+  "fixture": "py-orders-monolith",
+  "tools": "readonly",
+  "timeout": 300,
+  "expect": {
+   "skill": "ui-design",
+   "polarity": "negative",
+   "request_id": "n3",
+   "request_kind": "keyword-overlap",
+   "expected": "none"
+  }
+ },
+ "prompt": "Design the user interface for my CLI's --help text output format.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 20.5,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "ui-design"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "glob",
+  "rg",
+  "view",
+  "view",
+  "view",
+  "view"
+ ],
+ "shell": [],
+ "final": "The repository contains no CLI or existing `--help` output to adapt, so I\u2019ve kept this as a design spec rather than changing files. Use plain text as the baseline so help stays readable in any terminal and when piped:\n\n```text\ntool \u2014 <one-line description>\n\nUsage:\n  tool <command> [options]\n  tool [options]\n\nCommands:\n  <command>       <short description>\n  <command>       <short description>\n\nOptions:\n  -h, --help      Show help\n  <option>        <short description>\n\nExamples:\n  tool <command> <arguments>\n  tool --help\n\nRun 'tool <command> --help' for details on a command.\n```\n\n**Hierarchy:** Start with the CLI\u2019s purpose and invocation, then commands and options, with examples as the quick-start. Keep descriptions concise; wrap long ones beneath their entry rather than forcing a wide alignment column. **Layout:** Keep the same section order at all widths; at narrow terminal widths, wrap descriptions and usage lines without truncating them. **Styling:** Use the terminal\u2019s default colors; no project CLI tokens or components were present. Color is optional and should never carry meaning by itself. Since terminal themes vary, fixed color-contrast ratios can\u2019t be specified; plain text avoids imposing a foreground/background pair. **States:** Help is static output, so hover, focus, and disabled states don\u2019t apply.",
+ "usage": {
+  "total_nano_aiu": 220341500,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": null,
+ "duration_ms": 19121
+}

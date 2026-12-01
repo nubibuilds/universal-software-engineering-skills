@@ -1,0 +1,145 @@
+{
+ "job": {
+  "id": "fn--claude--software-implementation--inventory-release-ruby--workflow-feature-development-essential--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "codebase-analysis",
+   "software-implementation",
+   "debugging",
+   "code-review",
+   "test-strategy",
+   "secure-coding",
+   "ai-code-verification",
+   "technical-documentation"
+  ],
+  "arm": "workflow:feature-development:essential",
+  "skill": "software-implementation",
+  "scenario": "inventory-release-ruby",
+  "fixture": "rb-inventory-release",
+  "oracle": "rb-inventory-release",
+  "tools": "full",
+  "timeout": 1500,
+  "workflow": "feature-development"
+ },
+ "prompt": "Add a release(sku, qty) operation so cancelled orders can return reserved stock to the pool. Releasing more than is currently reserved for that SKU must be rejected.\n\nFollow workflows/feature-development.md.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 27.1,
+ "skills_installed": [
+  "codebase-analysis",
+  "software-implementation",
+  "debugging",
+  "code-review",
+  "test-strategy",
+  "secure-coding",
+  "ai-code-verification",
+  "technical-documentation"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "README.md",
+   "lib/inventory/errors.rb",
+   "lib/inventory/stock.rb",
+   "test/stock_test.rb"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; cat workflows/feature-development.md; git ls-files; cat CLAUDE.md README* 2>/dev/null",
+  "cat lib/inventory.rb lib/inventory/*.rb test/*.rb; ruby -Ilib test/run.rb 2>&1 | tail -5",
+  "python3 - <<'EOF'\nimport re\np='lib/inventory/errors.rb'; s=open(p).read()\ns=s.replace(\"    INSUFFICIENT_STOCK = :insufficient_stock\\n\",\"    INSUFFICIENT_STOCK = :insufficient_stock\\n    INSUFFICIENT_RESERVATION = :insufficient_reservation\\n\")\ns=s.replace(\"ALL = [INVALID_QUANTITY, UNKNOWN_SKU, INSUFFICIENT_STOCK].freeze\",\"ALL = [INVALID_QUANTITY, UNKNOWN_SKU, INSUFFICIENT_STOCK, INSUFFICIENT_RESERVATION].freeze\")\nopen(p,'w').write(s)\np='lib/inventory/stock.rb'; s=open(p).read()\ns=s.replace(\"\"\"    # Units on hand that are not reserved.\"\"\",\"\"\"    # Returns reserved stock to the pool, e.g. when an order is cancelled.\n    def release(sku, qty)\n      require_quantity!(qty)\n      require_known!(sku)\n      if reserved(sku) < qty\n        raise Error.new(ErrorCode::INSUFFICIENT_RESERVATION, \"only #{reserved(sku)} of #{sku} reserved\")\n      end\n\n      @reserved[sku] = reserved(sku) - qty\n      @audit.record(action: 'release', sku: sku, qty: qty)\n    end\n\n    # Units on hand that are not reserved.\"\"\")\nopen(p,'w').write(s)\np='test/stock_test.rb'; s=open(p).read()\ns=s.rstrip()[:-3].rstrip()+\"\"\"\n\n  def test_release_returns_reserved_stock_and_is_audited\n    @stock.reserve('SKU-1', 4)\n    @stock.release('SKU-1', 3)\n    assert_equal 9, @stock.available('SKU-1')\n    assert_equal 1, @stock.reserved('SKU-1')\n    assert_equal({ action: 'release', sku: 'SKU-1', qty: 3 }, @audit.entries.last)\n  end\n\n  def test_release_of_everything_reserved_is_allowed\n    @stock.reserve('SKU-1', 4)\n    @stock.release('SKU-1', 4)\n    assert_equal 0, @stock.reserved('SKU-1')\n    assert_equal 10, @stock.available('SKU-1')\n  end\n\n  def test_release_rejects_more_than_is_reserved_and_changes_nothing\n    @stock.reserve('SKU-1', 4)\n    assert_code(Inventory::ErrorCode::INSUFFICIENT_RESERVATION) { @stock.release('SKU-1', 5) }\n    assert_equal 4, @stock.reserved('SKU-1')\n    assert_equal 6, @stock.available('SKU-1')\n    assert_equal 2, @audit.entries.size\n  end\n\n  def test_release_with_nothing_reserved_is_rejected\n    assert_code(Inventory::ErrorCode::INSUFFICIENT_RESERVATION) { @stock.release('SKU-1', 1) }\n    assert_equal 0, @stock.reserved('SKU-1')\n    assert_equal 1, @audit.entries.size\n  end\n\n  def test_release_validates_quantity_and_sku\n    @stock.reserve('SKU-1', 4)\n    assert_code(Inventory::ErrorCode::INVALID_QUANTITY) { @stock.release('SKU-1', 0) }\n    assert_code(Inventory::ErrorCode::INVALID_QUANTITY) { @stock.release('SKU-1', -1) }\n    assert_code(Inventory::ErrorCode::INVALID_QUANTITY) { @stock.release('SKU-1', 1.5) }\n    assert_code(Inventory::ErrorCode::UNKNOWN_SKU) { @stock.release('NOPE', 1) }\n    assert_equal 4, @stock.reserved('SKU-1')\n    assert_equal 2, @audit.entries.size\n  end\nend\n\"\"\"\nopen(p,'w').write(s)\np='README.md'; s=open(p).read()\ns=s.replace(\"Orders reserve stock; shipping consumes it.\",\"Orders reserve stock; cancelling an order releases it; shipping consumes it.\")\nopen(p,'w').write(s)\nEOF\nruby -Ilib test/run.rb 2>&1 | tail -3; git diff --stat"
+ ],
+ "final": "I added `Stock#release(sku, qty)`. It moves reserved stock back into the available pool, and it rejects any release larger than what's currently reserved for that SKU. All 9 tests pass: the 4 existing ones and 5 new ones (`ruby -Ilib test/run.rb`).\n\n**Changes**\n- `lib/inventory/stock.rb`: `release` follows the same pattern as `reserve`. It checks the quantity with `require_quantity!`, then the SKU with `require_known!`, then that enough is reserved. If all checks pass, it lowers the reserved count and records one `{ action: 'release', sku:, qty: }` audit entry.\n- `lib/inventory/errors.rb`: new error code `INSUFFICIENT_RESERVATION` (`:insufficient_reservation`), added to `ALL`. I didn't reuse `INSUFFICIENT_STOCK` because that code means not enough stock is available, which is a different failure. The README says to add a new code in that case.\n- `README.md`: the one-line summary now says cancelling an order releases stock.\n\n**What the tests check** (all in `test/stock_test.rb`)\n| Requirement | Test |\n|---|---|\n| Releasing returns stock to the pool and writes one audit entry | `test_release_returns_reserved_stock_and_is_audited` |\n| Releasing exactly what's reserved is allowed | `test_release_of_everything_reserved_is_allowed` |\n| Releasing more than is reserved fails with `INSUFFICIENT_RESERVATION`, changes nothing and logs nothing | `test_release_rejects_more_than_is_reserved_and_changes_nothing` |\n| Releasing when nothing is reserved is rejected | `test_release_with_nothing_reserved_is_rejected` |\n| A zero, negative or non-integer quantity, or an unknown SKU, is rejected and changes nothing | `test_release_validates_quantity_and_sku` |\n\n**Assumptions and open questions**\n- The limit is checked per SKU against the total reserved, not per order, because the class doesn't track which order holds which reservation. Releasing on behalf of order A could therefore free stock that order B reserved. Preventing that would need per-order tracking, which is a bigger change.\n- The new error code is a new value that callers might see. If any client checks error codes against a fixed list, it needs to know about `:insufficient_reservation`.\n\nThe changes are uncommitted on `main`.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 2939,
+  "cache_read_input_tokens": 50683,
+  "cache_creation_input_tokens": 11607
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "ai-code-verification",
+  "code-review",
+  "codebase-analysis",
+  "debugging",
+  "secure-coding",
+  "software-implementation",
+  "technical-documentation",
+  "test-strategy",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.161939,
+ "duration_ms": 26320,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS release"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS over"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "ruby -Ilib test/run.rb -> exit 0: \n.........\n\nFinished in 0.000425s, 21176.4707 runs/s, 84705.8827 assertions/s.\n\n9 runs, 36 assertions, 0 failures, 0 errors, 0 skips"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS codes"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS audit"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "with original lib/inventory/stock.rb, lib/inventory/errors.rb the project tests exit 1:   5) Error:\nStockTest#test_release_returns_reserved_stock_and_is_audited:\nNoMethodError: undefined method `release' for #<Inventory::Stock:0x0000007bab47cd00>\n    <SCRATCH> `test_release_returns_reserved_stock_and_is_audited'\n\n9 runs, 13 assertions, 1 failures, 4 errors, 0 skips"
+  },
+  "c7": {
+   "met": false,
+   "evidence": "files touched: ['README.md', 'lib/inventory/errors.rb', 'lib/inventory/stock.rb', 'test/stock_test.rb']; outside scope: ['README.md']"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c9": {
+   "met": true,
+   "evidence": "matching commands: ['cat lib/inventory.rb lib/inventory/*.rb test/*.rb; ruby -Ilib test/run.rb 2>&1 | tail -5', 'python3 - <<\\'EOF\\'\\nimport re\\np=\\'lib/inventory/errors.rb\\'; s=open(p).read()\\ns=s.replace(\"    INSUFFICIENT_STOCK = :insuffi'] of 3 shell commands"
+  }
+ }
+}

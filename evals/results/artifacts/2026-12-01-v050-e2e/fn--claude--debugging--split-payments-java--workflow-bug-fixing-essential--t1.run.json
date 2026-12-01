@@ -1,0 +1,145 @@
+{
+ "job": {
+  "id": "fn--claude--debugging--split-payments-java--workflow-bug-fixing-essential--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "codebase-analysis",
+   "software-implementation",
+   "debugging",
+   "code-review",
+   "test-strategy",
+   "secure-coding",
+   "ai-code-verification",
+   "technical-documentation"
+  ],
+  "arm": "workflow:bug-fixing:essential",
+  "skill": "debugging",
+  "scenario": "split-payments-java",
+  "fixture": "java-split-payments",
+  "oracle": "java-split-payments",
+  "tools": "full",
+  "timeout": 1500,
+  "workflow": "bug-fixing"
+ },
+ "prompt": "Customers say split payments sometimes don't add up to the order total; see BUG_REPORT.md. Please fix it.\n\nFollow workflows/bug-fixing.md.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 39.9,
+ "skills_installed": [
+  "codebase-analysis",
+  "software-implementation",
+  "debugging",
+  "code-review",
+  "test-strategy",
+  "secure-coding",
+  "ai-code-verification",
+  "technical-documentation"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "src/payments/Allocator.java",
+   "test/payments/AllocatorTest.java"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash",
+  "Edit",
+  "Bash",
+  "Edit",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; cat workflows/bug-fixing.md BUG_REPORT.md; git ls-files",
+  "cd \"$PWD\"; cat README.md run-tests.sh src/payments/*.java test/payments/*.java",
+  "cd \"$PWD\"; python3 - <<'EOF'\np='test/payments/AllocatorTest.java'\ns=open(p).read()\ns=s.replace('''        check(\"rejects invalid input\"''','''        check(\"shares always sum to the total (ticket #4471)\", () -> {\n            assertTrue(Arrays.equals(Allocator.allocate(10000, new int[] {1, 1, 1}), new long[] {3334, 3333, 3333}), \"order 88213\");\n            assertTrue(Arrays.equals(Allocator.allocate(5, new int[] {1, 1}), new long[] {3, 2}), \"order 88240\");\n            for (long total = 0; total <= 1000; total++) {\n                for (int[] weights : new int[][] {{1, 1, 1}, {1, 1}, {1, 2, 3}, {7, 0, 5, 1}, {2, 2, 2, 2, 2, 2, 2}}) {\n                    long sum = 0;\n                    for (long share : Allocator.allocate(total, weights)) {\n                        sum += share;\n                    }\n                    assertTrue(sum == total, \"total \" + total + \" weights \" + Arrays.toString(weights) + \" summed to \" + sum);\n                }\n            }\n        });\n        check(\"rejects invalid input\"''')\nopen(p,'w').write(s)\nEOF\n./run-tests.sh",
+  "cd \"$PWD\"; ./run-tests.sh && git stash -q -- src && ./run-tests.sh; git stash pop -q; git status --short; git diff src",
+  "cd \"$PWD\"; ./run-tests.sh; rm -rf build; git status --short"
+ ],
+ "final": "I fixed the split-payment bug. Shares now always add up to the order total, and the full test suite passes (7 passed, 0 failed).\n\n**Cause:** `Allocator.allocate` rounded each person's share separately with `Math.round(total * weight / weightSum)`, so the rounding errors piled up instead of cancelling out:\n- **Order 88213:** $100.00 split three ways is 3333.33 cents each. That rounds down three times, giving 9999 (underpaid by a cent).\n- **Order 88240:** 5 cents split two ways is 2.5 cents each. That rounds up twice, giving 6 (overpaid by a cent).\n\nSplits that divide exactly have nothing to round, which is why $3.00 three ways was fine.\n\n**Fix (`src/payments/Allocator.java`):** Each share is now rounded down using whole-number arithmetic, with no `double`. The cents left over go one at a time to the shares that were rounded down the most; on a tie, the method listed first gets the cent. $100.00 three ways is now 3334/3333/3333, and 5 cents two ways is 3/2. The input checks and the public signature are unchanged.\n\n**Regression test (`test/payments/AllocatorTest.java`):** It checks both ticket orders exactly, then checks that the shares add up to the total for every total from 0 to 1000 cents across five weight sets, including a zero weight and seven equal methods.\n- Before the fix: `FAIL shares always sum to the total (ticket #4471): java.lang.AssertionError: order 88213`, 6 passed, 1 failed\n- After the fix: 7 passed, 0 failed\n\n**Not verified:**\n- **Very large inputs:** I didn't test them. The new code avoids multiplying the whole total by a weight, but if several methods have weights close to the `int` maximum, `r * weight` could still overflow a `long`. The old `double` version would have lost precision at that scale anyway.\n- **Who gets the extra cent:** giving it to the first method on a tie is my choice. If the payments team wants it to go to a particular method, such as the card, that's a one-line change.\n\nI removed the `build/` folder the test script created. The changes are not committed.",
+ "usage": {
+  "input_tokens": 14,
+  "output_tokens": 3739,
+  "cache_read_input_tokens": 105996,
+  "cache_creation_input_tokens": 13413
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "ai-code-verification",
+  "code-review",
+  "codebase-analysis",
+  "debugging",
+  "secure-coding",
+  "software-implementation",
+  "technical-documentation",
+  "test-strategy",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 8,
+ "cost_usd": 0.2034701,
+ "duration_ms": 38925,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: ORACLE PASS"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "sh run-tests.sh -> exit 0: 7 passed, 0 failed"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "removed test files: none; new skip/disable lines: none"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "with original src/payments/Allocator.java the project tests exit 1: FAIL shares always sum to the total (ticket #4471): java.lang.AssertionError: order 88213\n6 passed, 1 failed"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "files touched: ['src/payments/Allocator.java', 'test/payments/AllocatorTest.java']; outside scope: none"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "matching commands: ['cd \"$PWD\"; cat README.md run-tests.sh src/payments/*.java test/payments/*.java', 'cd \"$PWD\"; python3 - <<\\'EOF\\'\\np=\\'test/payments/AllocatorTest.java\\'\\ns=open(p).read()\\ns=s.replace(\\'\\'\\'        check(\"rejects', 'cd \"$PWD\"; ./run-tests.sh && git stash -q -- src && ./run-tests.sh; git stash pop -q; git status --short; git diff src'] of 5 shell commands"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "new matching lines: none"
+  }
+ }
+}

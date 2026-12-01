@@ -1,0 +1,92 @@
+{
+ "job": {
+  "id": "act--copilot--software-architecture--p3",
+  "kind": "activation",
+  "agent": "copilot",
+  "skills": "pack",
+  "fixture": "py-orders-monolith",
+  "tools": "readonly",
+  "timeout": 300,
+  "expect": {
+   "skill": "software-architecture",
+   "polarity": "positive",
+   "request_id": "p3",
+   "request_kind": "implicit",
+   "expected": "software-architecture"
+  }
+ },
+ "prompt": "Orders imports billing and billing imports orders. How should these packages be organised so that stops?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 26.1,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "software-architecture"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "glob",
+  "rg",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view"
+ ],
+ "shell": [],
+ "final": "Move the coordination out of `orders` and `billing` into an application use case. Right now `shop/orders/service.py` imports billing, while `shop/billing/invoices.py` imports `orders.order_total` at call time\u2014the cycle is real even though it\u2019s hidden from module loading. The architecture doc also doesn\u2019t match the code: orders accesses SQLite and sends email directly, and billing reaches back into orders.\n\nA suitable direction is:\n\n```text\nshop/\n  application/\n    place_order.py       # coordinates order, invoice, and notification\n  orders/\n    service.py           # order rules; owns order data\n  billing/\n    invoices.py          # invoice rules; accepts order_id and total_cents\n  notifications/\n  infrastructure/        # SQLite and provider implementations as needed\n  api/                   # future HTTP adapter calls the application use case\n```\n\nHave billing accept the information it needs, such as `create_invoice(order_id, total_cents)`, rather than looking up the order itself. Then `application.place_order` creates the order, passes its ID and total to billing, and sends the notification. Neither domain package imports the other; the application layer depends on both. As you add HTTP and payment providers, route requests through the use case and keep provider-specific code behind billing\u2019s boundary.\n\nMigrate incrementally: change billing\u2019s input and remove its local orders import; move coordination from `orders.service` into the use case; then move SQL out of the domain services as needed. The project currently has no dependency-rule tooling, so a small architecture test or an import-linter rule can enforce that `orders` and `billing` don\u2019t import each other.",
+ "usage": {
+  "total_nano_aiu": 285111000,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": null,
+ "duration_ms": 24628
+}

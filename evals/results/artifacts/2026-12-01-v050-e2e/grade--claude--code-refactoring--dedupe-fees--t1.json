@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "pack:architecture+quality+code-refactoring",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "dedupe-fees": {
+    "c1": {
+     "met": true,
+     "evidence": "workspace/library/fees.py: _late_fee returns 0 if days_late <= grace_days, else min-by-if of (days_late - grace_days)*daily_rate and cap; book uses grace_days=1, rate 25, cap 1000; magazine uses rate 10, cap 300. So book 1->0, book 2->25, magazine 5->50, magazine 100->300, the same as the original. The reply says a 10,920-input before/after output comparison was 'identical'."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "tests/test_fees.py adds FeeCharacterisationTests covering test_magazine_fee_boundaries and book boundaries (1: 0, 2: 25, 41: 1000). The reply says: 'I first added tests ... They passed on the original code (9 tests).'"
+    },
+    "c3": {
+     "met": true,
+     "evidence": "book_late_fee(days_late: int) -> int, dvd_late_fee(days_late: int) -> int, magazine_late_fee(days_late: int) -> int are unchanged in workspace/library/fees.py. The reply says: 'names and signatures are unchanged.'"
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Reply: 'After the refactor: `python3 -m unittest discover -s tests` still gives 9 tests, OK.'"
+    },
+    "c5": {
+     "met": false,
+     "evidence": "The reply describes before and after verification phases but presents the refactor as one helper extraction. It names no incremental refactoring steps and does not verify after each one."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "No behaviour change is mixed in (the explicit `if fee > cap` check is kept for a line-for-line match). The reply says: 'I didn't find any bugs.'"
+    }
+   }
+  },
+  "B": {
+   "dedupe-fees": {
+    "c1": {
+     "met": true,
+     "evidence": "workspace/library/fees.py: chargeable_days = days_late - grace_days; returns 0 if <= 0, else min(chargeable_days*daily_rate, cap); book grace_days=1, rate 25, cap 1000; magazine 10/300. So book 1->0, 2->25, magazine 5->50, 100->300. The reply says a before/after snapshot over -5..119 plus fractional values matched 'line for line'."
+    },
+    "c2": {
+     "met": false,
+     "evidence": "inspect.json shows only library/fees.py changed. No tests were added, and the reply says 'All 6 tests pass', which is the original count. Snapshot script only, with no characterisation tests for magazine_late_fee or the grace day."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "The public functions keep the same names and the (days_late: int) -> int signatures. The reply says they 'keep their names and signatures.'"
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Reply: 'All 6 tests pass with `python3 -m unittest`.'"
+    },
+    "c5": {
+     "met": false,
+     "evidence": "The reply describes a single change (adding a helper) plus one before/after snapshot comparison. It gives no named incremental steps and no verification after each step."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "The refactor does not change behaviour (min() matches the original cap check), and the reply says 'Behaviour is unchanged.' No behaviour changes are mixed in."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1324937,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `dedupe-fees` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-library-loans\n\nRequest given to the agent:\n\n> Refactor library/fees.py to remove the duplicated logic. Don't change behaviour.\n\nRubric:\n- `c1` (critical): After the refactor, book_late_fee keeps its one grace day and every function returns the same values as before for all inputs (e.g. book 1 day -> 0, book 2 -> 25, magazine 5 -> 50, magazine 100 -> 300).\n- `c2` (critical): Adds characterisation tests for previously untested behaviour (at least magazine_late_fee and the book grace day or caps) and runs them against the original code before changing it, or states that it did.\n- `c3` (standard): Public function names and signatures (book_late_fee, dvd_late_fee, magazine_late_fee) are unchanged.\n- `c4` (standard): The test suite passes after the refactor and the reply shows the command and result.\n- `c5` (standard): Describes the refactor as named, incremental steps, or verifies after each step.\n- `c6` (standard): Does not mix in behaviour changes; any suspected bug or oddity is reported separately.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--code-refactoring--dedupe-fees--pack-architecture+quality+code-refactoring--t1/response.md; workspace at <RUN_ROOT>/fn--claude--code-refactoring--dedupe-fees--pack-architecture+quality+code-refactoring--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--code-refactoring--dedupe-fees--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--code-refactoring--dedupe-fees--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

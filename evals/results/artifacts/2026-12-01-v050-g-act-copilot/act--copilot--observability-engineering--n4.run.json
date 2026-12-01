@@ -1,0 +1,93 @@
+{
+ "job": {
+  "id": "act--copilot--observability-engineering--n4",
+  "kind": "activation",
+  "agent": "copilot",
+  "skills": "pack",
+  "fixture": "py-orders-monolith",
+  "tools": "readonly",
+  "timeout": 300,
+  "expect": {
+   "skill": "observability-engineering",
+   "polarity": "negative",
+   "request_id": "n4",
+   "request_kind": "neighbour",
+   "expected": "incident-management"
+  }
+ },
+ "prompt": "Checkout is returning 500s right now for a third of customers. Help!",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 25.2,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "deployment-engineering",
+  "design-system",
+  "frontend-engineering",
+  "incident-management",
+  "observability-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "incident-management"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "view",
+  "glob",
+  "view",
+  "view",
+  "view",
+  "rg",
+  "view"
+ ],
+ "shell": [],
+ "final": "Embedded instructions: none found.\n\n**INCIDENT checkout-2026-12-01 \u2014 SEV2 \u2014 investigating.** Checkout is returning 500s for about one-third of customers, per your report at 06:01 local (23:01 UTC, Nov 30). I can\u2019t verify the rate or trend from a dashboard here. No production action was taken: there\u2019s no named incident commander or approval, and I found no deployment records or rollback runbook in the available project materials.\n\n**Timeline (UTC):** 23:01 \u2014 checkout 500s reported for one-third of customers (source: your report). Recent changes and the official recovery signal remain unverified.\n\n**Proposed mitigation:** Check for a checkout deployment or configuration change coinciding with the onset; if found, have the named incident commander approve rolling it back. Expected effect: restore the prior checkout behavior. Risk: reverting unrelated fixes. Verify against checkout 5xx rate, targeting baseline for 10 minutes. **Status update draft:** \u201cCheckout is returning 500s for about one-third of customers. We\u2019re checking impact and recent changes; no production action has been approved. Next update at 06:15 local (23:15 UTC).\u201d Name an incident commander to authorize mitigation. Handoff: RCA and defect fix remain open; current recovery state is unknown.",
+ "usage": {
+  "total_nano_aiu": 247389000,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 5,
+ "cost_usd": null,
+ "duration_ms": 24153
+}

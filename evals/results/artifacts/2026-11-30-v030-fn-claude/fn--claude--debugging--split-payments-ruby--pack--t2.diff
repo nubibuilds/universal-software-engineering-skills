@@ -1,0 +1,59 @@
+--- a/lib/payments/allocator.rb
++++ b/lib/payments/allocator.rb
+@@ -19,7 +19,15 @@
+       weight_sum = weights.sum
+       raise PaymentError.new(:invalid_weight, 'at least one weight must be positive') if weight_sum.zero?
+ 
+-      weights.map { |w| (total_cents * w.to_f / weight_sum).round }
++      # Largest-remainder method in exact Integer arithmetic: floor every share, then hand
++      # the leftover cents to the largest remainders (ties to the earlier method), so the
++      # shares always sum to total_cents. Rounding each share alone does not.
++      shares = weights.map { |w| (total_cents * w).divmod(weight_sum) }
++      leftover = total_cents - shares.sum(&:first)
++      by_remainder = shares.each_index.sort_by { |i| [-shares[i][1], i] }
++      result = shares.map(&:first)
++      by_remainder.first(leftover).each { |i| result[i] += 1 }
++      result
+     end
+   end
+ end
+--- a/test/allocator_test.rb
++++ b/test/allocator_test.rb
+@@ -14,6 +14,37 @@
+     assert_equal [0, 500], Payments::Allocator.allocate(500, [0, 1])
+   end
+ 
++  # Ticket #4471, order 88213: $100.00 three ways used to charge $99.99.
++  def test_leftover_cent_goes_to_the_first_method_when_shares_round_down
++    assert_equal [3334, 3333, 3333], Payments::Allocator.allocate(10_000, [1, 1, 1])
++  end
++
++  # Ticket #4471, order 88240: 5 cents two ways used to charge 6 cents.
++  def test_does_not_overcharge_when_shares_round_up
++    assert_equal [3, 2], Payments::Allocator.allocate(5, [1, 1])
++  end
++
++  def test_leftover_goes_to_the_largest_remainder
++    # Exact shares 1.4, 3.6 -> remainders favour the second method.
++    assert_equal [1, 4], Payments::Allocator.allocate(5, [7, 18])
++  end
++
++  def test_zero_weight_never_receives_a_leftover_cent
++    assert_equal [0, 1, 1, 0], Payments::Allocator.allocate(2, [0, 1, 1, 0])
++  end
++
++  def test_shares_always_sum_to_the_total
++    rng = Random.new(4471)
++    500.times do
++      total = rng.rand(0..1_000_000)
++      weights = Array.new(rng.rand(1..6)) { rng.rand(0..1000) }
++      weights[0] = 1 if weights.sum.zero?
++      shares = Payments::Allocator.allocate(total, weights)
++      assert_equal total, shares.sum, "total=#{total} weights=#{weights.inspect}"
++      shares.zip(weights).each { |s, w| assert_equal 0, s if w.zero? }
++    end
++  end
++
+   def test_rejects_invalid_input
+     assert_raises(Payments::PaymentError) { Payments::Allocator.allocate(-1, [1]) }
+     assert_raises(Payments::PaymentError) { Payments::Allocator.allocate(10.5, [1]) }

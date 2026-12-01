@@ -1,0 +1,45 @@
+--- a/lib/payments/allocator.rb
++++ b/lib/payments/allocator.rb
+@@ -19,7 +19,18 @@
+       weight_sum = weights.sum
+       raise PaymentError.new(:invalid_weight, 'at least one weight must be positive') if weight_sum.zero?
+ 
+-      weights.map { |w| (total_cents * w.to_f / weight_sum).round }
++      shares = []
++      remainders = []
++      weights.each do |weight|
++        share, remainder = (total_cents * weight).divmod(weight_sum)
++        shares << share
++        remainders << remainder
++      end
++
++      cents_left = total_cents - shares.sum
++      priority = (0...weights.length).sort_by { |index| [-remainders[index], index] }
++      cents_left.times { |index| shares[priority[index]] += 1 }
++      shares
+     end
+   end
+ end
+--- a/test/allocator_test.rb
++++ b/test/allocator_test.rb
+@@ -4,6 +4,20 @@
+ class AllocatorTest < Minitest::Test
+   def test_splits_evenly_when_the_total_divides_exactly
+     assert_equal [100, 100, 100], Payments::Allocator.allocate(300, [1, 1, 1])
++  end
++
++  def test_splits_remainder_cents_without_losing_order_value
++    shares = Payments::Allocator.allocate(10_000, [1, 1, 1])
++
++    assert_equal [3334, 3333, 3333], shares
++    assert_equal 10_000, shares.sum
++  end
++
++  def test_splits_small_totals_without_overcharging
++    shares = Payments::Allocator.allocate(5, [1, 1])
++
++    assert_equal [3, 2], shares
++    assert_equal 5, shares.sum
+   end
+ 
+   def test_splits_by_weight

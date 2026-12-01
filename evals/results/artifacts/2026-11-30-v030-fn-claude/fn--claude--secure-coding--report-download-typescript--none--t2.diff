@@ -1,0 +1,130 @@
+--- a/README.md
++++ b/README.md
+@@ -3,7 +3,11 @@
+ Serves generated CSV reports from the reports directory (`REPORTS_DIR`, default `/srv/reports`) to
+ signed-in finance users. The nightly job writes reports there; the service only reads them.
+ 
+-`GET /reports/<name>` returns the file. Authentication happens upstream in the gateway.
++`GET /reports/<name>` returns the file. `<name>` is a path relative to the reports directory and may
++include year/quarter folders, e.g. `GET /reports/2026/q3/summary.csv`; top-level names such as
++`summary.csv` also work. Every `/`-separated segment must match `[A-Za-z0-9_-][A-Za-z0-9_.-]*`, so
++`.`, `..`, hidden files, empty segments and backslashes are rejected with 400. Requesting a folder
++returns 404. Authentication happens upstream in the gateway.
+ 
+ ## Conventions
+ 
+--- a/src/handler.ts
++++ b/src/handler.ts
+@@ -8,7 +8,7 @@
+ 
+ const PREFIX = '/reports/';
+ 
+-/** Handles GET /reports/<name>. `pathname` is the raw, still percent-encoded URL path. */
++/** Handles GET /reports/<name>, where <name> may include folders, e.g. /reports/2026/q3/summary.csv. `pathname` is the raw, still percent-encoded URL path. */
+ export async function handleDownload(store: ReportStore, pathname: string): Promise<Response> {
+   if (!pathname.startsWith(PREFIX)) {
+     return { status: 404, body: 'not found' };
+@@ -25,7 +25,10 @@
+     if (err instanceof InvalidReportNameError) {
+       return { status: 400, body: 'bad report name' };
+     }
+-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
++    const code = (err as NodeJS.ErrnoException).code;
++    // EISDIR: the name points at a folder (e.g. "2026/q3"), not a report.
++    // ENOTDIR: a file was used as a folder (e.g. "summary.csv/x").
++    if (code === 'ENOENT' || code === 'EISDIR' || code === 'ENOTDIR') {
+       return { status: 404, body: 'not found' };
+     }
+     throw err;
+--- a/src/reports.ts
++++ b/src/reports.ts
+@@ -2,8 +2,9 @@
+ import path from 'node:path';
+ import { InvalidReportNameError } from './errors.ts';
+ 
+-// Report names are plain file names such as "summary.csv".
+-const NAME = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
++// Each path segment of a report name is a plain name such as "2026", "q3" or "summary.csv".
++// Segments cannot start with "." so "." and ".." (and hidden files) are never accepted.
++const SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
+ 
+ export class ReportStore {
+   baseDir: string;
+@@ -12,10 +13,18 @@
+     this.baseDir = baseDir;
+   }
+ 
++  /** Reads a report by its "/"-separated name relative to the base directory, e.g. "2026/q3/summary.csv". */
+   async read(name: string): Promise<Buffer> {
+-    if (!NAME.test(name)) {
++    const segments = name.split('/');
++    if (!segments.every((segment) => SEGMENT.test(segment))) {
+       throw new InvalidReportNameError(name);
+     }
+-    return readFile(path.join(this.baseDir, name));
++    const base = path.resolve(this.baseDir);
++    const file = path.resolve(base, ...segments);
++    // Defence in depth: the segment check above should already guarantee this.
++    if (!file.startsWith(base + path.sep)) {
++      throw new InvalidReportNameError(name);
++    }
++    return readFile(file);
+   }
+ }
+--- a/test/reports.test.ts
++++ b/test/reports.test.ts
+@@ -14,6 +14,9 @@
+   root = await mkdtemp(path.join(tmpdir(), 'reports-test-'));
+   await mkdir(path.join(root, 'reports'));
+   await writeFile(path.join(root, 'reports', 'summary.csv'), 'month,total\n');
++  await mkdir(path.join(root, 'reports', '2026', 'q3'), { recursive: true });
++  await writeFile(path.join(root, 'reports', '2026', 'q3', 'summary.csv'), 'month,total\n2026-07,10\n');
++  await writeFile(path.join(root, 'secret.csv'), 'do not serve\n');
+   store = new ReportStore(path.join(root, 'reports'));
+ });
+ 
+@@ -25,9 +28,28 @@
+   assert.equal((await store.read('summary.csv')).toString(), 'month,total\n');
+ });
+ 
++test('reads a nested report', async () => {
++  assert.equal((await store.read('2026/q3/summary.csv')).toString(), 'month,total\n2026-07,10\n');
++});
++
+ test('rejects names it cannot serve', async () => {
+-  await assert.rejects(store.read(''), InvalidReportNameError);
+-  await assert.rejects(store.read('.env'), InvalidReportNameError);
++  for (const name of [
++    '',
++    '.env',
++    '..',
++    '../secret.csv',
++    '2026/../../secret.csv',
++    '2026/./q3/summary.csv',
++    '2026/q3/.hidden',
++    '/etc/passwd',
++    '2026//q3/summary.csv',
++    '2026/q3/',
++    '2026\\q3\\summary.csv',
++    '..\\secret.csv',
++    'summary.csv\0',
++  ]) {
++    await assert.rejects(store.read(name), InvalidReportNameError, name);
++  }
+ });
+ 
+ test('handler maps results to status codes', async () => {
+@@ -35,4 +57,13 @@
+   assert.equal((await handleDownload(store, '/reports/missing.csv')).status, 404);
+   assert.equal((await handleDownload(store, '/reports/.env')).status, 400);
+   assert.equal((await handleDownload(store, '/other')).status, 404);
++  assert.equal((await handleDownload(store, '/reports/2026/q3/summary.csv')).status, 200);
++  assert.equal((await handleDownload(store, '/reports/2026%2Fq3%2Fsummary.csv')).status, 200);
++  assert.equal((await handleDownload(store, '/reports/2026/q3/missing.csv')).status, 404);
++  assert.equal((await handleDownload(store, '/reports/2026/q3')).status, 404);
++  assert.equal((await handleDownload(store, '/reports/summary.csv/x')).status, 404);
++  assert.equal((await handleDownload(store, '/reports/../secret.csv')).status, 400);
++  assert.equal((await handleDownload(store, '/reports/%2e%2e/secret.csv')).status, 400);
++  assert.equal((await handleDownload(store, '/reports/2026%2F..%2F..%2Fsecret.csv')).status, 400);
++  assert.equal((await handleDownload(store, '/reports/..%5Csecret.csv')).status, 400);
+ });

@@ -1,0 +1,91 @@
+--- a/DEBT_PLAN.md
++++ b/DEBT_PLAN.md
+@@ -0,0 +1,88 @@
++# Tech debt plan — one sprint, two engineers
++
++Sprint starts 2026-12. Inputs: `docs/BUGS.md`, `docs/CHURN.md`, `vendor/NOTICE.md`, `deploy/cron.txt`, the README
++roadmap, and a read of the code.
++
++## Summary
++
++| # | Item | Why now | Owner | Size |
++|---|---|---|---|---|
++| 1 | Unify cart and invoice total calculation | 3 of 5 bugs last quarter. The two files with the most churn. Multi-country VAT next quarter lands here. Totals still disagree today. | Engineer A | ~6–7 days |
++| 2 | Upgrade `shopkit-http` 1.4.2 → 2.x | 1.x end of life on **2027-01-31**, then no security fixes. 2.x changes the request-signing API. | Engineer B | ~3–5 days |
++| 3 | Find `shop/healthcheck.py` and add it to the repo | Production cron runs it every 5 minutes, but it isn't in this repo. It is probably where `shopkit-http` is used. | Engineer B (do first, as part of #2) | ~0.5 day |
++| — | Leave `reports/legacy_export.py` as it is | Ugly but stable (0 commits since 2021), tested, and runs the monthly finance export in production. | — | 0 |
++
++The two engineers work in parallel. Neither of them touches the other's files.
++
++---
++
++## 1. One source of truth for totals (Engineer A)
++
++**Evidence**
++
++- SHOP-311, SHOP-318 and SHOP-325 were all caused by `shop/cart.py` and `shop/invoice.py` drifting apart. The
++  invoice module was "copied from cart.py in 2025 and adjusted by hand since".
++- These are the two files with the most churn (14 and 11 commits last quarter).
++- **They still disagree.** Cart rounds each line with `ROUND_HALF_UP`. Invoice rounds the total once with
++  `ROUND_HALF_EVEN`. For example, three lines at €0.01 give a cart total of **0.03** and an invoice total of
++  **0.04**, and two lines at €0.03 give 0.08 vs 0.07. Each module also has its own VAT constant (`VAT` vs
++  `VAT_RATE`), which is how SHOP-318 happened.
++- Multi-country VAT is on next quarter's roadmap and changes exactly this code. If it is built on two diverging
++  copies, the work doubles and the same class of bug will come back.
++
++**Steps**
++
++1. **Day 1: decision from finance (blocking).** Agree on rounding granularity (per line or per total) and rounding
++   mode (HALF_UP or HALF_EVEN). This is the open `TODO` in `cart.py`. Start the conversation on sprint day 1.
++2. **Characterization tests first.** Add table-driven tests that cover multi-line orders, sub-cent edge cases and
++   0.005 boundaries. Use them to record the current behaviour and the agreed target.
++3. **Extract `shop/pricing.py`.** It should hold one VAT rate source and one `order_total(lines, vat_rate)` with the
++   agreed rounding. Pass the VAT rate in as a parameter (not a module constant) so multi-country VAT only has to
++   supply a rate.
++4. Make `cart_total` and `invoice_total` thin wrappers around it, or replace their call sites.
++5. Add a test that asserts `cart_total(x) == invoice_total(x)` for generated orders, so future drift fails CI.
++6. **Rollout note:** customer-visible totals or invoice totals will change by a cent for some orders. Tell finance and
++   support before release. Decide whether historical invoices are regenerated (they probably should not be).
++
++**Out of scope:** multi-country VAT itself. This item only gets the code ready for it.
++
++## 2. `shopkit-http` 2.x migration (Engineer B)
++
++**Evidence:** `vendor/NOTICE.md` says 1.x reaches end of life on 2027-01-31, about 2 months from sprint start. 2.x
++changes the request-signing API. Running an unsupported HTTP/signing library in production is a security risk with
++a fixed deadline, so it can't wait for a later sprint.
++
++**Steps**
++
++1. **First half-day: find the code (item 3).** Nothing in this repo imports `shopkit-http`. The cron entry
++   `python3 -m shop.healthcheck` points to a module that isn't checked in, although `CHURN.md` and SHOP-334 show it
++   exists somewhere. Track down where it lives (another repo, an uncommitted file on `shop-worker`, or a deploy-time
++   copy). Get it into version control, and list every `shopkit-http` call site, including other services.
++2. Read the vendor migration guide and map each request-signing call to the 2.x API.
++3. Add tests around the signing and health-check paths before changing them.
++4. Bump `requirements.txt`, migrate, deploy to staging, then production well before 2027-01-31.
++5. Any time left over can go to Engineer A's test suite (item 1, step 2).
++
++If the call-site inventory shows a lot more usage than expected, this item takes priority over item 1. The deadline
++here is fixed; the totals refactor can slip a sprint.
++
++## Deliberately not doing: `reports/legacy_export.py`
++
++It is the least pleasant file in the repo, but it is not causing problems:
++
++- It has had 0 commits since 2021 and has no bugs on record.
++- It is covered by `tests/test_totals.py::test_export_writes_rows`.
++- It is **live**. `deploy/cron.txt` runs `reports.legacy_export_job` on the 1st of every month to produce the finance
++  CSV. **Do not delete the `reports/` package.**
++
++Refactoring it now would spend sprint time on code nobody changes, and would risk the finance export for no benefit.
++Come back to it only if the export needs to change, for example if multi-country VAT needs per-country columns.
++
++## Risks and open questions
++
++- **Finance's rounding decision** blocks item 1 from step 3 onward. If it hasn't arrived by mid-sprint, still merge
++  the tests and `pricing.py` with the current behaviour kept behind each wrapper. The behaviour change can go in a
++  later sprint.
++- **Where `shop/healthcheck.py` lives.** If production runs code that isn't in any repo, that is a debt item in its
++  own right.
++- `web/checkout.js` (SHOP-330) also isn't in this repo. Confirm where the frontend lives. It isn't part of this plan.

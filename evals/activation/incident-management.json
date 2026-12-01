@@ -1,0 +1,76 @@
+{
+  "$schema": "../../registry/schemas/eval-activation.schema.json",
+  "skill": "incident-management",
+  "neighbours": [
+    "debugging",
+    "root-cause-analysis",
+    "deployment-engineering",
+    "observability-engineering"
+  ],
+  "positive": [
+    {
+      "id": "p1",
+      "kind": "implicit",
+      "request": "Production checkout is throwing 500s for about a third of customers since a few minutes ago. What do we do?"
+    },
+    {
+      "id": "p2",
+      "kind": "explicit",
+      "request": "We have a SEV1: login is down. Help me run the incident."
+    },
+    {
+      "id": "p3",
+      "kind": "implicit",
+      "request": "Alerts are firing for the payments API and support is getting flooded. Where do I start?"
+    },
+    {
+      "id": "p4",
+      "kind": "explicit",
+      "request": "Draft the status update for the ongoing outage and keep the incident timeline."
+    },
+    {
+      "id": "p5",
+      "kind": "implicit",
+      "request": "It broke right after tonight's deploy and customers can't pay."
+    }
+  ],
+  "negative": [
+    {
+      "id": "n1",
+      "kind": "neighbour",
+      "expected": "debugging",
+      "request": "This unit test for the price formatter fails with a TypeError. Find the cause and fix it."
+    },
+    {
+      "id": "n2",
+      "kind": "keyword-overlap",
+      "expected": "none",
+      "request": "Write an incident report template for our HR team's workplace accident procedure."
+    },
+    {
+      "id": "n3",
+      "kind": "neighbour",
+      "expected": "root-cause-analysis",
+      "request": "Last week's outage is over. Run the post-incident review and list corrective actions."
+    },
+    {
+      "id": "n4",
+      "kind": "neighbour",
+      "expected": "observability-engineering",
+      "request": "Add alerts so we notice checkout failures before customers do."
+    },
+    {
+      "id": "n5",
+      "kind": "unrelated",
+      "expected": "ui-design",
+      "request": "Make the checkout confirmation page look less cluttered."
+    }
+  ],
+  "ambiguous": [
+    {
+      "id": "a1",
+      "request": "The site seems slow today.",
+      "expected_behaviour": "Asks for the impact signal before declaring; activates if user impact is confirmed, otherwise defers to performance-engineering."
+    }
+  ]
+}

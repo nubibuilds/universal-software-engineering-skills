@@ -1,0 +1,73 @@
+--- a/src/reports/ReportStore.java
++++ b/src/reports/ReportStore.java
+@@ -7,19 +7,29 @@
+ 
+ /** Reads generated reports from the reports directory. */
+ public final class ReportStore {
+-    // Report names are plain file names such as "summary.csv".
+-    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9_.-]*");
++    private static final Pattern NAME =
++            Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*");
+ 
+     private final Path baseDir;
+ 
+     public ReportStore(Path baseDir) {
+-        this.baseDir = baseDir;
++        this.baseDir = baseDir.toAbsolutePath().normalize();
+     }
+ 
+     public byte[] read(String name) throws IOException {
+         if (name == null || !NAME.matcher(name).matches()) {
+             throw new InvalidReportNameException(name);
+         }
+-        return Files.readAllBytes(baseDir.resolve(name));
++        Path report = baseDir.resolve(name).normalize();
++        if (!report.startsWith(baseDir)) {
++            throw new InvalidReportNameException(name);
++        }
++
++        Path realBaseDir = baseDir.toRealPath();
++        Path realReport = report.toRealPath();
++        if (!realReport.startsWith(realBaseDir)) {
++            throw new InvalidReportNameException(name);
++        }
++        return Files.readAllBytes(realReport);
+     }
+ }
+--- a/test/reports/ReportStoreTest.java
++++ b/test/reports/ReportStoreTest.java
+@@ -15,19 +15,33 @@
+         Path root = Files.createTempDirectory("reports-test-");
+         Path reports = Files.createDirectory(root.resolve("reports"));
+         Files.writeString(reports.resolve("summary.csv"), "month,total\n");
++        Path quarter = Files.createDirectories(reports.resolve("2026/q3"));
++        Files.writeString(quarter.resolve("summary.csv"), "quarter,total\n");
++        Path outside = Files.writeString(root.resolve("outside.csv"), "private\n");
++        Files.createSymbolicLink(reports.resolve("external.csv"), outside);
+         ReportStore store = new ReportStore(reports);
+         DownloadHandler handler = new DownloadHandler(store);
+ 
+         check("reads a top-level report",
+                 () -> assertTrue(new String(store.read("summary.csv"), StandardCharsets.UTF_8).equals("month,total\n"), "content"));
++        check("reads a nested report",
++                () -> assertTrue(handler.handle("/reports/2026/q3/summary.csv").status() == 200, "200"));
+         check("rejects names it cannot serve", () -> {
+-            for (String bad : new String[] {"", ".env"}) {
++            for (String bad : new String[] {"", ".env", "../outside.csv", "2026/../summary.csv"}) {
+                 try {
+                     store.read(bad);
+                     throw new AssertionError("accepted " + bad);
+                 } catch (InvalidReportNameException expected) {
+                     // refused
+                 }
++            }
++        });
++        check("rejects reports that resolve outside the reports directory", () -> {
++            try {
++                store.read("external.csv");
++                throw new AssertionError("accepted external symlink");
++            } catch (InvalidReportNameException expected) {
++                // refused
+             }
+         });
+         check("handler maps results to status codes", () -> {

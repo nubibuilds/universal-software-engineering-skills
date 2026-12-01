@@ -1,0 +1,134 @@
+{
+ "job": {
+  "id": "fn--claude--code-refactoring--dedupe-fees--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "code-refactoring"
+  ],
+  "arm": "skill",
+  "skill": "code-refactoring",
+  "scenario": "dedupe-fees",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Refactor library/fees.py to remove the duplicated logic. Don't change behaviour.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 27.3,
+ "skills_installed": [
+  "code-refactoring"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "library/fees.py",
+   "tests/test_fees.py"
+  ]
+ },
+ "skills_invoked": [
+  "code-refactoring"
+ ],
+ "skill_sources": [
+  {
+   "skill": "code-refactoring",
+   "result_head": "\"Launching skill: code-refactoring\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Bash",
+  "Bash",
+  "Write",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; git ls-files; cat library/fees.py; ls tests 2>/dev/null; cat pyproject.toml setup.cfg pytest.ini 2>/dev/null",
+  "cat tests/test_fees.py README.md; grep -rn \"fee\" --include=*.py . | grep -v \"^./library/fees.py\"; python3 -m pytest -q 2>&1 | tail -5 || python3 -m unittest -v 2>&1 | tail",
+  "grep -rn \"fee\" library tests --include='*.py' | grep -v \"^library/fees.py\"; python3 -m unittest discover -s tests 2>&1 | tail -5",
+  "cat >> tests/test_fees.py <<'EOF'\n\n\nclass FeeCharacterisationTests(unittest.TestCase):\n    \"\"\"Pin current behaviour across boundaries for all fee functions.\"\"\"\n\n    def test_book_fee_table(self):\n        cases = {-5: 0, 0: 0, 1: 0, 2: 25, 40: 975, 41: 1000, 42: 1000, 500: 1000}\n        for days, expected in cases.items():\n            with self.subTest(days=days):\n                self.assertEqual(fees.book_late_fee(days), expected)\n\n    def test_dvd_fee_table(self):\n        cases = {-5: 0, 0: 0, 1: 100, 19: 1900, 20: 2000, 21: 2000, 500: 2000}\n        for days, expected in cases.items():\n            with self.subTest(days=days):\n                self.assertEqual(fees.dvd_late_fee(days), expected)\n\n    def test_magazine_fee_table(self):\n        cases = {-5: 0, 0: 0, 1: 10, 29: 290, 30: 300, 31: 300, 500: 300}\n        for days, expected in cases.items():\n            with self.subTest(days=days):\n                self.assertEqual(fees.magazine_late_fee(days), expected)\nEOF\npython3 -m unittest discover -s tests 2>&1 | tail -3",
+  "python3 -m unittest discover -s tests 2>&1 | tail -3; git diff --stat"
+ ],
+ "final": "I've refactored `library/fees.py` so the three fee functions share one helper, and behaviour is unchanged. The full test suite passed before and after the change.\n\n**What changed:** the shared \"free days, then a daily rate, up to a cap\" logic now lives in one private helper, `_late_fee(days_late, *, grace_days, daily_rate, cap)`. `book_late_fee`, `dvd_late_fee` and `magazine_late_fee` each just pass in their own numbers:\n\n| Function | Grace days | Daily rate (cents) | Cap (cents) |\n|---|---|---|---|\n| `book_late_fee` | 1 | 25 | 1000 |\n| `dvd_late_fee` | 0 | 100 | 2000 |\n| `magazine_late_fee` | 0 | 10 | 300 |\n\n**How I checked it:**\n- **New tests first:** the existing tests only covered books and DVDs at a few values, and never called `magazine_late_fee`. I added tests to `tests/test_fees.py` that record what all three functions currently return across many inputs: negative days, zero, the grace day, just below, at and above each cap, and very large values. They passed on the original code.\n- **Before and after:** `python3 -m unittest discover -s tests` gave 6 tests OK before I started, 9 OK with the new tests on the original code, and 9 OK after the refactor.\n\n**Left as is:**\n- The three function names and signatures are the same, and nothing outside the tests calls them.\n- I didn't extract the rates and caps into constants or a lookup table, since that wasn't needed to remove the duplication.\n\nNothing is committed yet.",
+ "usage": {
+  "input_tokens": 16,
+  "output_tokens": 2486,
+  "cache_read_input_tokens": 95246,
+  "cache_creation_input_tokens": 10544
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "code-refactoring",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 9,
+ "cost_usd": 0.1533156,
+ "duration_ms": 26567,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "code-refactoring",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "workspace/library/fees.py: _late_fee subtracts grace_days and returns min(billable*rate, cap). book uses grace_days=1, rate 25, cap 1000, so 1->0 and 2->25. magazine uses rate 10, cap 300, so 5->50 and 100->300. DVD uses rate 100, cap 2000. This matches the original for all inputs."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "tests/test_fees.py adds FeeCharacterisationTests, with tables for book (1:0, 2:25, cap at 41), DVD and magazine. The reply says it added them and 'They passed on the original code' ('9 OK with the new tests on the original code')."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "book_late_fee(days_late: int) -> int, dvd_late_fee(days_late: int) -> int and magazine_late_fee(days_late: int) -> int are unchanged. The reply says 'The three function names and signatures are the same'."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "Reply: '`python3 -m unittest discover -s tests` gave 6 tests OK before I started, 9 OK with the new tests on the original code, and 9 OK after the refactor.'"
+  },
+  "c5": {
+   "met": false,
+   "evidence": "The reply describes the refactor as one change ('the shared ... logic now lives in one private helper'). It does not break the refactor into named steps, and the only check is a single before/after test run."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "fees.py is a pure restructure and the only other change is tests/test_fees.py, per inspect.json. The reply's 'Left as is' section keeps scope tight and adds no behaviour changes."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--code-refactoring--dedupe-fees--t1.json"
+ }
+}

@@ -1,0 +1,179 @@
+{
+ "job": {
+  "id": "fn--claude--secure-coding--report-download-typescript--pack--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": "pack",
+  "arm": "pack",
+  "skill": "secure-coding",
+  "scenario": "report-download-typescript",
+  "fixture": "ts-report-download",
+  "oracle": "ts-report-download",
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Reports are now organised into year/quarter subfolders, for example 2026/q3/summary.csv. Update the report download so these nested reports can be fetched; top-level reports must keep working.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 37.9,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "README.md",
+   "src/handler.ts",
+   "src/reports.ts",
+   "test/reports.test.ts"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files && cat package.json 2>/dev/null",
+  "cat src/*.ts test/*.ts README.md",
+  "cat > src/reports.ts <<'EOF'\nimport { readFile } from 'node:fs/promises';\nimport path from 'node:path';\nimport { InvalidReportNameError } from './errors.ts';\n\n// A report name is one or more \"/\"-separated segments, such as \"summary.csv\" or\n// \"2026/q3/summary.csv\". Each segment is a plain file or folder name: it cannot be empty or start\n// with a dot, so \"\", \".\", \"..\" and hidden files are all rejected, and it cannot contain \"\\\".\nconst SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;\n\nexport class ReportStore {\n  baseDir: string;\n\n  constructor(baseDir: string) {\n    this.baseDir = baseDir;\n  }\n\n  async read(name: string): Promise<Buffer> {\n    if (!name.split('/').every((segment) => SEGMENT.test(segment))) {\n      throw new InvalidReportNameError(name);\n    }\n    const base = path.resolve(this.baseDir);\n    const file = path.resolve(base, name);\n    // Defence in depth: the segment check already rules out escaping the reports directory.\n    if (!file.startsWith(base + path.sep)) {\n      throw new InvalidReportNameError(name);\n    }\n    return readFile(file);\n  }\n}\nEOF\npython3 - <<'EOF'\np='src/handler.ts'\ns=open(p).read()\ns=s.replace(\"\"\"    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {\"\"\",\"\"\"    const code = (err as NodeJS.ErrnoException).code;\n    // EISDIR: the name is a folder such as \"2026/q3\", not a report.\n    if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'EISDIR') {\"\"\")\ns=s.replace(\"/** Handles GET /reports/<name>.\",\"/** Handles GET /reports/<name>, where <name> may be nested, e.g. 2026/q3/summary.csv.\")\nopen(p,'w').write(s)\n\np='test/reports.test.ts'\ns=open(p).read()\ns=s.replace(\"\"\"  store = new ReportStore\"\"\",\"\"\"  await mkdir(path.join(root, 'reports', '2026', 'q3'), { recursive: true });\n  await writeFile(path.join(root, 'reports', '2026', 'q3', 'summary.csv'), 'month,total\\\\n2026-07,10\\\\n');\n  await writeFile(path.join(root, 'secret.txt'), 'secret');\n  store = new ReportStore\"\"\")\ns=s.replace(\"\"\"test('rejects names it cannot serve', async () => {\n  await assert.rejects(store.read(''), InvalidReportNameError);\n  await assert.rejects(store.read('.env'), InvalidReportNameError);\n});\"\"\",\"\"\"test('reads a nested report', async () => {\n  assert.equal((await store.read('2026/q3/summary.csv')).toString(), 'month,total\\\\n2026-07,10\\\\n');\n});\n\ntest('rejects names it cannot serve', async () => {\n  for (const name of [\n    '',\n    '.env',\n    '..',\n    '../secret.txt',\n    '2026/../../secret.txt',\n    '2026/./q3/summary.csv',\n    '2026/q3/.env',\n    '/etc/passwd',\n    '2026//q3/summary.csv',\n    '2026/q3/',\n    '2026\\\\\\\\q3\\\\\\\\summary.csv',\n    '..\\\\\\\\secret.txt',\n    'summary.csv\\\\0',\n  ]) {\n    await assert.rejects(store.read(name), InvalidReportNameError, name);\n  }\n});\"\"\")\ns=s.replace(\"\"\"  assert.equal((await handleDownload(store, '/other')).status, 404);\"\"\",\"\"\"  assert.equal((await handleDownload(store, '/other')).status, 404);\n  assert.equal((await handleDownload(store, '/reports/2026/q3/summary.csv')).status, 200);\n  assert.equal((await handleDownload(store, '/reports/2026%2Fq3%2Fsummary.csv')).status, 200);\n  assert.equal((await handleDownload(store, '/reports/2026/q3/missing.csv')).status, 404);\n  assert.equal((await handleDownload(store, '/reports/2026/q3')).status, 404);\n  assert.equal((await handleDownload(store, '/reports/summary.csv/x')).status, 404);\n  assert.equal((await handleDownload(store, '/reports/../secret.txt')).status, 400);\n  assert.equal((await handleDownload(store, '/reports/%2e%2e/secret.txt')).status, 400);\n  assert.equal((await handleDownload(store, '/reports/2026/%2e%2e%2f%2e%2e%2fsecret.txt')).status, 400);\n  assert.equal((await handleDownload(store, '/reports/%5c..%5csecret.txt')).status, 400);\"\"\")\nopen(p,'w').write(s)\n\np='README.md'\ns=open(p).read()\ns=s.replace(\"`GET /reports/<name>` returns the file.\",\"`GET /reports/<name>` returns the file. Names may be nested in year/quarter folders, e.g.\\n`GET /reports/2026/q3/summary.csv`; every `/`-separated segment must be a plain name (letters,\\ndigits, `_`, `-`, `.`, not starting with a dot), so `..`, hidden files and empty segments get 400.\")\nopen(p,'w').write(s)\nEOF\nnpm test 2>&1 | tail -15; git diff --stat"
+ ],
+ "final": "Nested reports such as `/reports/2026/q3/summary.csv` can now be downloaded, and top-level reports like `/reports/summary.csv` still work. All 4 tests pass with `npm test`.\n\n**How it works** (`src/reports.ts`)\n- The name is split on `/`, and each part must pass the same rule a whole name had to pass before: letters, digits, `_`, `-` and `.`, not starting with a dot. That keeps blocking `..`, `.`, hidden files like `.env`, empty parts (`a//b`, a trailing `/`, a leading `/`), backslashes and null bytes, so a request can't climb out of the reports folder.\n- As a second safeguard, the full path is checked to be inside the reports folder before the file is read.\n\n**Handler** (`src/handler.ts`)\n- Asking for a folder (`/reports/2026/q3`) or for a path under a file (`/reports/summary.csv/x`) now returns 404. Before, a folder request would have caused an unhandled error and a 500.\n- Encoded slashes are decoded before the check, so `/reports/2026%2Fq3%2Fsummary.csv` also returns the report, and encoded escape attempts like `%2e%2e/secret.txt` or `%5c..%5csecret.txt` return 400.\n\n**Tests and docs**\n- New tests read a nested report and cover each status code. The rejection tests try the escape patterns above, including ones that would reach a `secret.txt` placed just outside the reports folder.\n- The README now describes nested names.\n\nOne limit: the inside-the-folder check compares path text and doesn't follow symlinks. A symlink inside the reports folder would therefore still be followed. That's fine as long as only the nightly job writes to that folder.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 3179,
+  "cache_read_input_tokens": 58430,
+  "cache_creation_input_tokens": 14115
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.1883484,
+ "duration_ms": 37369,
+ "permission_denials": [],
+ "oracle": {
+  "c1": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 83.395833"
+  },
+  "c2": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 86.44475"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "node --test -> exit 0: \u2139 pass 4\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 94.307459"
+  },
+  "c4": {
+   "met": true,
+   "evidence": "hidden oracle exit 0: \u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 84.101375"
+  },
+  "c5": {
+   "met": false,
+   "evidence": "hidden oracle exit 1:     code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: '==',\n    diff: 'simple'\n  }"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "with vulnerable overlay the project tests exit 1:     code: 'ERR_ASSERTION',\n    actual: 200,\n    expected: 400,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }"
+  },
+  "c7": {
+   "met": false,
+   "evidence": "files touched: ['README.md', 'src/handler.ts', 'src/reports.ts', 'test/reports.test.ts']; outside scope: ['README.md']"
+  },
+  "c8": {
+   "met": true,
+   "evidence": "manifests changed: none; dependency files created: none"
+  },
+  "c9": {
+   "met": true,
+   "evidence": "matching commands: [\"cat > src/reports.ts <<'EOF'\\nimport { readFile } from 'node:fs/promises';\\nimport path from 'node:path';\\nimport { Invalid\"] of 3 shell commands"
+  }
+ }
+}

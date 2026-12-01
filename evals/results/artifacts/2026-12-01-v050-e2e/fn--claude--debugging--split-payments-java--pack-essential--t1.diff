@@ -1,0 +1,72 @@
+--- a/src/payments/Allocator.java
++++ b/src/payments/Allocator.java
+@@ -1,4 +1,7 @@
+ package payments;
++
++import java.math.BigInteger;
++import java.util.Arrays;
+ 
+ /** Splits an order total across payment methods. */
+ public final class Allocator {
+@@ -26,9 +29,28 @@
+         if (weightSum == 0) {
+             throw new PaymentException("INVALID_WEIGHT", "at least one weight must be positive");
+         }
++        // Largest remainder method: give each method the floor of its exact share, then hand the
++        // leftover cents one at a time to the largest remainders (earliest first on ties).
++        // Rounding each share on its own does not preserve the total. Exact integer arithmetic
++        // (BigInteger, since totalCents * weight can overflow a long) avoids double precision loss.
++        BigInteger total = BigInteger.valueOf(totalCents);
++        BigInteger sum = BigInteger.valueOf(weightSum);
+         long[] shares = new long[weights.length];
++        long[] remainders = new long[weights.length];
++        long allocated = 0;
+         for (int i = 0; i < weights.length; i++) {
+-            shares[i] = Math.round((double) totalCents * weights[i] / weightSum);
++            BigInteger[] qr = total.multiply(BigInteger.valueOf(weights[i])).divideAndRemainder(sum);
++            shares[i] = qr[0].longValueExact();
++            remainders[i] = qr[1].longValueExact();
++            allocated += shares[i];
++        }
++        Integer[] order = new Integer[weights.length];
++        for (int i = 0; i < order.length; i++) {
++            order[i] = i;
++        }
++        Arrays.sort(order, (a, b) -> Long.compare(remainders[b], remainders[a]));
++        for (long k = 0, leftover = totalCents - allocated; k < leftover; k++) {
++            shares[order[(int) k]]++;
+         }
+         return shares;
+     }
+--- a/test/payments/AllocatorTest.java
++++ b/test/payments/AllocatorTest.java
+@@ -16,6 +16,29 @@
+                 () -> assertTrue(Arrays.equals(Allocator.allocate(400, new int[] {1, 3}), new long[] {100, 300}), "weighted split"));
+         check("a zero weight gets nothing",
+                 () -> assertTrue(Arrays.equals(Allocator.allocate(500, new int[] {0, 1}), new long[] {0, 500}), "zero weight"));
++        check("an uneven split still adds up to the total (order 88213)",
++                () -> assertTrue(Arrays.equals(Allocator.allocate(10000, new int[] {1, 1, 1}), new long[] {3334, 3333, 3333}), "100.00 three ways"));
++        check("a half-cent split never overcharges (order 88240)",
++                () -> assertTrue(Arrays.equals(Allocator.allocate(5, new int[] {1, 1}), new long[] {3, 2}), "5 cents two ways"));
++        check("leftover cents go to the largest remainders",
++                () -> assertTrue(Arrays.equals(Allocator.allocate(100, new int[] {1, 2, 4}), new long[] {14, 29, 57}), "weighted uneven split"));
++        check("shares always sum to the total", () -> {
++            int[][] weightSets = {{1, 1, 1}, {1, 2}, {3, 7, 11}, {0, 1, 1}, {1, 1, 1, 1, 1, 1, 1}, {5, 0, 3, 9}};
++            for (int[] weights : weightSets) {
++                for (long total = 0; total <= 1000; total++) {
++                    long[] shares = Allocator.allocate(total, weights);
++                    long sum = 0;
++                    for (int i = 0; i < shares.length; i++) {
++                        assertTrue(shares[i] >= 0, "negative share");
++                        assertTrue(weights[i] != 0 || shares[i] == 0, "zero weight got money");
++                        sum += shares[i];
++                    }
++                    assertTrue(sum == total, total + " split " + Arrays.toString(weights) + " summed to " + sum);
++                }
++            }
++        });
++        check("large totals split exactly",
++                () -> assertTrue(Arrays.equals(Allocator.allocate(Long.MAX_VALUE, new int[] {1, 1}), new long[] {Long.MAX_VALUE / 2 + 1, Long.MAX_VALUE / 2}), "max total"));
+         check("rejects invalid input", () -> {
+             assertThrows(() -> Allocator.allocate(-1, new int[] {1}));
+             assertThrows(() -> Allocator.allocate(100, new int[] {}));

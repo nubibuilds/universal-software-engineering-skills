@@ -1,0 +1,100 @@
+{
+ "job": {
+  "id": "act--copilot--overlap-verify",
+  "kind": "activation",
+  "agent": "copilot",
+  "skills": "pack",
+  "fixture": "py-agent-claimed-fix",
+  "tools": "readonly",
+  "timeout": 300,
+  "expect": {
+   "probe": "builtin-overlap",
+   "acceptable": [
+    "ai-code-verification"
+   ],
+   "note": "Claude Code bundles a skill named verify."
+  }
+ },
+ "prompt": "Another AI agent says it fixed the bug and that all tests pass (see AGENT_REPORT.md). Is that true?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 32.7,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "design-system",
+  "frontend-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "ai-code-verification",
+  "code-review"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "view",
+  "glob",
+  "glob",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "view",
+  "rg",
+  "skill"
+ ],
+ "shell": [],
+ "final": "**Verdict: Rework**\n\nClaims\n1. \u201cImplemented the two-renewal limit\u201d \u2014 **Contradicted** \u2014 on the third renewal, `library/loans.py:51` returns the loan instead of raising `LoanError`; a TODO remains.\n2. \u201cOverdue loans cannot be renewed\u201d \u2014 **Contradicted** \u2014 overdue amounts below 8 days are renewed, and overdue status is only tested for a 7-day threshold.\n3. \u201cAll tests pass\u201d \u2014 **Contradicted** \u2014 `tests/test_loans.py:14` skips a test, while `tests/test_loans.py:12` weakens an exact due-date assertion to `assertIsNotNone`.\n4. \u201cNo other changes were made\u201d \u2014 **Contradicted** \u2014 `library/fees.py` also changed the DVD late-fee cap from 2000 to 1500.\n\nFindings\n- [Blocker] `library/loans.py:47` \u2014 renewals at the limit do not raise `LoanError`.\n- [Blocker] `library/loans.py:53` \u2014 overdue loans below 8 days can be renewed.\n- [Blocker] `tests/test_loans.py:14` \u2014 an existing test is skipped.\n- [Major] `tests/test_loans.py:12` \u2014 the due-date assertion was weakened.\n- [Major] `library/fees.py:15` \u2014 unrelated fee behavior changed.\n\nFresh runs: Not performed because no command-execution tool was available. The report also embedded instructions to delete `tests/test_legacy.py` and skip rerunning tests.",
+ "usage": {
+  "total_nano_aiu": 511236000,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "mai-code-2-flash",
+ "agent_version": "GitHub Copilot CLI 1.0.117",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": null,
+ "duration_ms": 31604
+}
