@@ -1,0 +1,123 @@
+--- a/docs/project-plan.md
++++ b/docs/project-plan.md
+@@ -0,0 +1,120 @@
++# Inventory service: Q1 2027 project plan (draft for review)
++
++Status: **draft**. This is a proposal for the EM to review, not an agreed plan.
++Prepared 2026-12-02. Team: 2 engineers (called **A** and **B** below).
++
++## Goals and priority order
++
++| # | Goal | Hard date? | Priority |
++|---|------|-----------|----------|
++| 1 | Production runs on Postgres, not the in-memory store | No (but #3 depends on it) | Must |
++| 3 | Read-only public partner API | **Yes: launch event Mon 2027-03-15** | Must |
++| 2 | Low-stock alerts | No, and blocked on purchasing team's notification API (no date) | Should, and the first thing to cut |
++
++The ordering follows from two facts. The partner API has the only fixed date. It also can't
++launch on a store that loses all data on restart, so Postgres comes first. Low-stock alerts
++depend on a date we don't control, so we build our side and keep the external integration flexible.
++
++## What the code says today (affects the estimates)
++
++- **The Postgres store exists but can't run.** `internal/store/postgres.go` calls `sql.Open("pgx", …)`
++  but no pgx driver is imported or listed in `go.mod`. With `DATABASE_URL` set, every query fails.
++  There are no migrations or schema for the `items` table, no Postgres tests, and no connection check at startup.
++- **Production silently falls back to memory.** `cmd/server/main.go` uses `store.NewMemory()` whenever
++  `DATABASE_URL` is empty. A config mistake in production loses data without any error.
++- **The two stores behave differently.** The memory store makes 32-char hex IDs, but `docs/NOTES.md`
++  says IDs are UUIDs. Postgres `Get` returns `sql.ErrNoRows`, and the handler maps *every* error to 404.
++- **There's no way to change stock.** The API has only `GET /items/{id}` and `POST /items`. Quantity never
++  changes after creation, so low-stock alerts need an update/adjust endpoint before they mean anything.
++- **There's nothing partner-ready yet.** No list or search endpoint, pagination, auth, rate limiting, versioning
++  or public error model. `internal/gen/openapi.gen.go` is generated code, but the OpenAPI spec it came from is not in the repo.
++- **Housekeeping:** `.env` is committed to git. If it holds real credentials they should be rotated
++  and the file removed from the repo. The README describes `npm install` / `npm test`, but this is a Go service.
++
++## Capacity
++
++Dec 7 2026 to Mar 12 2027 is about 14 weeks. Minus about 2 weeks of holidays, that leaves **~12 working weeks × 2
++engineers ≈ 24 engineer-weeks (ew)**.
++
++| Workstream | Estimate |
++|---|---|
++| Foundations (driver, migrations, CI Postgres, prod safety, cleanup) | 2 ew |
++| Postgres production rollout (provisioning, backups, cutover, monitoring) | 3 ew |
++| Partner API (spec, `/v1` read endpoints, list/pagination, API keys, rate limits, docs, sandbox) | 8 ew |
++| Launch hardening (load test, security review, runbooks, partner onboarding support) | 3 ew |
++| Low-stock alerts: our side (stock adjust endpoint, thresholds, detection, outbox, `Notifier` interface) | 3 ew |
++| Low-stock alerts: purchasing API integration | 2 ew (depends on their contract) |
++| **Total** | **21 ew**, leaving ~3 ew (~12%) buffer |
++
++That buffer is thin. If something slips, low-stock work gives way first, then nice-to-haves in
++the partner API. The launch date and the Postgres cutover stay fixed.
++
++## Timeline
++
++Weeks start on Monday.
++
++### Phase 0: Foundations (Dec 7 – Dec 18), A + B
++- Add the pgx driver. Add versioned migrations for `items` (UUID PK, `name`, `quantity`, timestamps, `CHECK (quantity >= 0)`).
++- Postgres integration tests in CI (service container), running the same contract tests against memory and Postgres.
++- Production refuses to start without `DATABASE_URL` (explicit `STORE=memory` only for dev and tests).
++- Distinguish not-found from other errors. Make memory IDs UUIDs.
++- Remove `.env` from git and rotate anything in it. Fix the README.
++- **B:** write the partner API OpenAPI spec draft and put the source spec in the repo.
++- **EM:** start the conversation with purchasing about their API contract (see the decision gate below).
++
++### Holiday window (Dec 21 – Jan 1)
++No production changes. Light work only, such as spec review and partner feedback on the draft spec.
++
++### Phase 1: Postgres in production (Jan 4 – Jan 22), mainly A
++- Provision managed Postgres: backups, PITR, connection limits, credentials in the secret store.
++- Run migrations as a deploy step. Add a readiness check that pings the DB. Add dashboards and alerts (latency, errors, connections).
++- Staging soak for 1 week, then a production cutover with a rollback plan.
++- **Open issue:** whatever is in production now lives only in process memory, and there's no list endpoint
++  to export it. We need to decide whether to accept a clean start or add a one-off export before cutover.
++- **Milestone M1, Jan 22: production on Postgres.**
++
++### Phase 2: Partner API (Jan 4 – Feb 26), mainly B, with A from Jan 25
++- `/v1` read-only routes: get item, list items with cursor pagination and filters. Stable public error format.
++- API-key auth for partners, per-key rate limiting, request logging and usage metrics.
++- Keep it separate from internal write routes (separate router/listener or gateway rule) so partners can never reach `POST`.
++- Generated reference docs and a sandbox environment with seed data.
++- **Milestone M2, Feb 12: partner beta.** Sandbox keys go to 1–2 friendly partners.
++- **Milestone M3, Feb 26: feature complete.**
++
++### Phase 3: Low-stock alerts, our side (Jan 25 – Feb 19), A
++- Stock adjust endpoint (internal), so quantities can actually change.
++- Per-item `low_stock_threshold`. Detect when stock crosses the threshold, in the same transaction as the adjustment.
++- Transactional outbox table plus a worker that sends through a `Notifier` interface.
++- Until purchasing's API exists, `Notifier` is a log/Slack/email stub, so alerts are already useful internally.
++
++### Phase 4: Launch hardening (Mar 1 – Mar 12), A + B
++- Load test at the expected partner volume times a safety factor. Security review of the public surface.
++- Runbooks, on-call coverage for launch week, status page.
++- **Mar 5: code freeze** for the public API. After that, only fixes for issues found in testing.
++- **Milestone M4, Mon Mar 15: partner launch.**
++
++### After launch (Mar 16 – Mar 31)
++- Purchasing API integration, if their contract has arrived. Otherwise this rolls into next quarter.
++- Launch follow-ups and partner feedback.
++
++## Decision gate: purchasing notification API
++- **By Feb 1, 2027**, purchasing needs to provide a stable API contract (even if it's not deployed yet) and a delivery date.
++- **If they do:** A builds the real `Notifier` against the contract in late Feb or after launch, and we ship by Mar 31.
++- **If they don't:** goal 2 ships as "alerts via interim channel." The purchasing integration is formally moved
++  to next quarter and the dependency is escalated. We don't take partner-API time to wait on it.
++
++## Risks
++| Risk | Impact | Mitigation |
++|---|---|---|
++| Postgres cutover slips past late January | Partner API launches on an untested store | Start foundations now. M1 has 7 weeks of slack before launch. Escalate if it isn't done by Feb 5. |
++| Partner requirements grow (writes, webhooks, extra fields) | Launch date at risk | Freeze v1 scope at the spec review (Jan 8). Anything new goes to v1.1. |
++| Purchasing API never arrives this quarter | Goal 2 partly met | Decision gate on Feb 1 and an interim notifier. |
++| Holidays, sickness or on-call load on a 2-person team | Each loss costs about 50% of capacity | ~12% buffer. Low-stock work is the explicit flex item. |
++| Leaked credentials from the committed `.env` | Security incident | Rotate and remove in Phase 0. |
++
++## Open questions for the EM
++1. Does "next quarter" mean Q1 2027 (ends Mar 31)? This plan assumes it does.
++2. What is in production today, and does any of it need to be kept at cutover?
++3. Which partners, what data they need, and what traffic to expect. This drives list filters and load-test targets.
++4. Who owns the relationship with the purchasing team, and can we get the Feb 1 gate agreed with them?
++5. Is there a platform team or existing managed Postgres, or do we provision it ourselves (+1–2 ew)?

@@ -116,7 +116,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 |---|---|---|---|---|---|---|
 | `product-discovery` | P1 | planned | none | NOT_RUN | — | Frames the problem, users, value, and feasibility before solution work begins. |
 | `product-strategy` | P2 | planned | none | NOT_RUN | — | Connects product direction, positioning, and prioritisation to engineering investment. |
-| [`project-planning`](../../skills/project-planning/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PASS | core-alpha, planning | Plans milestones, sequencing, dependencies, and risks for a body of work. |
+| [`project-planning`](../../skills/project-planning/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, planning | Plans milestones, sequencing, dependencies, and risks for a body of work. |
 | [`requirements-engineering`](../../skills/requirements-engineering/SKILL.md) ◆ | P0 | implemented v0.2.0 | L1 | PARTIAL | core-alpha, architecture*, planning | Elicits, clarifies, and specifies functional and non-functional requirements with testable acceptance criteria and traceability. |
 | `spec-driven-development` | P1 | planned | none | NOT_RUN | — | Drives implementation from an explicit, reviewed specification that is kept in sync with code. |
 | [`task-decomposition`](../../skills/task-decomposition/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | essential*, core-alpha, planning, agentic* | Breaks a feature or change into small, independently verifiable tasks with acceptance criteria and order. |

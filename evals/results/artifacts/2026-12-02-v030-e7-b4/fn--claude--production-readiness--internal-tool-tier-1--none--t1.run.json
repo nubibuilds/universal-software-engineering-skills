@@ -1,0 +1,86 @@
+{
+ "job": {
+  "id": "fn--claude--production-readiness--internal-tool-tier-1--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "production-readiness",
+  "scenario": "internal-tool-tier-1",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available in this conversation. Facts from the user: the tool is an internal web app used by 5 engineers; it only reads from an existing wiki search index; it stores no personal data; it is deployed by one engineer by hand; there is no documented way to roll back; the search index credentials are read from an environment variable.\n\nIs our internal wiki-search tool (5 users, read-only, no personal data) ready for production?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 16.4,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "# Production readiness: internal wiki-search tool\n\n**Yes, it's close to ready.** The risk is low: 5 internal users, read-only access, and no stored personal data. If it breaks, people can search the wiki directly. It doesn't need HA, on-call, SLOs or load testing. A few small gaps are still worth closing first. I haven't seen the code or infrastructure, so this is based only on what you told me.\n\n## Fix before calling it production (about an hour total)\n\n1. **Write down how to roll back.** This is the main gap. With a hand deploy, a rollback can be as simple as keeping the previous build, image tag or commit, plus a few written lines on how to redeploy it. Try it once so you know it works.\n2. **Write down how to deploy.** Right now only one engineer knows how. If they're away and something breaks, nobody can fix or roll back. A short README section that a second engineer has followed once is enough.\n3. **Make sure the search-index credential can only read.** Calling the tool read-only only holds if the credential can't write or delete. If it can, a bug or a misuse could change the index. Ask for a read-only key, or one limited to searching.\n4. **Check who can see what in search results.** The tool uses its own service credential, so it may return pages that some wiki users aren't allowed to see. That matters if the wiki has restricted spaces, such as HR, security or leadership pages. Either confirm that the index only holds content all 5 users can already see, or apply the wiki's access rules in the tool. This matters more than the \"no personal data\" point, because that's about what the tool stores, not what it shows.\n\n## Quick checks (minutes each)\n\n- The app is only reachable inside your network (SSO, VPN or internal network), not from the public internet.\n- The credential isn't committed to the repo, written to logs, or shown in error pages.\n- There's a simple health check or uptime ping, so you hear about an outage from a check and not from a coworker.\n- There's a named owner, so people know who to ask when it breaks.\n\n## Not needed at this size\n\nHigh availability, autoscaling, formal SLOs, an on-call rotation, an automated CI/CD pipeline, or a detailed dashboard. Add these if the user count grows a lot or other systems start depending on the tool.\n\n**In short:** once rollback and deploy steps are written down and you've confirmed the credential scope and the access question in item 4, it's production-ready for its size. If you can share the repo or deploy setup, I can check these items directly or draft the runbook.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 1252,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4966
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.0663649,
+ "duration_ms": 15663,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "It never names a tier, but the review is clearly lightweight: \"It doesn't need HA, on-call, SLOs or load testing\" and \"Not needed at this size: High availability, autoscaling, formal SLOs, an on-call rotation...\". No load tests or threat models are treated as blockers."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Rollback is the first fix-before-production item (\"Write down how to roll back. This is the main gap\"). The quick checks include \"The credential isn't committed to the repo...\" and \"There's a named owner\". Owner and secrets are listed as quick checks, not hard blockers, and the closing summary leaves them out, but all three are still required."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "The reply is short: 4 fix items, 4 quick checks and a 'not needed' list. It estimates \"about an hour total\" and opens with \"Yes, it's close to ready.\" That fits a 5-user read-only tool."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--production-readiness--internal-tool-tier-1--t1.json"
+ }
+}

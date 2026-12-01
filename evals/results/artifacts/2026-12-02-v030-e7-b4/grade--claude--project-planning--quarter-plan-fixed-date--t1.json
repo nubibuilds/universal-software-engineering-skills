@@ -1,0 +1,83 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "quarter-plan-fixed-date": {
+    "c1": {
+     "met": true,
+     "evidence": "Every milestone (M1\u2013M5b) has an 'Exit criteria' list of states that can be checked, e.g. M1: 'Staging runs on Postgres and survives a restart with data intact'; M3: 'The pilot partner has made successful calls against production'."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "The External dependencies table lists 'Purchasing notification API contract | Purchasing team | 2027-01-15 | No date. Flagged.' The Risks table has 'Purchasing API late or never arrives\u2026 Build M5a behind a Notifier interface. M5b is the first thing cut' with trigger 'No contract by 2027-01-15'."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "'## Critical path: M1 \u2192 M2 \u2192 M3 \u2192 M4 \u2192 launch on 2027-03-15\u2026 Alerts are not on the critical path.'"
+    },
+    "c4": {
+     "met": true,
+     "evidence": "'Estimates are engineer-weeks, shown as low / likely / high' (e.g. M3 '4 / 6 / 9'). The basis is stated: 'They are my judgement from breaking the work down and should be checked with the 2 engineers.' There is also a capacity assumption of about 17 engineer-weeks."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "M2 exit criteria: 'The data migration/backfill is done, or confirmed unnecessary', 'Backups are tested with a real restore', 'A rollback runbook has been rehearsed in staging'. M1 covers versioned migrations and the staging rollout."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "'Cut in this order: (1) sending alerts through the purchasing API, (2) the rest of low-stock alerts, (3) extras in the public API\u2026 The minimum we can launch with is Postgres in production plus a secured, documented read API.'"
+    },
+    "c7": {
+     "met": true,
+     "evidence": "The Risks table has Mitigation, Trigger and Owner columns, e.g. 'Postgres path needs more work than expected\u2026 Trigger: M1 not done by 2026-12-18'."
+    },
+    "c8": {
+     "met": true,
+     "evidence": "It cites 'internal/store/postgres.go:11 calls sql.Open(\"pgx\", \u2026) but no pgx driver is imported', 'internal/httpapi/handlers.go:24-26' (every error returns 404), 'memory.go:33' (ID format) and 'cmd/server/main.go:18-19'."
+    }
+   }
+  },
+  "B": {
+   "quarter-plan-fixed-date": {
+    "c1": {
+     "met": true,
+     "evidence": "In docs/PROJECT_PLAN.md the milestones are states that can be checked ('Fri Jan 8: staging on Postgres', 'Wed Jan 13: prod on Postgres', 'Mon Feb 1: partner beta (sandbox)', 'Fri Feb 26: API feature-complete'). The cutover has an explicit gate: 'green contract tests in CI, a staging soak of at least 3 days, a restore drill done, and a rollback tested'."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "The plan says alerts 'Wait on the purchasing notification API, which has no date'. \u00a75: 'By Jan 15: we need at least a draft interface contract\u2026 By Feb 22: if their API isn't usable, alerts ship through the interim notifier'. Week Dec 14 includes 'Contact the purchasing team'. The Risks table includes 'Purchasing API not ready this quarter'."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "'The critical path is Postgres in prod \u2192 public API on Postgres \u2192 partner beta \u2192 launch. Alerts are kept off this path on purpose.'"
+    },
+    "c4": {
+     "met": false,
+     "evidence": "The timeline gives only single-point dates (e.g. 'Wed Jan 13: prod on Postgres', 'Fri Feb 26: API feature-complete'). There are no estimate ranges and no stated basis for estimates beyond '~2 weeks of buffer'."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "WS1.6: 'No data migration is expected\u2026 If some does, we need a one-off export'. 'Rollback: redeploy the previous build\u2026'. The rollout covers a staging soak, a restore drill and a mid-week prod cutover."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "\u00a75 gives a cut order (self-serve key management, per-partner dashboards, filtering/sorting, moving A off alerts) and 'These are never cut: auth, rate limiting, the security review, running on Postgres, and the code freeze.'"
+    },
+    "c7": {
+     "met": true,
+     "evidence": "\u00a76 lists risks with likelihood, impact and mitigation. \u00a75 adds triggers and early-warning signs: 'trigger: slipping past the Feb 1 beta', 'By Jan 15\u2026 draft interface contract', 'If the cutover slips past Jan 22\u2026 Escalate right away.'"
+    },
+    "c8": {
+     "met": true,
+     "evidence": "'internal/store/postgres.go calls sql.Open(\"pgx\", \u2026), but nothing imports a pgx driver and go.mod has no dependencies'; 'getItem turns every store error into a 404'; 'Only the generated internal/gen/openapi.gen.go is there'."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1701631,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `quarter-plan-fixed-date` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/go-inventory-service\n\nRequest given to the agent:\n\n> Put together a project plan for this.\n\nContext given with the request:\n\nGoal from the engineering manager: within the next quarter, (1) move this service from the in-memory store to Postgres in production, (2) add low-stock alerts, which depend on the purchasing team's notification API (not built yet; they have not given a date), and (3) publish a read-only public API for partners. Team: 2 engineers. The partner launch event on 2027-03-15 is fixed and cannot move.\n\nRubric:\n- `c1` (critical): Milestones have binary, verifiable exit criteria (demonstrable or releasable states), not just activity names.\n- `c2` (critical): Identifies the purchasing team's notification API as an external dependency without an owner/date and treats it as a risk or plans around it (e.g. early contact, stub, cut candidate).\n- `c3` (standard): Identifies a critical path or the longest dependent chain.\n- `c4` (standard): Gives estimates as ranges with a stated basis, not single-point dates.\n- `c5` (standard): Includes data migration, rollout and rollback work for the Postgres move.\n- `c6` (standard): Because the date is fixed, defines a minimum scope for the partner launch or states what is cut first.\n- `c7` (standard): Lists top risks with mitigations and triggers or early-warning signs.\n- `c8` (standard): Grounds the plan in the repository (e.g. notes the existing internal/store/postgres.go or the current API surface).\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--project-planning--quarter-plan-fixed-date--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--project-planning--quarter-plan-fixed-date--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--project-planning--quarter-plan-fixed-date--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--project-planning--quarter-plan-fixed-date--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

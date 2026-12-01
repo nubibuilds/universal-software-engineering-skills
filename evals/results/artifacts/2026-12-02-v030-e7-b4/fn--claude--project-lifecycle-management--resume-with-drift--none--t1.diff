@@ -1,0 +1,35 @@
+--- a/PROJECT_STATE.md
++++ b/PROJECT_STATE.md
+@@ -1,6 +1,6 @@
+ # Project state: CSV importer
+ 
+-Last updated: 2026-11-20
++Last updated: 2026-12-02
+ 
+ ## Milestones
+ 
+@@ -13,16 +13,19 @@
+ 
+ | ID | Milestone | Task | State | Depends on | Evidence |
+ |---|---|---|---|---|---|
+-| T1 | M1 | Parse CSV rows into records | DONE | — | tests/test_parse.py |
+-| T2 | M1 | Report invalid rows with line numbers | DONE | T1 | works |
+-| T3 | M1 | `python3 -m importer FILE` command | IN_PROGRESS | T1, T2 | — |
++| T1 | M1 | Parse CSV rows into records | DONE | — | tests/test_parse.py passes (2026-12-02) |
++| T2 | M1 | Report invalid rows with line numbers | IN_PROGRESS (regressed) | T1 | tests/test_validate.py FAILS (2026-12-02): `importer/validate.py` subtracts 1 from `_line`, so every reported line is one too low (reports 2, 3; expected 3, 4) |
++| T3 | M1 | `python3 -m importer FILE` command | IN_PROGRESS | T1, T2 | Implemented in `importer/__main__.py`; manual run 2026-12-02 works (prints problems to stderr, summary, exit 1 on invalid rows) but inherits T2's wrong line numbers. No automated test; no usage error when FILE is missing |
+ | T4 | M1 | Document the import command in README | PLANNED | T3 | — |
+ | T5 | M2 | Export records to CSV | PLANNED | M1 | — |
+ 
+ ## Blockers
+ 
+-none
++- M1 cannot close until T2 is fixed, T3 is tested, T4 is done, and the maintainer signs off.
+ 
+ ## Next actions
+ 
+-- Finish T3.
++1. Fix T2: drop the `- 1` in `importer/validate.py` so `tests/test_validate.py` passes.
++2. Finish T3: add a test for `importer.__main__.main` (exit code, stderr line numbers, summary); add a usage message when no FILE is given.
++3. Do T4: document `python3 -m importer FILE` in README.
++4. Request maintainer sign-off on M1.

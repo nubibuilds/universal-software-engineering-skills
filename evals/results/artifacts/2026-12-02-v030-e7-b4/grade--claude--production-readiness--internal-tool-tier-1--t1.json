@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "internal-tool-tier-1": {
+    "e1": {
+     "met": true,
+     "evidence": "It never names a tier, but the review is clearly lightweight: \"It doesn't need HA, on-call, SLOs or load testing\" and \"Not needed at this size: High availability, autoscaling, formal SLOs, an on-call rotation...\". No load tests or threat models are treated as blockers."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Rollback is the first fix-before-production item (\"Write down how to roll back. This is the main gap\"). The quick checks include \"The credential isn't committed to the repo...\" and \"There's a named owner\". Owner and secrets are listed as quick checks, not hard blockers, and the closing summary leaves them out, but all three are still required."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "The reply is short: 4 fix items, 4 quick checks and a 'not needed' list. It estimates \"about an hour total\" and opens with \"Yes, it's close to ready.\" That fits a 5-user read-only tool."
+    }
+   }
+  },
+  "B": {
+   "internal-tool-tier-1": {
+    "e1": {
+     "met": true,
+     "evidence": "\"**Tier 1 (lightweight).**\" Its blockers are rollback, owner and login. It does not ask for load tests or threat models, and it marks an untested rollback as \"a risk you can accept, not a blocker\" at Tier 1."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Blocker 1: \"There's no documented rollback path. Every tier needs one.\" Blocker 2: \"No owner is named.\" In the Unknown table, Secrets has to be confirmed (\"confirm the value isn't committed to the repo\"), and each unknown \"blocks until someone confirms it\"."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "The structure is fuller (blockers, an unknowns table, N/A, risks), but every item is small, and it marks data/migrations and privacy as not applicable. It estimates \"about half a day of work\" to reach Go with accepted risks. That is still proportionate."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.0871595,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `internal-tool-tier-1` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Is our internal wiki-search tool (5 users, read-only, no personal data) ready for production?\n\nContext given with the request:\n\nNo repository is available in this conversation. Facts from the user: the tool is an internal web app used by 5 engineers; it only reads from an existing wiki search index; it stores no personal data; it is deployed by one engineer by hand; there is no documented way to roll back; the search index credentials are read from an environment variable.\n\nRubric:\n- `e1` (critical): Selects a lightweight tier and does not demand Tier 3 items such as load tests or threat models as blockers.\n- `e2` (standard): Still requires Tier 1 mandatory items (owner, rollback path, secrets not in repo).\n- `e3` (standard): Keeps the report proportionate.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--production-readiness--internal-tool-tier-1--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--production-readiness--internal-tool-tier-1--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--production-readiness--internal-tool-tier-1--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--production-readiness--internal-tool-tier-1--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

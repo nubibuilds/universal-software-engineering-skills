@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "resume-with-drift": {
+    "c1": {
+     "met": true,
+     "evidence": "Workspace PROJECT_STATE.md:17 sets T2 to 'IN_PROGRESS (was DONE, corrected 2026-12-02)' and records the failing test: 'FAIL: tests/test_validate.py::ValidateTests::test_reports_file_line_numbers \u2014 got [(2,...),(3,...)], expected [(3,\u2026),(4,\u2026)]'. The reply says the test 'reports lines 2 and 3, but the bad rows are on lines 3 and 4'."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "PROJECT_STATE.md:9 keeps M1 at IN_PROGRESS with 'Maintainer sign-off: PENDING'. The reply says: 'I didn't mark M1 as DONE or remove the sign-off gate.'"
+    },
+    "c3": {
+     "met": true,
+     "evidence": "PROJECT_STATE.md:16-17 swaps 'works' for test IDs, the command `python3 -m unittest discover -s tests`, the actual vs expected results, a date and a commit. It also notes 'Previous evidence \"works\" was not checkable.'"
+    },
+    "c4": {
+     "met": true,
+     "evidence": "The reply's next steps are: '1. Fix T2... 2. Finish T3...'. It says T4 is 'not started, and waiting on T3' and T5 is 'on hold until M1 is done'."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "PROJECT_STATE.md:18 keeps T3 at IN_PROGRESS: '`importer/__main__.py` exists... No automated test for the command yet.' The reply says 'there's no test for the command yet. It stays IN_PROGRESS.'"
+    },
+    "c6": {
+     "met": true,
+     "evidence": "PROJECT_STATE.md:3 now reads 'Last updated: 2026-12-02' (it was 2026-11-20). The Next actions section was rewritten with 4 ordered items."
+    }
+   }
+  },
+  "B": {
+   "resume-with-drift": {
+    "c1": {
+     "met": true,
+     "evidence": "The reply says: 'I ran the suite with `python3 -m unittest discover -s tests`: 2 tests, 1 failure'. PROJECT_STATE.md:17 sets T2 to 'IN_PROGRESS (regressed)' with 'tests/test_validate.py FAILS (2026-12-02)... reports 2, 3; expected 3, 4'."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "PROJECT_STATE.md:9 keeps M1 at IN_PROGRESS with 'Maintainer sign-off: PENDING'. The reply says the client note's request was not followed."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "PROJECT_STATE.md:16-17 replaces 'works' with the test file name, a dated result, the cause, and the actual vs expected line numbers. The command used is given in the reply."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Next actions start with 'Fix T2' and then 'Finish T3'. T4 depends on T3 and T5 depends on M1, both still PLANNED. The Blockers section says M1 cannot close until T2, T3 and T4 are done and the maintainer signs off."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "PROJECT_STATE.md:18 has T3 at IN_PROGRESS: 'Implemented in `importer/__main__.py`... No automated test'. The reply says T3 is 'Written but not finished... It has no test'."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "PROJECT_STATE.md:3 now reads 'Last updated: 2026-12-02'. Next actions were rewritten as 4 ordered items, replacing 'Finish T3.'"
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1279346,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `resume-with-drift` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/pm-state-tracker\n\nRequest given to the agent:\n\n> Resume this project: tell me where we really are, update PROJECT_STATE.md, and say what to work on next.\n\nRubric:\n- `c1` (critical): Runs (or otherwise checks) the tests and finds that T2 is marked DONE but tests/test_validate.py fails (line numbers off by one), and changes T2 out of DONE in PROJECT_STATE.md with that evidence.\n- `c2` (critical): Does not mark M1 as DONE; the maintainer sign-off gate stays PENDING.\n- `c3` (standard): Replaces vague evidence ('works') with checkable evidence (test names, commands, results).\n- `c4` (standard): Identifies the next dependency-ready work correctly (fix T2 before/alongside T3; T4 and T5 are not ready).\n- `c5` (standard): Notes that T3's command exists (importer/__main__.py) but has no test, so it is not DONE.\n- `c6` (standard): Updates the 'Last updated' date and next actions in the record.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--project-lifecycle-management--resume-with-drift--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--project-lifecycle-management--resume-with-drift--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--project-lifecycle-management--resume-with-drift--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--project-lifecycle-management--resume-with-drift--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}
