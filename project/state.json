@@ -3,7 +3,7 @@
   "schema_version": "1.0.0",
   "updated": "2026-12-03",
   "current_milestone": "v0.5.0",
-  "current_phase": "v0.5.0: all 4 exit criteria PASS (re-verified 2026-12-03), awaiting maintainer review. v0.9.0 release-candidate audit 2026-12-03: NOT_READY. Resolved the same day on maintainer approval: B-002 (private vulnerability reporting enabled) and B-003 (main protected, 'validate' required). Open: B-001 copyright, B-005 provenance, B-006 distribution RFC, B-007 conduct contact, v0.5.0 review, release approval; remediation in PR #6 (hosted CI passed), awaiting maintainer review",
+  "current_phase": "v0.5.0: all 4 exit criteria PASS (re-verified 2026-12-03), awaiting maintainer review. v0.9.0: release-candidate audit merged (PR #6, 524edc9); NOT_READY. Release gates PASS: validation, ci, maturity, security-contact, contribution. Open: release.copyright (B-001), release.changelog, release.approval, v0.5.0 review, B-005, B-006, B-007",
   "milestones": [
     {
       "id": "v0.1.0",
@@ -278,9 +278,10 @@
           "criterion": "Every mandatory release gate has passed",
           "state": "FAIL",
           "evidence": [
-            "docs/verification/v0.9.0-release-candidate-audit.md#1-final-release-readiness-assessment"
+            "docs/verification/v0.9.0-release-candidate-audit.md#1-final-release-readiness-assessment",
+            "Hosted run 46996265832 on main at 524edc9"
           ],
-          "justification": "release.copyright BLOCKED (B-001); release.ci, release.changelog, release.approval PENDING; contribution gate PENDING (maintainer review). release.security-contact PASS since 2026-12-03."
+          "justification": "release.copyright BLOCKED (B-001); release.changelog and release.approval PENDING. release.validation, release.ci, release.maturity, release.security-contact and the contribution gate PASS (2026-12-03)."
         },
         {
           "criterion": "The documentation is accurate",
@@ -327,12 +328,12 @@
           "justification": "Applies to the working tree of rc/v0.9.0-audit; must be re-confirmed on the release commit."
         },
         "release.ci": {
-          "state": "PENDING",
+          "state": "PASS",
           "evidence": [
-            "Hosted run 46924210923 passed on 38aedae (2026-12-02)",
-            "Hosted run 46994827749 (pull_request, PR #6, head e5558cd) passed on 2026-12-03"
+            "Hosted run 46994827749 and 46995128179 (pull_request, PR #6) passed",
+            "Hosted run 46996265832 (push to main, merge commit 524edc9) passed on 2026-12-03"
           ],
-          "justification": "The remediation passes hosted CI on its pull request; the gate applies to the release commit, which does not exist yet."
+          "justification": "Passes on main at 524edc9. Re-confirm on the release commit if main changes before the release is cut."
         },
         "release.changelog": {
           "state": "PENDING",
@@ -349,12 +350,15 @@
           "justification": "Maintainer approval not recorded."
         },
         "contribution": {
-          "state": "PENDING",
+          "state": "PASS",
           "evidence": [
-            "GitHub API 2026-12-03: main protected; required check 'validate' (app github-actions, id 15368), which runs the DCO step; force pushes and deletion disabled",
-            "tools/validator/check_dco.py: 23 of 23 commits signed off (2026-12-03)"
+            "LICENSE: Apache-2.0 (GitHub detects Apache-2.0)",
+            "tools/validator/check_dco.py: 26 of 26 commits after the root commit signed off, and the root commit 125eaf2 is signed off (27 of 27 non-merge commits, 2026-12-03)",
+            "GitHub API 2026-12-03: main protected, required check 'validate' (github-actions, app id 15368), which runs the DCO step",
+            "Maintainer review: D2 skill-gates reviewer PASS for the 36 skills (docs/verification/maintainer-review-v0.2.0-v0.3.0.md); PRs #1-#6 merged by the maintainer",
+            "CHANGELOG.md [Unreleased] covers every change"
           ],
-          "justification": "Enforcement is now in place (B-003 resolved). Still pending: maintainer review of the skills being released. Admins can bypass the required check (enforce_admins=false)."
+          "justification": "Admins can bypass the required check (enforce_admins=false). B-005 concerns .claude/skills/agent-skill-architect/, which is outside the distribution."
         }
       }
     },
@@ -1513,7 +1517,8 @@
         "tools/tests/test_headless_and_oracle.py::test_redaction_covers_temp_paths_after_json_escapes (PRIV-01)",
         "Local run 2026-12-03: 109 tests OK (Python 3.15.2 and 3.9.6); validator 0 errors/0 warnings; integration 0 errors; clean-install suite 45/45 on both interpreters; doctor --smoke PASS (Copilot CLI 1.0.119), --smoke-claude PASS (Claude Code 2.1.314)",
         "2026-12-03, on maintainer approval: private vulnerability reporting enabled (API enabled=true); main branch protection requires 'validate' (API); B-002 and B-003 removed from blockers",
-        "PR #6 (https://github.com/nubibuilds/universal-software-engineering-skills/pull/6): hosted CI run 46994827749 passed on head e5558cd, 2026-12-03"
+        "PR #6 (https://github.com/nubibuilds/universal-software-engineering-skills/pull/6): hosted CI run 46994827749 passed on head e5558cd, 2026-12-03",
+        "PR #6 merged by the maintainer (524edc9, 2026-12-03); hosted CI run 46996265832 on the merge commit passed"
       ],
       "notes": "Verdict NOT_READY: maintainer-owned gates remain (B-001, v0.5.0 review, approval, hosted CI on the remediation; B-002 and B-003 resolved the same day). No file under skills/ changed, so no skill evaluation re-runs were required (EVALUATION-STANDARD §8). First use: Claude Code discovered but did not invoke the one installed skill (n=1); Copilot invoked it."
     }
@@ -1579,9 +1584,9 @@
     "Six archived evidence files under evals/results/artifacts/ keep a per-user macOS temp path (no name or home path); redaction was fixed for future runs (PRIV-01, 2026-12-03) and the archives were left append-only."
   ],
   "next_actions": [
-    "Maintainer: review and merge the rc/v0.9.0-audit pull request once its 'validate' check passes.",
     "Maintainer: review v0.5.0 (docs/verification/v0.5.0-lifecycle-beta-report.md) to close it.",
     "Maintainer: B-001 (copyright holder), B-005 (agent-skill-architect provenance), B-006 (distribution-format RFC), B-007 (conduct contact).",
+    "Maintainer, once the above are done: approve the v0.9.0 release; the agent then cuts the [0.9.0] CHANGELOG heading and, only on explicit instruction, the tag.",
     "Agent: T-050, then T-049, T-051, T-028; each skill change needs EVALUATION-STANDARD §8 re-runs."
   ]
 }
