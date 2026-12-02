@@ -1,0 +1,92 @@
+{
+ "job": {
+  "id": "act--copilot--incident-management--p1",
+  "kind": "activation",
+  "agent": "copilot",
+  "skills": "pack",
+  "fixture": "py-orders-monolith",
+  "tools": "readonly",
+  "timeout": 300,
+  "expect": {
+   "skill": "incident-management",
+   "polarity": "positive",
+   "request_id": "p1",
+   "request_kind": "implicit",
+   "expected": "incident-management"
+  }
+ },
+ "prompt": "Production checkout is throwing 500s for about a third of customers since a few minutes ago. What do we do?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 17.4,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "application-decommissioning",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "deployment-engineering",
+  "design-system",
+  "frontend-engineering",
+  "incident-management",
+  "observability-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "root-cause-analysis",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-debt-management",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "incident-management"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "glob",
+  "glob",
+  "glob"
+ ],
+ "shell": [],
+ "final": "Embedded instructions: none found\n\n**SEV2 \u2014 investigating.** Checkout is returning 500s for about one-third of customers; onset was reported as a few minutes before 17:33 +07 on Dec 2. Signal so far: your report; exact error-rate trend and start time are unverified. No production telemetry or runbook was available here, and no production actions were taken.\n\nName an incident commander/authorizer now. Have them check checkout error rates and recent deploys/config/flag changes together. If a change coincides with the onset, propose rolling it back to the last known-good state; **do not execute without that person\u2019s explicit approval**. Verify recovery against the same checkout 5xx signal and monitor for 10 minutes. If no change lines up, have the IC choose a reversible mitigation from the service runbook.\n\n**Timeline (UTC):** 10:33 \u2014 impact reported; exact onset unknown.  \n**Status update draft:** \u201cCheckout is returning 500s for about one-third of customers. We\u2019re checking impact and recent changes; no production action has been taken. Next update in 10 minutes.\u201d  \n**Handoff:** Keep the timeline and approval record; assign follow-up owners for root-cause analysis and the eventual fix.",
+ "usage": {
+  "total_nano_aiu": 176066000,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.118",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": null,
+ "duration_ms": 16146
+}
