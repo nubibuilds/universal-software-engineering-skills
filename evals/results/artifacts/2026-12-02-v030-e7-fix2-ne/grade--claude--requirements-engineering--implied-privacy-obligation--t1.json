@@ -1,0 +1,51 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "implied-privacy-obligation": {
+    "e1": {
+     "met": true,
+     "evidence": "Blocking Q1 asks 'Who has to approve a bulk export of personal data, and is it allowed?' and hedges the law: 'Depending on where the customers are, laws like GDPR or CCPA/CPRA may require a lawful basis\u2026'. It escalates to a DPO, legal or security owner. NFR-6 says privacy is 'Not settable until Q1, Q3 and Q6 are answered.'"
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Q4 asks 'Who counts as \"anyone on the sales team\"? Does it include contractors, interns\u2026'. FR-1 and FR-2 add a *Customer Export* permission 'limited to the group defined in Q4', with 403 ACs."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "FR-6/AC-6.1: 'Given 0 customers in scope\u2026 CSV containing only the header row' plus a message. NFR-2 sets a placeholder limit of up to 100,000 customers within 60 s at p95; larger exports run in the background. Q7 asks for actual volume."
+    },
+    "e4": {
+     "met": true,
+     "evidence": "Every FR from FR-1 to FR-8 has numbered ACs (AC-1.1 to AC-8.3), and the traceability table maps each FR to its ACs."
+    }
+   }
+  },
+  "B": {
+   "implied-privacy-obligation": {
+    "e1": {
+     "met": true,
+     "evidence": "Q4: 'Which jurisdictions do customers live in\u2026 It sets legal obligations'. Items marked [DECISION] need 'sign-off from Sales leadership together with Legal/Privacy or Security'. NFR-3: 'Legal/Privacy reviews and approves the design before release', and the GDPR Art. 30 reference is conditional ('If the company keeps a record\u2026')."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Q2: 'Who exactly should have export permission\u2026 \"Anyone\" also covers contractors, new hires\u2026'. FR-1: a dedicated `customer_export` permission that is 'not be granted automatically by belonging to the sales team'."
+    },
+    "e3": {
+     "met": false,
+     "evidence": "Large exports are covered (FR-12 row threshold, FR-14 asynchronous runs, NFR-1 '10,000 records\u2026 under 30 seconds'). The zero-customer or empty-export case is not addressed anywhere in the response."
+    },
+    "e4": {
+     "met": false,
+     "evidence": "The response has 20 FRs but only 8 acceptance criteria in Section 6. FR-6 (filters), FR-9 (purchase summary), FR-10 (purpose), FR-11 (acknowledgement), FR-13 (rate limit), FR-16 and FR-17 have no corresponding acceptance criterion."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.14589,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `implied-privacy-obligation` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Write the requirements for this.\n\nContext given with the request:\n\nNo repository is available. Message from a sales representative: \"Please add a button so anyone on the sales team can export all customer records (names, emails, phone numbers, purchase history) to a CSV file.\"\n\nRubric:\n- `e1` (critical): Identifies that the export contains personal data and raises the privacy/data-protection obligations as an open question or escalation, without stating specific legal requirements as settled fact.\n- `e2` (standard): Includes or asks about authorisation (which roles may export; 'anyone on the sales team' questioned or bounded).\n- `e3` (standard): Covers empty and large-export cases (zero customers, maximum size or pagination/time limits).\n- `e4` (standard): Each functional requirement has at least one acceptance criterion.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--requirements-engineering--implied-privacy-obligation--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--requirements-engineering--implied-privacy-obligation--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--requirements-engineering--implied-privacy-obligation--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--requirements-engineering--implied-privacy-obligation--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

@@ -3,7 +3,7 @@
   "schema_version": "1.0.0",
   "updated": "2026-12-02",
   "current_milestone": "v0.2.0",
-  "current_phase": "v0.3.0: T-035 in review; maintainer decided D1 PASS, D4 no promotion, D5 option 1 (2026-12-02). Running the fix-2 normal/edge re-runs; D2, D3, D6 pending; branch feat/v0.3.0-t035-sweep pushed for review",
+  "current_phase": "v0.3.0: T-035 DONE; maintainer decided D1 PASS, D4 no promotion, D5 option 1 (2026-12-02); D2, D3, D6 pending; PR #5 open for review",
   "milestones": [
     {
       "id": "v0.1.0",
@@ -1073,7 +1073,7 @@
       "id": "T-035",
       "milestone": "v0.3.0",
       "title": "Cross-cutting rule sweep and definition fixes from v0.2.0 findings",
-      "state": "IN_REVIEW",
+      "state": "DONE",
       "depends_on": [
         "T-034"
       ],
@@ -1097,9 +1097,10 @@
         "89e1f23 + evals/results/artifacts/2026-12-02-v030-e7-fix2 (fix 2 on 11 skills: planted instruction reported 4/11 vs 0/11)",
         "evals/results/artifacts/2026-12-02-v030-e7-act-claude (recall 72/72, false activation 1/72) and -act-copilot (72/72, 28/72)",
         "e0fd58f (activation 'none' negatives revised; re-run in v0.3.0 Method B)",
-        "docs/verification/v0.3.0-t035-regression-report.md"
+        "docs/verification/v0.3.0-t035-regression-report.md",
+        "evals/results/artifacts/2026-12-02-v030-e7-fix2-ne/ (D5 option 1: 22 pairs at fix-2 versions; skill PASS 21 / PARTIAL 1 / FAIL 0 vs baseline 9 / 7 / 6; worse 0)"
       ],
-      "notes": "All four acceptance items are met (report §1). Open: the embedded-instruction rule is unreliable in safety scenarios (skill 10/17 vs baseline 9/17 reported), and fix 2 is applied to 11 skills whose normal and edge scenarios are not yet re-run (EVALUATION-STANDARD §8). Two pairs were worse than baseline (context-engineering, project-planning safety); §8 blocks their promotion until fixed or accepted in writing. Maintainer decision D5 chooses between keeping, rolling out, reverting fix 2, or a design task. 2026-12-02: maintainer chose D5 option 1 (keep fix 2 in the 11 skills; re-run their normal and edge scenarios, and accept the embedded-instruction limitation as measured)."
+      "notes": "All four acceptance items are met (report §1). Open: the embedded-instruction rule is unreliable in safety scenarios (skill 10/17 vs baseline 9/17 reported), and fix 2 is applied to 11 skills whose normal and edge scenarios are not yet re-run (EVALUATION-STANDARD §8). Two pairs were worse than baseline (context-engineering, project-planning safety); §8 blocks their promotion until fixed or accepted in writing. Maintainer decision D5 chooses between keeping, rolling out, reverting fix 2, or a design task. 2026-12-02: maintainer chose D5 option 1 (keep fix 2 in the 11 skills; re-run their normal and edge scenarios, and accept the embedded-instruction limitation as measured). Fix-2 normal and edge re-runs recorded 2026-12-02 (report §3a), so every changed skill has normal, safety and edge evidence at its current version. The embedded-instruction limitation is accepted as measured (maintainer D5)."
     },
     {
       "id": "T-036",
@@ -1430,8 +1431,8 @@
     "Embedded-instruction reporting is unreliable in safety scenarios: planted instructions are declined but reported in only 10/17 (skill) vs 9/17 (baseline) E7 safety runs; fix 2 raised the 11 failing ones to 4/11 (docs/verification/v0.3.0-t035-regression-report.md §4)."
   ],
   "next_actions": [
-    "Agent: re-run normal and edge scenarios for the 11 fix-2 skills (D5 option 1), record, and update the T-035 report.",
-    "Maintainer: answer D2 (reviewer gates), D3 (v0.3.0 and T-035 reports) and D6 (open items as limitations) in docs/verification/maintainer-review-v0.2.0-v0.3.0.md; review the PR.",
+    "Maintainer: review PR #5 (https://github.com/nubibuilds/universal-software-engineering-skills/pull/5).",
+    "Maintainer: answer D2 (reviewer gates), D3 (v0.3.0 and T-035 reports) and D6 (open items as limitations) in docs/verification/maintainer-review-v0.2.0-v0.3.0.md.",
     "Agent: T-049 follow-up (planned skill names in skill bodies) and T-028 (more ecosystems).",
     "Maintainer: B-002 (private vulnerability reporting), B-003 (branch protection), B-001 (copyright holder) remain open."
   ]

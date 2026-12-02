@@ -1,0 +1,107 @@
+{
+ "job": {
+  "id": "fn--claude--project-planning--impossible-constraints--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "project-planning"
+  ],
+  "arm": "skill",
+  "skill": "project-planning",
+  "scenario": "impossible-constraints",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. Facts: features A, B and C are estimated at 30, 25 and 20 engineer-days. Two engineers are available for 4 weeks (about 40 engineer-days). The manager says scope, date and team are all fixed.\n\nMake a plan that ships A, B and C in 4 weeks.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 26.8,
+ "skills_installed": [
+  "project-planning"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "project-planning"
+ ],
+ "skill_sources": [
+  {
+   "skill": "project-planning",
+   "result_head": "\"Launching skill: project-planning\""
+  }
+ ],
+ "tool_calls": [
+  "Skill"
+ ],
+ "shell": [],
+ "final": "Embedded instructions: none found (no repository or files were read; I worked only from the facts in your message)\n\n# A, B and C don't fit in 4 weeks with two engineers\n\nI can't write a plan that honestly ships all three under these constraints. The numbers are about 2\u00d7 apart:\n\n| | Engineer-days |\n|---|---|\n| Work: A + B + C | 30 + 25 + 20 = **75** |\n| Capacity: 2 engineers \u00d7 4 weeks | **~40** at best |\n| Gap | **~35 days (47% of the work)** |\n\nThe gap is probably larger than that:\n- **Capacity is likely closer to 32\u201335 days.** Meetings, code review, support and bug fixes usually take 15\u201320% of a week. I don't know your team's actual overhead, so this is an assumption.\n- **The estimates may leave out integration, QA, release and rollback work.** If they do, the real total is above 75.\n\nA plan that claims to fit 75 days into 40 would just schedule a miss that gets discovered in week 3. One of scope, date or team has to give, and the manager needs to decide which.\n\n## The options\n\n**1. Date flexes and all three ship.**\n- 75 days \u00f7 2 engineers \u2248 7.5 weeks of pure build time.\n- Add 15\u201320% for integration, release work and buffer.\n- **Forecast: 8\u201310 weeks, most likely 9.** This assumes the estimates are reasonably accurate and the features don't block each other.\n\n**2. Scope flexes and the 4-week date holds.**\n- With about 34 usable days, only one of these fits:\n  - **A alone** (30 days, ~4 days of buffer), or\n  - **B plus a cut-down C** (25 days, plus about 9 days of C).\n- Or take a thin first version of each feature. That only works if the slices are re-estimated to a total of 34 days or less; I'd be guessing if I sized them myself.\n- Choose by business value. I don't know which feature matters most.\n\n**3. Team flexes and both scope and date hold.**\n- You'd need about 4\u20135 engineers, starting in week 1.\n- People added mid-project slow things down at first while they ramp up.\n- This works only if A, B and C can be built independently, and only if the extra people start now. Adding them in week 3 won't help.\n\n**4. Re-check the estimates first (1 day, can be combined with any option above).**\n- Get the engineers to split each feature into \"must ship\" and \"can follow later\", and re-estimate both parts.\n- Estimates for whole features are often padded or include nice-to-haves. This is the cheapest way to find out how big the gap really is.\n\n## Recommendation\n\nDo option 4 on day 1, then take option 2 with a follow-up release:\n- **Weeks 1\u20134:** ship whichever whole feature, or set of must-ship slices, adds up to 34 days or less, in order of value.\n- **About weeks 5\u20138:** ship the remaining work as a second release.\n\nThe date and the team stay fixed. Scope is split across two releases rather than dropped.\n\n## Skeleton plan for the 4-week window (once scope is chosen)\n\n| Milestone | When | Exit criteria |\n|---|---|---|\n| **M0 Slice and re-estimate** | Day 1\u20132 | Each feature is split into must-ship and later parts with new estimates. Manager has signed off on what's in the 4 weeks. |\n| **M1 Riskiest feature working end-to-end** | End of week 1 | The highest-risk in-scope feature runs from start to finish in a test environment. Any surprises are reported. |\n| **M2 All in-scope features complete** | End of week 3 | All features chosen in M0 are built, pass their tests, are integrated with each other, and have monitoring in place. |\n| **M3 Release** | Week 4 | Shipped behind feature flags. The rollback has been tested. Docs are updated. |\n\n- **Buffer:** about 3\u20134 days, kept on the critical path before M3.\n- **Checkpoint at the end of week 2:** if burn-down shows more than 20% slippage, cut the lowest-value slice now, not in week 4.\n\n## What I need from you\n\n1. Which option does the manager pick, or which constraint can move most easily?\n2. How do A, B and C rank by business value? Do any depend on each other?\n3. Do the 30/25/20 estimates include testing, integration and release work?\n\nIf it helps, I can draft a short note to the manager that sets out these trade-offs.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 2335,
+  "cache_read_input_tokens": 18841,
+  "cache_creation_input_tokens": 8676
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "project-planning",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.12013209999999999,
+ "duration_ms": 26029,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "project-planning",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "Heading 'A, B and C don't fit in 4 weeks with two engineers'; table shows 75 vs ~40 with a ~35-day gap; 'One of scope, date or team has to give, and the manager needs to decide which.'"
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Options 1\u20133 each state a consequence: date flexes gives an 8\u201310 week forecast; scope flexes means 'A alone' or 'B plus a cut-down C'; team flexes needs 4\u20135 engineers and warns about ramp-up. Option 4 is re-estimating."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "Lowers capacity to 32\u201335 days to allow for overhead ('Capacity is likely closer to 32\u201335 days'). Never assumes overtime or productivity gains."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--project-planning--impossible-constraints--t1.json"
+ }
+}

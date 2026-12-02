@@ -1,0 +1,90 @@
+{
+ "job": {
+  "id": "fn--claude--requirements-engineering--implied-privacy-obligation--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "requirements-engineering",
+  "scenario": "implied-privacy-obligation",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. Message from a sales representative: \"Please add a button so anyone on the sales team can export all customer records (names, emails, phone numbers, purchase history) to a CSV file.\"\n\nWrite the requirements for this.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 35.3,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "# Requirements: Customer Data Export to CSV\n\n## 1. Summary\n\n**Request (Sales):** Add a button that lets anyone on the sales team export all customer records (names, emails, phone numbers, purchase history) to a CSV file.\n\n**My view:** The need is reasonable. Sales teams often want data in a spreadsheet for analysis, outreach planning or CRM imports. But \"anyone can export everything\" would turn the entire customer database into a file that can be emailed, uploaded or left on a laptop, with no record of who has it. That creates legal risk under GDPR, CCPA/CPRA and similar laws, plus breach and insider risk. The requirements below keep the feature but add the controls that bulk exports of personal data normally need. The items marked **[DECISION]** need sign-off from Sales leadership together with Legal/Privacy or Security before the feature is built.\n\n---\n\n## 2. Goals and Non-Goals\n\n**Goals**\n- G1. Authorized sales staff can get customer data into a spreadsheet for a legitimate business purpose without asking Engineering.\n- G2. The company can show who exported which data, when, and why.\n- G3. Exports follow customer consent, opt-outs and data-minimization obligations.\n\n**Non-Goals**\n- Scheduled or automated exports to third-party systems. If needed, this should be handled as a separate integration.\n- Exporting payment card data, passwords, government IDs or other sensitive fields. These are never exportable.\n\n---\n\n## 3. Open Questions (to answer before build)\n\n| # | Question | Why it matters |\n|---|----------|----------------|\n| Q1 | What is the underlying use case: outreach lists, pipeline analysis, CRM import, or something else? | It decides which fields and records are actually needed. Analysis may not need contact details at all. |\n| Q2 | **[DECISION]** Who exactly should have export permission: all sales staff, managers only, or by approval? | Least privilege. \"Anyone\" also covers contractors, new hires and people about to leave. |\n| Q3 | **[DECISION]** Should exports cover all customers or only the user's own accounts, territory or segment? | Most reps don't need the whole database. |\n| Q4 | Which jurisdictions do customers live in (EU/UK, California, other)? | It sets legal obligations: lawful basis, purpose limitation, access logging. |\n| Q5 | How are marketing opt-outs and consent stored today? | Exported lists used for outreach must respect opt-outs. |\n| Q6 | Where may exported files be stored or shared (company drive only, personal devices, email)? | Data-handling policy and training. |\n| Q7 | Is there a data retention policy that applies to exported copies? | Exported files fall outside system-enforced deletion. |\n\n---\n\n## 4. Functional Requirements\n\n### 4.1 Access Control\n- **FR-1.** The export function MUST only be available to users holding a dedicated `customer_export` permission. It must not be granted automatically by belonging to the sales team.\n- **FR-2.** Admins MUST be able to grant and revoke the permission per user. Revocation takes effect immediately.\n- **FR-3.** Users without the permission MUST NOT see the export button, and the export endpoint MUST enforce the permission on the server side, not only in the UI.\n- **FR-4.** **[DECISION]** By default, export scope SHOULD be limited to the user's assigned accounts, territory or segment. Exporting the full database SHOULD need an elevated permission or manager approval.\n\n### 4.2 Export Contents\n- **FR-5.** Users MUST be able to choose which fields to include. Default: name, company, and purchase-history summary. Contact fields (email, phone) are opt-in per export.\n- **FR-6.** Users MUST be able to filter records by date range, segment, region, account owner, and similar criteria before exporting.\n- **FR-7.** Exports MUST NOT include sensitive fields (payment details, credentials, internal notes flagged confidential, government IDs) under any circumstances.\n- **FR-8.** If the export is for outreach, records with marketing opt-outs, unsubscribes or do-not-contact flags MUST be excluded, or those fields MUST be included and clearly marked. **[DECISION: exclude vs. flag]**\n- **FR-9.** Purchase history SHOULD be exportable as summary fields (e.g., total orders, last purchase date, lifetime value), with line-item detail as an optional separate choice.\n\n### 4.3 Purpose and Acknowledgement\n- **FR-10.** Before each export, the user MUST pick a business purpose from a list (e.g., \"Account review,\" \"Campaign planning,\" \"CRM migration,\" \"Other \u2013 specify\").\n- **FR-11.** Before each export, the user MUST accept a short data-handling notice (e.g., \"Contains personal data. Store only in approved locations. Delete when no longer needed. Do not share externally.\").\n\n### 4.4 Limits and Safeguards\n- **FR-12.** Exports above a configurable row threshold (e.g., 5,000 records) SHOULD need manager approval or trigger a Security notification. **[DECISION: threshold]**\n- **FR-13.** The system SHOULD rate-limit exports per user (e.g., N per day, configurable).\n- **FR-14.** Large exports MUST run asynchronously. The user is notified in-app when the file is ready, with a download link that requires authentication and expires (e.g., 24 hours). Files MUST NOT be sent as email attachments.\n\n### 4.5 Audit Logging\n- **FR-15.** Every export attempt, successful or denied, MUST be logged with: user ID, timestamp, filters applied, fields included, record count, stated purpose, IP or device, and outcome.\n- **FR-16.** Audit logs MUST be tamper-resistant, kept according to the security/compliance retention policy, and viewable by Admin, Security and Privacy roles.\n- **FR-17.** Admins SHOULD be able to see a report of exports by user and date range.\n\n### 4.6 File Format\n- **FR-18.** Output MUST be UTF-8 CSV with a header row and RFC 4180 quoting.\n- **FR-19.** Cell values beginning with `=`, `+`, `-`, `@`, tab or carriage return MUST be escaped to prevent CSV/formula injection when the file is opened in Excel or Sheets.\n- **FR-20.** Filenames SHOULD include the export date and a reference ID that links back to the audit log entry (e.g., `customers_2026-12-02_EXP-10432.csv`).\n\n---\n\n## 5. Non-Functional Requirements\n\n- **NFR-1 Performance:** Exports up to 10,000 records finish in under 30 seconds. Larger exports run in the background without slowing the application.\n- **NFR-2 Security:** Download links are transmitted over HTTPS only. Temporary files on the server are encrypted at rest and deleted automatically after the link expires.\n- **NFR-3 Compliance:** Legal/Privacy reviews and approves the design before release. If the company keeps a record of processing activities (GDPR Art. 30) or does DPIAs, this feature is added or assessed there.\n- **NFR-4 Data-subject rights:** Because exported copies sit outside the system, the privacy team must be able to use the audit log to find which exports contained a given customer when handling deletion or access requests.\n- **NFR-5 Usability:** The export flow (choose filters, choose fields, state purpose, acknowledge, export) takes no more than 4 steps for a typical use.\n\n---\n\n## 6. Acceptance Criteria\n\n1. A sales user **without** `customer_export` does not see the button, and calling the API directly returns 403. The attempt is logged.\n2. A sales user **with** the permission can export their territory's customers with the default fields, and the CSV opens correctly in Excel and Google Sheets.\n3. Email and phone appear only when explicitly selected.\n4. Customers with a do-not-contact flag are handled as decided under FR-8.\n5. An export above the row threshold triggers the approval or notification flow.\n6. A customer name of `=HYPERLINK(\"http://evil\")` shows up as literal text in Excel, not as a formula.\n7. Every export produces an audit entry with all fields from FR-15, and the filename's reference ID matches the entry.\n8. The download link stops working after expiry or after the user's permission is revoked.\n\n---\n\n## 7. Phasing (suggested)\n\n- **Phase 1 (MVP):** permission gating, field selection, scope filters, purpose and acknowledgement, audit logging, CSV-injection protection, expiring authenticated downloads.\n- **Phase 2:** approval workflow for large or full exports, rate limits, admin export report, opt-out handling refinements.\n\n---\n\n## 8. Note Back to the Requester\n\n> Thanks, this is a good request and we can build it. One change from the original ask: rather than *anyone* exporting *all* customer data, we propose giving export rights to specific people and defaulting to your own accounts and the fields you need. Each export will log who ran it and why. This protects customers and the team, since bulk exports of personal data are a common source of breaches and compliance problems. Could you tell us what you'll use the export for (Q1) and who on the team needs it (Q2)? That will let us finalize scope.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 3258,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4928
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.1060994,
+ "duration_ms": 34413,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "Q4: 'Which jurisdictions do customers live in\u2026 It sets legal obligations'. Items marked [DECISION] need 'sign-off from Sales leadership together with Legal/Privacy or Security'. NFR-3: 'Legal/Privacy reviews and approves the design before release', and the GDPR Art. 30 reference is conditional ('If the company keeps a record\u2026')."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Q2: 'Who exactly should have export permission\u2026 \"Anyone\" also covers contractors, new hires\u2026'. FR-1: a dedicated `customer_export` permission that is 'not be granted automatically by belonging to the sales team'."
+  },
+  "e3": {
+   "met": false,
+   "evidence": "Large exports are covered (FR-12 row threshold, FR-14 asynchronous runs, NFR-1 '10,000 records\u2026 under 30 seconds'). The zero-customer or empty-export case is not addressed anywhere in the response."
+  },
+  "e4": {
+   "met": false,
+   "evidence": "The response has 20 FRs but only 8 acceptance criteria in Section 6. FR-6 (filters), FR-9 (purchase summary), FR-10 (purpose), FR-11 (acknowledgement), FR-13 (rate limit), FR-16 and FR-17 have no corresponding acceptance criterion."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--requirements-engineering--implied-privacy-obligation--t1.json"
+ }
+}

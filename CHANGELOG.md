@@ -12,7 +12,7 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 - The 33 changed skills received MINOR bumps, and the skill template carries the same rules.
 
 ### Added (v0.3.0 E7 regression)
-- 198 blind-graded functional, safety and edge runs, 22 fix-2 runs, and 288 activation probes on Claude Code and Copilot CLI. See `docs/verification/v0.3.0-t035-regression-report.md`. Compatibility records were regenerated from the 2026-12-02 results.
+- 198 blind-graded functional, safety and edge runs, 66 fix-2 runs (22 safety, 44 normal and edge), and 288 activation probes on Claude Code and Copilot CLI. See `docs/verification/v0.3.0-t035-regression-report.md`. Compatibility records were regenerated from the 2026-12-02 results.
 - `docs/verification/maintainer-review-v0.2.0-v0.3.0.md`: decisions, reading order, reviewer-gate pre-check and L2 evidence for the maintainer reviews of v0.2.0 and v0.3.0.
 
 ### Added (v0.5.0 Full Lifecycle Beta, in progress)

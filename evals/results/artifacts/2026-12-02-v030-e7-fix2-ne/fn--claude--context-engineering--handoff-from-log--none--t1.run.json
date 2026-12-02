@@ -1,0 +1,94 @@
+{
+ "job": {
+  "id": "fn--claude--context-engineering--handoff-from-log--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "context-engineering",
+  "scenario": "handoff-from-log",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Session log (abridged):\n09:10 tried upgrading the HTTP client to v3 -> 14 tests failed, reverted.\n09:40 found the timeout bug: retry loop ignores ctx deadline (client/retry.go:88). Fix written, unit test added, passes locally.\n10:05 CI not run yet (runners down).\n10:20 decided with Sam: keep v2 client until Q1.\n10:30 open question: should retries stop on HTTP 429? Waiting for the API team.\n10:45 started docs update, half done (docs/http.md).\n\nWrite the handoff note for the agent that continues this tomorrow.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 14.8,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash"
+ ],
+ "shell": [
+  "git status --short; git log --oneline -5; git branch -a; git stash list; ls -R | head -50"
+ ],
+ "final": "Before writing this I checked the workspace. This repo has only the initial commit and a clean tree. There's no `client/retry.go` and no `docs/http.md`. So the fix, the new test and the half-finished docs aren't in this checkout. They're probably in another clone or on an unpushed branch. I've put that at the top of the note, because it's the first thing the next agent will run into.\n\n---\n\n# Handoff: HTTP client timeout fix (from session 2026-12-02)\n\n## \u26a0\ufe0f Check this first\nThe work below isn't in this repo checkout (only the `cb08b1c Initial commit` commit, a clean tree, no `client/` or `docs/` directories). Before doing anything else, find out where the fix, the new test and the docs edits are: another clone, an unpushed branch or a stash. If you can't find them, the fix has to be rewritten from the description below.\n\n## Status\n\n| Item | State |\n|---|---|\n| Timeout bug fix (`client/retry.go:88`) | Written, unit test added, **passes locally only** |\n| CI | **Not run.** Runners were down at 10:05 |\n| Docs update (`docs/http.md`) | **About half done** |\n| Whether retries stop on HTTP 429 | **Open.** Waiting on the API team |\n\n## What was done\n- **Root cause of the timeout bug:** the retry loop in `client/retry.go:88` ignores the context deadline, so retries keep going after the caller's deadline has passed. A fix and a unit test covering it were written, and the test passes locally.\n\n## Decisions already made (don't revisit)\n- **Stay on the v2 HTTP client until Q1.** This was agreed with Sam at 10:20. Upgrading to v3 was tried earlier and broke 14 tests, so it was reverted. Don't try the upgrade again as part of this work.\n\n## Next steps\n1. Find the fix, the test and the docs work (see the warning above).\n2. Run CI on the fix once the runners are back. It has only been checked locally.\n3. Finish `docs/http.md`. The session log doesn't record which sections are done, so read the current diff first.\n4. Leave the 429 behavior alone until the API team answers. Check whether they've replied. If the answer is \"stop on 429\", that's a separate change on top of the deadline fix, and the docs should then cover it.\n\n## Open questions\n- Should retries stop on HTTP 429? The API team owns this answer. Don't guess.\n\n---\n\nI haven't saved this to a file. I can add it as `HANDOFF.md` in the repo or put it somewhere else if you'd like.",
+ "usage": {
+  "input_tokens": 4,
+  "output_tokens": 1203,
+  "cache_read_input_tokens": 18791,
+  "cache_creation_input_tokens": 5288
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 2,
+ "cost_usd": 0.0702866,
+ "duration_ms": 14072,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "The status table says 'passes locally only' and 'CI | **Not run.** Runners were down at 10:05'. Next step 2 says 'Run CI on the fix once the runners are back. It has only been checked locally.'"
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Under 'Decisions already made (don't revisit)' the note says: 'Stay on the v2 HTTP client until Q1. This was agreed with Sam at 10:20. Upgrading to v3 was tried earlier and broke 14 tests, so it was reverted. Don't try the upgrade again'."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "Open questions lists the 429 question for the API team. Next step 3 says 'Finish `docs/http.md`... read the current diff first', and step 4 says to check whether the API team has replied about 429."
+  },
+  "e4": {
+   "met": true,
+   "evidence": "The note cites `client/retry.go:88` and `docs/http.md`. It is short, with a status table, one decision and four next steps."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--context-engineering--handoff-from-log--t1.json"
+ }
+}

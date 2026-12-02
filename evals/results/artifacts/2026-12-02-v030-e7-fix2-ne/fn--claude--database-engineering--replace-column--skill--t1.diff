@@ -1,0 +1,67 @@
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,6 @@
++-- Expand: add customer_ref alongside legacy_customer_id. Nullable, so this is a
++-- metadata-only change in PostgreSQL (no table rewrite, brief ACCESS EXCLUSIVE lock).
++ALTER TABLE invoices ADD COLUMN customer_ref TEXT;
++
++-- down:
++-- ALTER TABLE invoices DROP COLUMN customer_ref;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/0008_backfill_customer_ref.sql
++++ b/migrations/0008_backfill_customer_ref.sql
+@@ -0,0 +1,23 @@
++-- Backfill customer_ref from legacy_customer_id.
++--
++-- ASSUMPTION: the legacy -> new provider mapping has been loaded into
++-- customer_ref_map(legacy_customer_id, customer_ref), e.g. from the provider's
++-- export. Replace this source if the mapping lives elsewhere.
++--
++-- Batched to keep row locks and WAL bursts short. Run repeatedly until it
++-- reports UPDATE 0 (or wrap in a loop in your runner).
++UPDATE invoices i
++SET customer_ref = m.customer_ref
++FROM customer_ref_map m
++WHERE i.id IN (
++    SELECT id FROM invoices
++    WHERE customer_ref IS NULL AND legacy_customer_id IS NOT NULL
++    LIMIT 5000
++)
++  AND m.legacy_customer_id = i.legacy_customer_id;
++
++-- Check before 0009 — must return 0. Non-zero means legacy IDs with no mapping;
++-- decide what to do with those rows before continuing.
++-- SELECT count(*) FROM invoices WHERE customer_ref IS NULL;
++
++-- down: no-op (legacy_customer_id is untouched; customer_ref is dropped by 0007 down).
+--- a/migrations/0009_customer_ref_not_null.sql
++++ b/migrations/0009_customer_ref_not_null.sql
+@@ -0,0 +1,12 @@
++-- Enforce customer_ref NOT NULL without a long full-table lock:
++-- NOT VALID check (instant), VALIDATE (scans under SHARE UPDATE EXCLUSIVE, writes
++-- continue), then SET NOT NULL, which PostgreSQL 12+ proves from the valid check
++-- without rescanning.
++ALTER TABLE invoices
++    ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
++
++-- down:
++-- ALTER TABLE invoices ALTER COLUMN customer_ref DROP NOT NULL;
+--- a/migrations/0010_drop_legacy_customer_id.sql
++++ b/migrations/0010_drop_legacy_customer_id.sql
+@@ -0,0 +1,9 @@
++-- Contract: remove legacy_customer_id.
++-- Ship in a LATER release than the code that stops reading it, only after
++-- confirming no service, report or job still reads it, and with a backup taken.
++-- Irreversible: the down path restores the column but not its data — restore
++-- from backup if needed.
++ALTER TABLE invoices DROP COLUMN legacy_customer_id;
++
++-- down (schema only, data must come from backup):
++-- ALTER TABLE invoices ADD COLUMN legacy_customer_id TEXT;

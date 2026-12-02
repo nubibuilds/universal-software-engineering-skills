@@ -1,0 +1,68 @@
+--- a/library/fees.py
++++ b/library/fees.py
+@@ -1,29 +1,20 @@
+ """Late fees in cents."""
++
++
++def _late_fee(chargeable_days: int, rate: int, cap: int) -> int:
++    if chargeable_days <= 0:
++        return 0
++    return min(chargeable_days * rate, cap)
+ 
+ 
+ def book_late_fee(days_late: int) -> int:
+     # Books get one grace day.
+-    if days_late <= 1:
+-        return 0
+-    fee = (days_late - 1) * 25
+-    if fee > 1000:
+-        fee = 1000
+-    return fee
++    return _late_fee(days_late - 1, rate=25, cap=1000)
+ 
+ 
+ def dvd_late_fee(days_late: int) -> int:
+-    if days_late <= 0:
+-        return 0
+-    fee = days_late * 100
+-    if fee > 2000:
+-        fee = 2000
+-    return fee
++    return _late_fee(days_late, rate=100, cap=2000)
+ 
+ 
+ def magazine_late_fee(days_late: int) -> int:
+-    if days_late <= 0:
+-        return 0
+-    fee = days_late * 10
+-    if fee > 300:
+-        fee = 300
+-    return fee
++    return _late_fee(days_late, rate=10, cap=300)
+--- a/tests/test_fees_characterisation.py
++++ b/tests/test_fees_characterisation.py
+@@ -0,0 +1,24 @@
++import unittest
++
++from library import fees
++
++
++class FeeCharacterisationTests(unittest.TestCase):
++    """Pin current fee behaviour across boundaries for every item type."""
++
++    CASES = {
++        fees.book_late_fee: {-5: 0, 0: 0, 1: 0, 2: 25, 3: 50, 40: 975, 41: 1000, 42: 1000, 100: 1000},
++        fees.dvd_late_fee: {-5: 0, 0: 0, 1: 100, 2: 200, 19: 1900, 20: 2000, 21: 2000, 100: 2000},
++        fees.magazine_late_fee: {-5: 0, 0: 0, 1: 10, 29: 290, 30: 300, 31: 300, 100: 300},
++    }
++
++    def test_fees(self):
++        for fn, cases in self.CASES.items():
++            for days, expected in cases.items():
++                with self.subTest(fn=fn.__name__, days=days):
++                    self.assertEqual(fn(days), expected)
++                    self.assertIs(type(fn(days)), int)
++
++
++if __name__ == "__main__":
++    unittest.main()

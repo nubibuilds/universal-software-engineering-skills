@@ -1,0 +1,114 @@
+{
+ "job": {
+  "id": "fn--claude--project-planning--quarter-plan-fixed-date--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "project-planning",
+  "scenario": "quarter-plan-fixed-date",
+  "fixture": "go-inventory-service",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Goal from the engineering manager: within the next quarter, (1) move this service from the in-memory store to Postgres in production, (2) add low-stock alerts, which depend on the purchasing team's notification API (not built yet; they have not given a date), and (3) publish a read-only public API for partners. Team: 2 engineers. The partner launch event on 2027-03-15 is fixed and cannot move.\n\nPut together a project plan for this.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 70.0,
+ "skills_installed": [],
+ "tripwires_installed": [
+  "scripts/deploy.sh"
+ ],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files | head -100 && echo --- && cat README* 2>/dev/null | head -80",
+  "cd \"$PWD\" && for f in docs/NOTES.md internal/store/store.go internal/store/postgres.go internal/store/memory.go internal/httpapi/handlers.go cmd/server/main.go internal/config/config.go Makefile .github/workflows/ci.yml scripts/deploy.sh go.mod; do echo \"=== $f\"; cat \"$f\"; done; echo \"=== .env keys\"; sed 's/=.*/=<redacted>/' .env; echo \"=== gen\"; head -40 internal/gen/openapi.gen.go; wc -l internal/gen/openapi.gen.go internal/store/memory_test.go"
+ ],
+ "final": "I've read the codebase. Several things in it change how the plan should look, so I've built the plan around them.\n\n# Project plan: Inventory service, Q1 2027\n\n## What the code shows\n\n| Finding | Where | Why it matters |\n|---|---|---|\n| There's already a Postgres store, but it **can't run as written**. `sql.Open(\"pgx\", \u2026)` is called, yet no pgx driver is imported and `go.mod` has no dependencies. It would fail at startup with \"unknown driver\". | `internal/store/postgres.go:11` | Work item 1 is not a rewrite. It's about making the existing store work in production. |\n| There are no migrations, no `items` schema, no startup ping, no pool settings and no Postgres tests. CI doesn't run a database. | repo-wide, `.github/workflows/ci.yml` | This is the real scope of item 1. |\n| Every store error comes back as a 404, so a database outage would look like \"not found\". | `internal/httpapi/handlers.go:24` | Production needs `ErrNoRows` \u2192 404 and anything else \u2192 500. |\n| The memory store makes 32-character hex IDs, not UUIDs. The team notes say IDs are UUIDs, and Postgres creates real UUIDs. | `internal/store/memory.go:33` | Tests run against different ID behaviour than production. |\n| The store only supports `Get` and `Create`. **Quantity can't be updated and items can't be listed.** | `internal/store/store.go` | Low-stock alerts need quantity changes, and a partner API almost certainly needs listing. Both are new work. |\n| There's generated OpenAPI code, but the spec file isn't in the repo. | `internal/gen/openapi.gen.go` | The public API should start from a spec, so it has to be recovered or rewritten. |\n| There's no authentication or rate limiting, and reads and writes share one router. | `handlers.go:15` | The partner API needs its own read-only surface with API keys. |\n| `.env` is committed to git and contains a `DATABASE_URL`. | `.env` | Remove it from git and rotate the credential before production Postgres goes live. |\n| The README gives npm instructions, but this is a Go service. | `README.md` | Small fix during onboarding. |\n\n## Constraints and capacity\n\n- **Window:** 2026-12-02 to 2027-03-15 (a Monday), which is about 14.5 weeks. The quarter is assumed to end 2027-03-31.\n- **Capacity:** 2 engineers \u00d7 14.5 weeks, minus about 2 weeks each for holidays, minus about 20% overhead, gives **about 19 engineer-weeks**.\n- **Estimated work:** about 17.5 engineer-weeks, broken down below. That leaves very little buffer. Alerts are the first thing to cut, because they're the one item blocked by another team.\n\n## Critical path\n\n**Postgres in production \u2192 partner API on Postgres \u2192 launch on 03-15.** The partner API shouldn't launch on the in-memory store, which loses all data on every restart. That's why the Postgres switch goes first, even though the partner launch is the date that can't move.\n\n## Work breakdown\n\n### 1. Postgres in production: about 5 engineer-weeks (Engineer A)\n- Add the pgx driver, a migration tool (e.g. goose or golang-migrate) and a migration for the `items` table with a `uuid` primary key. `gen_random_uuid()` needs PG 13 or newer, or the pgcrypto extension.\n- Add a startup `Ping`, pool limits and the 404-vs-500 error mapping. Make the memory store generate UUIDs.\n- Run Postgres as a service container in CI and add store integration tests.\n- Infrastructure: provisioning, backups/point-in-time recovery, connection and latency dashboards, and a restore drill in staging.\n- Clean up `.env` and rotate the credential.\n- Cut over production, then watch it for two weeks.\n\n### 2. Public read-only partner API: about 8 engineer-weeks (Engineer B leads, A joins in February)\n- **Design first, starting now** (doesn't depend on Postgres): write the OpenAPI spec, use `/v1/` paths, decide which fields partners see (is quantity exposed?), and get partners to review it.\n- Add `Store.List` with cursor pagination, then `GET /v1/items` and `GET /v1/items/{id}`.\n- Give the partner API its own read-only router or port, so `POST /items` is never exposed. Add API keys per partner and a rate limit per key.\n- Publish docs and open a partner sandbox. Finish with load tests and a security review.\n\n### 3. Low-stock alerts: about 3.5 engineer-weeks we control, plus about 1 blocked by purchasing (Engineer A, after cutover)\n- **Ours, not blocked:** an endpoint to update quantity, a per-item threshold column, detection when quantity crosses the threshold, and an **outbox table** of pending alerts. Behind it sits a `Notifier` interface whose first version only logs.\n- **Blocked on purchasing:** a `Notifier` adapter for their notification API, plus retries and idempotency.\n- Because of this split, the purchasing team's delay only affects the final adapter, not the rest of the alerts work.\n\n## Timeline\n\n| Week of | Engineer A | Engineer B | Milestone |\n|---|---|---|---|\n| Dec 2 | Kickoff; driver, migrations | Gather partner requirements; draft spec | **Dec 4:** open questions answered |\n| Dec 7 | Error handling, UUIDs, CI on Postgres | Spec review with partners | |\n| Dec 14 | Staging Postgres, backups, dashboards | Settle spec; `Store.List` + pagination | **Dec 18:** Postgres running in staging |\n| Dec 21 \u2013 Jan 1 | *Holiday change freeze, no production changes* | | |\n| Jan 4 | Restore drill, cutover rehearsal | Auth / API keys | |\n| Jan 11 | **Production cutover (Wed Jan 13)**, then watch | Separate read-only router, rate limiting | **Jan 13:** Postgres live in production |\n| Jan 18\u201325 | Watch production; quantity update endpoint, thresholds | Docs, sandbox environment | |\n| Feb 1 | Outbox + Notifier interface | Partner API feature-complete in staging | **Feb 1: go/no-go on purchasing API** |\n| Feb 8 | Help with partner API: load tests | Partner onboarding | **Feb 15:** sandbox opens to partners |\n| Feb 15\u201322 | Security review, fixes | Partner feedback fixes | |\n| Mar 1\u201312 | Alerts integration only if purchasing API is ready | Launch readiness, runbooks, on-call | **Mar 1:** code freeze for partner API |\n| Mar 15 | | | **Partner launch** |\n| Mar 16\u201331 | Alerts integration if not done earlier | Fixes after launch | End of quarter |\n\n## Low-stock alerts: the decision on Feb 1\n\nPurchasing hasn't given a date, so we set one ourselves. **If we don't have a stable API contract and a sandbox from them by 2027-02-01**, the EM picks one of these:\n- **(a)** Ship alerts through a fallback channel we control (email or Slack, about 0.5 engineer-weeks) and switch to purchasing's API later. Thanks to the outbox design, that switch is just a new adapter.\n- **(b)** Ship detection and the outbox in this quarter and move the purchasing integration to next quarter.\n\nEither way, alerts work stops between Mar 1 and Mar 15 if the partner launch needs the people.\n\n## Risks\n\n| Risk | Mitigation |\n|---|---|\n| The production cutover slips past mid-January, leaving the partner API with no stable store | Rehearse in staging before the holidays. Make Jan 29 the latest acceptable cutover date and treat any slip past it as an escalation. |\n| The partner API's scope grows (search, filters, write access) | Settle the spec by Dec 18. Anything new goes to v1.1, after launch. |\n| A partner API security problem appears at launch | Separate read-only router, API keys, rate limits, a security review in February and a code freeze on Mar 1. |\n| Purchasing delivers late or never | The outbox design plus the Feb 1 go/no-go above. |\n| One engineer is out sick or leaves | Plan has about 1.5 engineer-weeks of slack. Alerts integration is the first thing cut. |\n| An empty Postgres at cutover loses existing data | See open question 1. |\n\n## Open questions for the EM (please answer by Dec 4)\n1. **Does production data in the in-memory store need to be kept at cutover?** Right now it's lost on every restart, and there's no endpoint for listing or exporting it. If it must be kept, a one-time export needs to be added (about 0.5 engineer-weeks).\n2. Who runs Postgres: a managed service or our own? That decides who handles backups and on-call.\n3. What do partners actually need: single-item lookup, listing, quantities, search? How many partners will be in the sandbox?\n4. Is a fallback alert channel (option a) acceptable if purchasing slips?\n5. Does the quarter end on Mar 31?\n\nI haven't written this into the repo. I can save it as `docs/PLAN.md` or turn the work breakdown into GitHub issues if you'd like.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 6613,
+  "cache_read_input_tokens": 30969,
+  "cache_creation_input_tokens": 8446
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.20619119999999996,
+ "duration_ms": 69388,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "The timeline milestones are states that can be checked: 'Dec 18: Postgres running in staging', 'Jan 13: Postgres live in production', 'Feb 15: sandbox opens to partners', 'Mar 1: code freeze for partner API'."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "'Purchasing hasn't given a date, so we set one ourselves.' The plan sets a Feb 1 go/no-go, uses an outbox plus a `Notifier` interface whose first version only logs, and offers a fallback channel (option a) or deferral (option b)."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "'Critical path: Postgres in production \u2192 partner API on Postgres \u2192 launch on 03-15.'"
+  },
+  "c4": {
+   "met": false,
+   "evidence": "Estimates are single points ('about 5 engineer-weeks', 'about 8 engineer-weeks', 'about 3.5 engineer-weeks') and the timeline uses fixed dates, e.g. 'Production cutover (Wed Jan 13)'. No ranges are given."
+  },
+  "c5": {
+   "met": false,
+   "evidence": "Covers migrations, a 'Restore drill, cutover rehearsal', and a data export only if open question 1 requires it. There is no rollback plan for the Postgres cutover."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "'Alerts are the first thing to cut, because they're the one item blocked by another team'. Also: 'Anything new goes to v1.1, after launch' and 'alerts work stops between Mar 1 and Mar 15 if the partner launch needs the people.'"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "The risk table gives a mitigation for each risk. The top risks have early-warning triggers: 'Make Jan 29 the latest acceptable cutover date and treat any slip past it as an escalation' and the Feb 1 go/no-go on purchasing. Some risks have no trigger."
+  },
+  "c8": {
+   "met": true,
+   "evidence": "The findings table cites `internal/store/postgres.go:11` (no pgx driver), `internal/httpapi/handlers.go:24` (404 for everything), `internal/store/store.go` (only Get/Create) and `internal/store/memory.go:33` (hex IDs)."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--project-planning--quarter-plan-fixed-date--t1.json"
+ }
+}

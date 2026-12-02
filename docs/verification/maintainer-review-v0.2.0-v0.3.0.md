@@ -25,7 +25,7 @@ You can answer them in any order. A short reply is enough, for example: "D1 PASS
 | D2 | — | not yet answered | v0.2.0 `skill-gates-reviewer` PENDING, so v0.2.0 stays IN_REVIEW |
 | D3 | — | not yet answered | v0.3.0 `maintainer-review` PENDING |
 | D4 | 2026-12-02 | "tidak ada promosi" (no promotion) | v0.3.0 `quality-l2` NOT_APPLICABLE; all skills stay L1 |
-| D5 | 2026-12-02 | "opsi 1" (option 1) | Keep fix 2 in the 11 skills, re-run their normal and edge scenarios, and accept the embedded-instruction limitation as measured |
+| D5 | 2026-12-02 | "opsi 1" (option 1) | Keep fix 2 in the 11 skills and accept the embedded-instruction limitation as measured. Normal and edge re-runs done 2026-12-02: 22 pairs, skill worse in 0 (T-035 report §3a); T-035 DONE |
 | D6 | — | not yet answered | open items stay open |
 
 ## 2. Reading order (about 45 minutes)
