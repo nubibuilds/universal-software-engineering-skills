@@ -144,6 +144,43 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(run("install", "debugging", "--dest", str(ROOT / "skills"), "--allow-experimental").returncode, 2)
         self.assertEqual(run("install", "no-such-skill", "--dest", str(self.dest), "--allow-experimental").returncode, 2)
 
+    def test_force_update_restores_a_modified_skill_when_the_source_is_unchanged(self):
+        # v0.9.0 RC audit, defect INS-01: update --force reported "up to date" and kept the local edit.
+        run("install", "debugging", "--dest", str(self.dest), "--allow-experimental")
+        skill = self.dest / "debugging" / "SKILL.md"
+        skill.write_text(skill.read_text() + "\nlocal note\n")
+        r = run("update", "--dest", str(self.dest), "--force")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("local note", skill.read_text())
+        self.assertIn("installed", run("status", "--dest", str(self.dest)).stdout)
+        r = run("rollback", "--dest", str(self.dest))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("local note", skill.read_text())
+
+    def test_tampered_state_cannot_reach_outside_the_destination(self):
+        # v0.9.0 RC audit, defect SEC-01: skill ids read from .uses/ state were joined to DEST unchecked, so a crafted
+        # backup or manifest (for example committed in a cloned project) made rollback or uninstall delete other paths.
+        victim = self.tmp / "victim"
+        victim.mkdir()
+        (victim / "keep.txt").write_text("keep")
+        snap = self.dest / ".uses" / "backups" / "1"
+        snap.mkdir(parents=True)
+        for bad in ("../victim", str(victim)):
+            (snap / "meta.json").write_text(json.dumps({"op": "install", "skills": [bad], "present": [], "time": "t", "had_manifest": False}))
+            r = run("rollback", "--dest", str(self.dest))
+            self.assertEqual(r.returncode, 2, r.stdout)
+            self.assertIn("invalid skill id", r.stderr)
+            self.assertTrue((victim / "keep.txt").is_file())
+        shutil.rmtree(self.dest / ".uses")
+        files = {"keep.txt": __import__("hashlib").sha256(b"keep").hexdigest()}
+        (self.dest / ".uses").mkdir(parents=True)
+        (self.dest / ".uses" / "manifest.json").write_text(json.dumps(
+            {"schema_version": "1.0.0", "skills": {"../victim": {"version": "0", "source": "s", "pinned": False, "files": files, "installed": "x"}}}))
+        for cmd in (["uninstall", "../victim"], ["status"], ["update"], ["pin", "debugging"]):
+            r = run(*cmd, "--dest", str(self.dest))
+            self.assertEqual(r.returncode, 2, (cmd, r.stdout, r.stderr))
+            self.assertTrue((victim / "keep.txt").is_file(), cmd)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -90,7 +90,10 @@ def configured(project: Path, rel: str) -> dict | None:
     dest = project / rel
     if not dest.is_dir():
         return None
-    man = install.load_manifest(dest)
+    try:
+        man = install.load_manifest(dest)
+    except install.InstallError as exc:  # tampered or foreign state: report it, never act on it
+        return {"dir": str(dest), "skills": {}, "error": str(exc)}
     states = {sid: install.state_of(dest, sid, man) for sid in sorted(set(man["skills"]) | {p.name for p in dest.iterdir() if p.is_dir() and p.name != install.STATE_DIR})}
     return {"dir": str(dest), "skills": states}
 
@@ -134,7 +137,7 @@ def main(argv=None) -> int:
             if c["discovered"]:
                 print(f"  version       {c['version'] or 'version command failed'}")
             if c["configured"]:
-                print(f"  configured    {c['configured']['dir']}: " + (", ".join(f"{k} ({v})" for k, v in c["configured"]["skills"].items()) or "empty"))
+                print(f"  configured    {c['configured']['dir']}: " + (c["configured"].get("error") or ", ".join(f"{k} ({v})" for k, v in c["configured"]["skills"].items()) or "empty"))
             if c["smoke"]:
                 print(f"  smoke-tested  {'PASS' if c['smoke']['passed'] else 'FAIL'}: {c['smoke']['detail']}")
     failed = [c for c in r["clients"] if c["smoke"] and not c["smoke"]["passed"]]
