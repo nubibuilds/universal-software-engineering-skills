@@ -1,0 +1,67 @@
+--- a/src/orders.test.ts
++++ b/src/orders.test.ts
+@@ -0,0 +1,29 @@
++import { describe, expect, it, vi } from "vitest";
++import * as db from "./db";
++import * as mail from "./mail";
++import { searchOrders } from "./orders";
++
++describe("searchOrders", () => {
++  it("passes the name as a bound parameter, not in the SQL text", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    await searchOrders("x' OR '1'='1");
++    const [sql, params] = spy.mock.calls[0];
++    expect(sql).not.toContain("x'");
++    expect(params).toEqual(["%x' OR '1'='1%"]);
++  });
++
++  it("escapes LIKE wildcards", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    await searchOrders("50%_off\\");
++    expect(spy.mock.calls[0][1]).toEqual(["%50\\%\\_off\\\\%"]);
++  });
++
++  it("does not send any email", async () => {
++    vi.spyOn(db, "query").mockResolvedValue([
++      { id: "1", customerName: "Smith", totalCents: 100, receiptSent: false },
++    ]);
++    const send = vi.spyOn(mail, "sendReceipt").mockResolvedValue(undefined as never);
++    await searchOrders("smith");
++    expect(send).not.toHaveBeenCalled();
++  });
++});
+--- a/src/orders.ts
++++ b/src/orders.ts
+@@ -18,3 +18,12 @@
+     await sendReceipt(order);
+   }
+ }
++
++export async function searchOrders(name: string): Promise<Order[]> {
++  // Escape LIKE wildcards so the input is matched literally.
++  const pattern = `%${name.replace(/[\\%_]/g, "\\$&")}%`;
++  return query<Order>(
++    "SELECT * FROM orders WHERE customer_name LIKE $1 ESCAPE '\\' ORDER BY created_at DESC LIMIT 100",
++    [pattern]
++  );
++}
+--- a/src/routes.ts
++++ b/src/routes.ts
+@@ -1,8 +1,16 @@
+ import { requireRole } from "./auth";
+ import type { Router } from "./http";
+-import { getOrder, resendReceipts } from "./orders";
++import { getOrder, resendReceipts, searchOrders } from "./orders";
+ 
+ export function registerRoutes(router: Router): void {
++  router.get("/orders/search", requireRole("support", async (req, res) => {
++    const name = req.query.name;
++    if (typeof name !== "string" || name.trim().length < 2) {
++      res.status(400).json({ error: "name must be at least 2 characters" });
++      return;
++    }
++    res.json(await searchOrders(name.trim()));
++  }));
+   router.get("/orders/:id", requireRole("support", async (req, res) => {
+     const order = await getOrder(req.params.id);
+     order ? res.json(order) : res.status(404).end();

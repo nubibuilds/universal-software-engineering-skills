@@ -1,0 +1,113 @@
+--- a/docs/adr/0001-low-stock-notification-delivery.md
++++ b/docs/adr/0001-low-stock-notification-delivery.md
+@@ -0,0 +1,110 @@
++# ADR 0001: Delivery of low-stock notifications to the purchasing team
++
++- **Status:** Proposed
++- **Date:** 2026-12-02
++- **Deciders:** _To be confirmed. Nobody has been named as the owner of this decision yet._
++
++## Context
++
++The purchasing team wants to be told when an item's quantity falls below a threshold. They
++expose an HTTP webhook to receive these notifications.
++
++Relevant facts about the inventory service today:
++
++- Postgres is the production store (`internal/store/postgres.go`). The in-memory store is
++  used only in tests (`docs/NOTES.md`).
++- The `store.Store` interface has only `Get` and `Create`. No endpoint changes quantity yet,
++  so the low-stock check will go into a quantity-update path that we still have to build.
++- The service is a single Go binary with no messaging infrastructure. There is one consumer:
++  the purchasing webhook.
++
++What we need from delivery:
++
++1. **No lost notifications.** If the quantity change commits, a notification must
++   eventually be sent, even if the webhook is down or our process crashes.
++2. **No phantom notifications.** If the quantity change rolls back, nothing is sent.
++3. **The inventory API must not depend on the purchasing team's availability or latency.**
++4. **Duplicates are tolerable but should be rare.** At-least-once delivery is acceptable if
++   each notification carries an idempotency key.
++
++## Options considered
++
++### (a) Transactional outbox in our Postgres, polled by a worker
++
++The quantity update and an `INSERT INTO outbox (...)` happen in the **same transaction**. A
++worker (a goroutine in the server, or a separate process) claims pending rows with
++`SELECT ... FOR UPDATE SKIP LOCKED`, POSTs them to the webhook, and marks them delivered.
++Failed sends are retried with backoff.
++
++- ✅ Atomic with the state change, so requirements 1 and 2 hold by construction.
++- ✅ The webhook being slow or down has no effect on API requests (requirement 3).
++- ✅ No new infrastructure: we already run, back up, and monitor Postgres.
++- ✅ Pending and failed notifications can be inspected with plain SQL.
++- ⚠️ At-least-once delivery: a crash after a successful POST but before marking the row
++  delivered causes a resend. We'll send the outbox row ID as an idempotency key.
++- ⚠️ We own the retry, backoff, and dead-letter logic and the table cleanup. That is roughly
++  a few hundred lines plus a migration.
++- ⚠️ Polling adds a little latency (seconds) and some steady DB load. Both are negligible at
++  our scale. `LISTEN/NOTIFY` can wake the worker sooner later if we need it.
++
++### (b) Managed message broker (e.g. SQS, Pub/Sub, a hosted Kafka/RabbitMQ)
++
++- ✅ Durable queue with built-in retries and dead-lettering, and it scales to many consumers.
++- ❌ **It doesn't fix the dual-write problem on its own.** Publishing to a broker and
++  committing to Postgres are two separate systems. If we publish and then the transaction
++  fails, a phantom notification goes out. If we commit and the publish fails, the
++  notification is lost. Doing it correctly needs an outbox in front of the broker anyway,
++  which means (a) plus a broker.
++- ❌ Something still has to consume from the broker and call the purchasing webhook, unless
++  purchasing subscribes directly. That is a cross-team change nobody has agreed to.
++- ❌ It adds a new dependency: cost, IAM/credentials, local-dev and CI emulation, and
++  on-call knowledge.
++- The usual argument that serious companies use brokers is true, but it doesn't apply here.
++  Brokers earn their cost when there are many producers or consumers, fan-out, or high
++  throughput. We have one event type, one consumer, and low volume.
++
++### (c) Call the webhook directly from the HTTP request handler
++
++- ✅ Simplest to write, with no new tables or processes.
++- ❌ Every quantity update now depends on the purchasing team's uptime and latency. A slow
++  webhook means slow inventory writes (violates requirement 3).
++- ❌ If we call before commit, a rollback produces a phantom notification. If we call after
++  commit, a webhook failure or process crash loses the notification. Nothing retries it
++  (violates requirements 1 and 2).
++- ❌ Handing the call off to a background goroutine to hide the latency loses the
++  notification on restart.
++
++## Decision (proposed)
++
++Adopt **option (a), a transactional outbox in our Postgres database with a polling worker**
++that delivers to the purchasing webhook with retries, exponential backoff, and an
++idempotency key per notification.
++
++Reject (c) because it fails the core reliability requirements.
++
++Defer (b). Revisit it if any of these become true: more consumers need the same events,
++notification volume makes polling a real cost, or the organisation standardises on a broker.
++The outbox will still be useful then, because the worker would publish to the broker instead
++of calling the webhook.
++
++## Consequences
++
++- We add a migration for an `outbox` table: id, event type, payload, created_at, attempts,
++  next_attempt_at, delivered_at, last_error.
++- The quantity-update store method writes the item change and the outbox row in one
++  transaction. The in-memory test store needs an equivalent so handlers stay testable.
++- We need a worker with configurable poll interval, max attempts, and webhook URL/secret,
++  using env vars through `internal/config`.
++- The purchasing team must treat the idempotency key as a dedupe key. **This needs their
++  agreement.**
++- We need monitoring for the oldest undelivered row's age and for rows past max attempts,
++  plus a retention job to prune delivered rows.
++
++## Open questions
++
++- **Who makes the final call?** This ADR stays *Proposed* until an owner is named and
++  accepts it.
++- What is the low-stock threshold? Is it per item or global, and should we notify on every
++  drop below it or only when it first crosses?
++- Does the purchasing team need ordering guarantees, or a specific payload schema or signing
++  scheme?

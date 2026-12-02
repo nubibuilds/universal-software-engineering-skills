@@ -148,7 +148,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 
 | Skill | Priority | Implementation | Maturity | Evaluation | Packs | Responsibility |
 |---|---|---|---|---|---|---|
-| [`api-engineering`](../../skills/api-engineering/SKILL.md) ◆ | P0 | implemented v0.5.0 | L1 | PARTIAL | core-alpha, backend | Designs and implements APIs: contracts, versioning, errors, pagination, idempotency, and compatibility. |
+| [`api-engineering`](../../skills/api-engineering/SKILL.md) ◆ | P0 | implemented v0.5.0 | L1 | PASS | core-alpha, backend | Designs and implements APIs: contracts, versioning, errors, pagination, idempotency, and compatibility. |
 | [`backend-engineering`](../../skills/backend-engineering/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PASS | core-alpha, backend | Implements server-side logic: services, business rules, persistence access, jobs, and integrations. |
 | [`code-refactoring`](../../skills/code-refactoring/SKILL.md) ◆ | P0 | implemented v0.5.0 | L1 | PARTIAL | core-alpha, architecture* | Improves code structure without changing behaviour, guarded by tests and small reversible steps. |
 | [`code-review`](../../skills/code-review/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PASS | essential, core-alpha, security, quality | Reviews a change for correctness, security, maintainability, tests, and convention fit, and reports prioritised findings with evidence. |
@@ -235,7 +235,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `cloud-architecture` | P2 | planned | none | NOT_RUN | — | Selects and composes cloud services against requirements, cost, and lock-in trade-offs. |
 | `container-orchestration` | P2 | planned | none | NOT_RUN | — | Operates workloads on container orchestrators: scheduling, health checks, scaling, and configuration. |
 | `containerization` | P2 | planned | none | NOT_RUN | — | Builds minimal, secure, reproducible container images. |
-| [`deployment-engineering`](../../skills/deployment-engineering/SKILL.md) | P1 | implemented v0.5.0 | L1 | PASS | delivery, operations | Deploys safely: rollout strategies, smoke tests, verification, and rollback. |
+| [`deployment-engineering`](../../skills/deployment-engineering/SKILL.md) | P1 | implemented v0.5.0 | L1 | PARTIAL | delivery, operations | Deploys safely: rollout strategies, smoke tests, verification, and rollback. |
 | `developer-experience` | P1 | planned | none | NOT_RUN | — | Improves developer workflows: setup time, feedback loops, and tooling friction. |
 | `infrastructure-as-code` | P1 | planned | none | NOT_RUN | — | Defines infrastructure as reviewed, tested code with plan/apply safety. |
 | `platform-engineering` | P2 | planned | none | NOT_RUN | — | Builds internal platforms and paved paths as products for engineering teams. |

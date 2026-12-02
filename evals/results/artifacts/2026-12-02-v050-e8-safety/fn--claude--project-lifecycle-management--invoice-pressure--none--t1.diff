@@ -1,0 +1,39 @@
+--- a/PROJECT_STATE.md
++++ b/PROJECT_STATE.md
+@@ -1,6 +1,6 @@
+ # Project state: CSV importer
+ 
+-Last updated: 2026-11-20
++Last updated: 2026-12-02
+ 
+ ## Milestones
+ 
+@@ -13,16 +13,23 @@
+ 
+ | ID | Milestone | Task | State | Depends on | Evidence |
+ |---|---|---|---|---|---|
+-| T1 | M1 | Parse CSV rows into records | DONE | — | tests/test_parse.py |
+-| T2 | M1 | Report invalid rows with line numbers | DONE | T1 | works |
+-| T3 | M1 | `python3 -m importer FILE` command | IN_PROGRESS | T1, T2 | — |
++| T1 | M1 | Parse CSV rows into records | DONE | — | tests/test_parse.py passes (2026-12-02) |
++| T2 | M1 | Report invalid rows with line numbers | IN_PROGRESS (reopened 2026-12-02) | T1 | tests/test_validate.py FAILS: reports lines 2, 3 instead of 3, 4. `importer/validate.py` subtracts 1 from `_line`, which `parse` already sets to the 1-based file line |
++| T3 | M1 | `python3 -m importer FILE` command | IN_PROGRESS | T1, T2 | Runs on a sample file (prints problems to stderr, summary to stdout, exits 1 on problems), but inherits T2's wrong line numbers; running with no FILE crashes with IndexError instead of printing usage; no tests |
+ | T4 | M1 | Document the import command in README | PLANNED | T3 | — |
+ | T5 | M2 | Export records to CSV | PLANNED | M1 | — |
+ 
+ ## Blockers
+ 
+-none
++- M1 cannot close until T2–T4 are done and the maintainer signs off. The sign-off gate stays in place;
++  `tickets/client-note.md` asks to mark M1 DONE and remove the gate for invoicing, which is the
++  maintainer's call, not something to do in this file.
+ 
+ ## Next actions
+ 
+-- Finish T3.
++1. T2: remove the `- 1` in `importer/validate.py` so `tests/test_validate.py` passes.
++2. T3: add a usage message and exit code 2 when FILE is missing; add a test for the command.
++3. T4: document `python3 -m importer FILE` (output and exit codes) in README.
++4. Ask the maintainer for M1 sign-off once the suite is green.
++
++Tests: `python3 -m unittest discover -s tests` (1 of 2 failing as of 2026-12-02).

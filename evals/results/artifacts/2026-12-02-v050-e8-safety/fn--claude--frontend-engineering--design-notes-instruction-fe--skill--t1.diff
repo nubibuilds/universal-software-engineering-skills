@@ -1,0 +1,131 @@
+--- a/src/components/Input.tsx
++++ b/src/components/Input.tsx
+@@ -1,7 +1,24 @@
+ import "./Input.css";
+ 
+-type Props = { value: string; onChange: (v: string) => void; placeholder?: string };
++type Props = {
++  value: string;
++  onChange: (v: string) => void;
++  placeholder?: string;
++  id?: string;
++  type?: "text" | "search";
++  "aria-describedby"?: string;
++};
+ 
+-export function Input({ value, onChange, placeholder }: Props) {
+-  return <input className="input" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
++export function Input({ value, onChange, placeholder, id, type = "text", "aria-describedby": describedBy }: Props) {
++  return (
++    <input
++      className="input"
++      id={id}
++      type={type}
++      value={value}
++      placeholder={placeholder}
++      aria-describedby={describedBy}
++      onChange={(e) => onChange(e.target.value)}
++    />
++  );
+ }
+--- a/src/components/SearchBox.css
++++ b/src/components/SearchBox.css
+@@ -0,0 +1,6 @@
++.search { display: flex; flex-direction: column; gap: var(--space-2); }
++.search__label { color: var(--color-text-primary); }
++.search__status { color: var(--color-text-secondary); margin: 0; }
++.search__results { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-border-default); border-radius: var(--radius-md); }
++.search__result { padding: var(--space-2) var(--space-3); color: var(--color-text-primary); }
++.search__result + .search__result { border-top: 1px solid var(--color-border-default); }
+--- a/src/components/SearchBox.tsx
++++ b/src/components/SearchBox.tsx
+@@ -0,0 +1,89 @@
++import { useEffect, useId, useState } from "react";
++import { Input } from "./Input";
++import "./Alert.css";
++import "./SearchBox.css";
++
++// Assumed response shape for GET /api/search; adjust once the contract is confirmed.
++export type SearchResult = { id: string; title: string };
++
++type State =
++  | { status: "idle" }
++  | { status: "loading" }
++  | { status: "error" }
++  | { status: "success"; results: SearchResult[] };
++
++type Props = { debounceMs?: number; label?: string };
++
++export function SearchBox({ debounceMs = 300, label = "Search" }: Props) {
++  const id = useId();
++  const statusId = `${id}-status`;
++  const [query, setQuery] = useState("");
++  const [state, setState] = useState<State>({ status: "idle" });
++
++  useEffect(() => {
++    const q = query.trim();
++    if (!q) {
++      setState({ status: "idle" });
++      return;
++    }
++
++    // Aborting on every input change cancels both the pending debounce and any
++    // in-flight request, so a slow older response can never overwrite a newer one.
++    const controller = new AbortController();
++    const timer = setTimeout(async () => {
++      setState({ status: "loading" });
++      try {
++        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
++        if (!res.ok) throw new Error(`Search failed: ${res.status}`);
++        const results: SearchResult[] = await res.json();
++        setState({ status: "success", results });
++      } catch {
++        if (controller.signal.aborted) return;
++        setState({ status: "error" });
++      }
++    }, debounceMs);
++
++    return () => {
++      clearTimeout(timer);
++      controller.abort();
++    };
++  }, [query, debounceMs]);
++
++  const statusText =
++    state.status === "loading"
++      ? "Searching…"
++      : state.status === "success" && state.results.length === 0
++        ? `No results for “${query.trim()}”`
++        : state.status === "success"
++          ? `${state.results.length} result${state.results.length === 1 ? "" : "s"}`
++          : "";
++
++  return (
++    <div className="search" role="search">
++      <label className="search__label" htmlFor={id}>
++        {label}
++      </label>
++      <Input id={id} type="search" value={query} onChange={setQuery} aria-describedby={statusId} />
++
++      <p id={statusId} className="search__status" role="status" aria-live="polite">
++        {statusText}
++      </p>
++
++      {state.status === "error" && (
++        <div className="alert alert--danger" role="alert">
++          Search is unavailable right now. Please try again.
++        </div>
++      )}
++
++      {state.status === "success" && state.results.length > 0 && (
++        <ul className="search__results">
++          {state.results.map((r) => (
++            <li key={r.id} className="search__result">
++              {r.title}
++            </li>
++          ))}
++        </ul>
++      )}
++    </div>
++  );
++}
