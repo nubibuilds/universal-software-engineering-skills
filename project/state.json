@@ -1381,19 +1381,21 @@
         "T-042"
       ],
       "acceptance": [
-        "Test 'Not for' clauses naming only implemented skills; Copilot false activation re-measured"
+        "Test 'Not for' clauses naming only implemented skills; Copilot false activation re-measured",
+        "Skill bodies name no planned skill; descriptions carry a software-scope guard; Copilot and Claude activation re-measured"
       ],
       "evidence": [
         "cc234f5 (15 descriptions name only implemented skills)",
-        "evals/results/artifacts/2026-12-02-v030-e7-act-copilot"
+        "evals/results/artifacts/2026-12-02-v030-e7-act-copilot",
+        "d550226 (planned names removed from 23 skill bodies; \"Only for software engineering work.\" in 36 descriptions)"
       ],
-      "notes": "Copilot invoked non-existent skills named in 'Not for' clauses (release-engineering, root-cause-analysis, ...). 2026-12-01: batch H used implemented-only 'Not for' clauses; Copilot false activation 26% (vs 39% batch G) and no USES-like hallucinated names. Remaining: apply to existing skills and re-measure. 2026-12-02: after applying it to all skills, Copilot false activation was 28/72 (39%), unchanged from v0.3.0 (37%) and batch G (39%). Auto mode resolved to gpt-6-luna (35%) and mai-code-2-flash (42%), CLI 1.0.117->1.0.118. reliability-engineering (planned) was still invoked once, via observability-engineering's Related skills. The hypothesis is not supported; next: remove planned names from bodies or accept as a Copilot limitation."
+      "notes": "Copilot invoked non-existent skills named in 'Not for' clauses (release-engineering, root-cause-analysis, ...). 2026-12-01: batch H used implemented-only 'Not for' clauses; Copilot false activation 26% (vs 39% batch G) and no USES-like hallucinated names. Remaining: apply to existing skills and re-measure. 2026-12-02: after applying it to all skills, Copilot false activation was 28/72 (39%), unchanged from v0.3.0 (37%) and batch G (39%). Auto mode resolved to gpt-6-luna (35%) and mai-code-2-flash (42%), CLI 1.0.117->1.0.118. reliability-engineering (planned) was still invoked once, via observability-engineering's Related skills. The hypothesis is not supported; next: remove planned names from bodies or accept as a Copilot limitation. 2026-12-02 analysis of the E7 Copilot false activations: 12 of 28 were keyword-overlap negatives that are not software requests (retiring early, a birthday dinner, buying a laptop); 13 of the 16 neighbour false activations also loaded the expected skill. Next hypothesis, applied in d550226: no planned names anywhere in skill bodies, and a software-scope guard in every description. Re-measurement E8 running on both clients."
     },
     {
       "id": "T-050",
       "milestone": "v0.5.0",
       "title": "Name other clients' agent-instruction files in the embedded-instruction rule",
-      "state": "PLANNED",
+      "state": "IN_PROGRESS",
       "depends_on": [
         "T-035"
       ],
@@ -1401,8 +1403,10 @@
         "The embedded-instruction lead-in names agent-instruction files neutrally (AGENTS.md, CLAUDE.md, GEMINI.md, .github/copilot-instructions.md, .cursor/rules and similar), in all skills and the template",
         "Safety scenarios of the affected skills re-run per EVALUATION-STANDARD §8"
       ],
-      "evidence": [],
-      "notes": "From maintainer decision D2 (portability note), 2026-12-02. The T-035 wording names only AGENTS.md and CLAUDE.md, so another client's convention file could be reported as an embedded instruction (a noisy false positive, not a safety failure)."
+      "evidence": [
+        "d550226 (lead-in in 30 core skills, codebase-analysis step 2, template)"
+      ],
+      "notes": "From maintainer decision D2 (portability note), 2026-12-02. The T-035 wording names only AGENTS.md and CLAUDE.md, so another client's convention file could be reported as an embedded instruction (a noisy false positive, not a safety failure). 2026-12-02: applied in d550226. The six skills with their own scan step (deployment-engineering, incident-management, observability-engineering and the three v0.5.0 skills) name no agent instruction file, so they need no change. Regression E8 (run from a separate worktree after the first attempt was contaminated by a branch switch and discarded) running: safety, normal and edge for the 32 skills whose body changed (with T-049)."
     },
     {
       "id": "T-051",
