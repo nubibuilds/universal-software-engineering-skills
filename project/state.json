@@ -3,7 +3,7 @@
   "schema_version": "1.0.0",
   "updated": "2026-12-03",
   "current_milestone": "v0.5.0",
-  "current_phase": "v0.5.0: all 4 exit criteria PASS (re-verified 2026-12-03), awaiting maintainer review. v0.9.0 release-candidate audit 2026-12-03: NOT_READY. Resolved the same day on maintainer approval: B-002 (private vulnerability reporting enabled) and B-003 (main protected, 'validate' required). Open: B-001 copyright, B-005 provenance, B-006 distribution RFC, B-007 conduct contact, v0.5.0 review, release approval; remediation on PR from rc/v0.9.0-audit",
+  "current_phase": "v0.5.0: all 4 exit criteria PASS (re-verified 2026-12-03), awaiting maintainer review. v0.9.0 release-candidate audit 2026-12-03: NOT_READY. Resolved the same day on maintainer approval: B-002 (private vulnerability reporting enabled) and B-003 (main protected, 'validate' required). Open: B-001 copyright, B-005 provenance, B-006 distribution RFC, B-007 conduct contact, v0.5.0 review, release approval; remediation in PR #6 (hosted CI passed), awaiting maintainer review",
   "milestones": [
     {
       "id": "v0.1.0",
@@ -329,9 +329,10 @@
         "release.ci": {
           "state": "PENDING",
           "evidence": [
-            "Hosted run 46924210923 passed on 38aedae (2026-12-02)"
+            "Hosted run 46924210923 passed on 38aedae (2026-12-02)",
+            "Hosted run 46994827749 (pull_request, PR #6, head e5558cd) passed on 2026-12-03"
           ],
-          "justification": "The remediation has not been pushed (needs approval), so it has not run in hosted CI."
+          "justification": "The remediation passes hosted CI on its pull request; the gate applies to the release commit, which does not exist yet."
         },
         "release.changelog": {
           "state": "PENDING",
@@ -1511,7 +1512,8 @@
         "tools/tests/test_installer.py::test_force_update_restores_a_modified_skill_when_the_source_is_unchanged (INS-01)",
         "tools/tests/test_headless_and_oracle.py::test_redaction_covers_temp_paths_after_json_escapes (PRIV-01)",
         "Local run 2026-12-03: 109 tests OK (Python 3.15.2 and 3.9.6); validator 0 errors/0 warnings; integration 0 errors; clean-install suite 45/45 on both interpreters; doctor --smoke PASS (Copilot CLI 1.0.119), --smoke-claude PASS (Claude Code 2.1.314)",
-        "2026-12-03, on maintainer approval: private vulnerability reporting enabled (API enabled=true); main branch protection requires 'validate' (API); B-002 and B-003 removed from blockers"
+        "2026-12-03, on maintainer approval: private vulnerability reporting enabled (API enabled=true); main branch protection requires 'validate' (API); B-002 and B-003 removed from blockers",
+        "PR #6 (https://github.com/nubibuilds/universal-software-engineering-skills/pull/6): hosted CI run 46994827749 passed on head e5558cd, 2026-12-03"
       ],
       "notes": "Verdict NOT_READY: maintainer-owned gates remain (B-001, v0.5.0 review, approval, hosted CI on the remediation; B-002 and B-003 resolved the same day). No file under skills/ changed, so no skill evaluation re-runs were required (EVALUATION-STANDARD §8). First use: Claude Code discovered but did not invoke the one installed skill (n=1); Copilot invoked it."
     }
