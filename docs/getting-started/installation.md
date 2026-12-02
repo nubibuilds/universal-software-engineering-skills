@@ -19,6 +19,10 @@ USES skills are plain [Agent Skills](https://agentskills.io/specification) direc
 
 For any other location, such as a user-level directory or another client, check that client's own documentation and pass the directory with `--dest`. USES has not verified any user-scope path or any other client. See `registry/compatibility.json` for what has been tested.
 
+## Name collisions with a client's own skills
+
+A client may ship skills of its own. `python3 tools/integration/integration.py` lists the collisions USES knows of. In Claude Code, a project skill named `code-review` replaces the bundled skill of the same name for that project, so installing USES `code-review` changes what that name does there ([Claude Code skills documentation](https://code.claude.com/docs/en/skills), checked 2026-11-29; recorded in `evals/interoperability/client-builtins.json`). Uninstall it to get the bundled skill back.
+
 ## Experimental skills need an explicit opt-in
 
 Every skill below maturity L2 is experimental, and so is every pack marked `experimental`. The installer refuses to install them unless you pass `--allow-experimental`. As of this release, every USES skill is L1, so every install needs the flag. Maturity levels are defined in `docs/specifications/EVALUATION-STANDARD.md` §9.
@@ -55,7 +59,7 @@ python3 tools/installer/install.py rollback --client claude --project ~/code/my-
 
 ## Version pinning
 
-- `--ref <git-ref>` installs or updates from a commit or tag of your clone instead of the working tree. For example, `--ref v0.2.0` uses the skills as they were in that release.
+- `--ref <git-ref>` installs or updates from a commit or tag of your clone instead of the working tree. For example, `--ref 38aedae` uses the skills as they were at that commit. No release has been tagged yet. Once one is, `--ref <tag>` pins to it in the same way.
 - `--pin` marks a skill as pinned. A bulk `update` (no skill names) skips pinned skills. `update <skill>` still moves a pinned skill when you name it, and the pin stays on. `pin` and `unpin` change the flag later.
 
 ## What the installer protects
@@ -67,6 +71,7 @@ python3 tools/installer/install.py rollback --client claude --project ~/code/my-
 | An update, install or uninstall fails part-way | Each skill is copied to `.uses/staging/` first, so one skill is never left half-copied. Skills already replaced earlier in the same command stay replaced. Run `rollback` to restore the snapshot taken before the command started |
 | You want to undo a change | `rollback` restores the most recent snapshot from `.uses/backups/` and then deletes that snapshot. Run it again to go one step further back |
 | A source skill contains a symlink, or a `--ref` archive contains anything other than plain files and directories | Refused |
+| `.uses/` names a skill that is not a plain skill ID, such as `../x` (for example, state committed in a project you cloned) | Every command refuses and changes nothing. `doctor.py` reports the problem |
 
 The installer keeps its state in `<skill directory>/.uses/`: `manifest.json`, which holds each skill's version, source, pin and per-file SHA-256, plus backups and staging. Claude Code 2.1.314 and Copilot CLI 1.0.117 both ignored this directory when they discovered skills (2026-11-30). Delete `.uses/` only if you also want to forget what USES installed.
 

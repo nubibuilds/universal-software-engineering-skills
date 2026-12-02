@@ -215,6 +215,15 @@ class HeadlessTests(unittest.TestCase):
         self.assertNotIn("/private/tmp", out)
         self.assertIn("src/tmp/keep", out)
 
+    def test_redaction_covers_temp_paths_after_json_escapes(self):
+        # Regression (v0.9.0 RC audit, PRIV-01): in JSON a newline is the two characters \n, so a backtrace path
+        # such as "---\n/private/var/folders/<id>/T/..." followed a word character and escaped the redaction.
+        text = '"out": "---Backtrace---\\n/private/var/folders/5z/abc123/T/uses-oracle-x/ws/a.rb:6\\t/tmp/y/z"'
+        out = headless._redact(text, Path("/nonexistent"))
+        self.assertNotIn("/var/folders", out)
+        self.assertNotIn("/tmp/y", out)
+        self.assertEqual(out.count("<SCRATCH>"), 2)
+
     def test_prepare_works_without_a_fixture(self):
         # Regression (2026-11-30): context-only scenarios (fixture 'none') failed at the initial git commit.
         root = Path(tempfile.mkdtemp())

@@ -523,8 +523,9 @@ ENVIRONMENT = ("macOS (Darwin 27.2.0, arm64); fresh git workspace per run in the
 
 
 # Agent scratch directories embed the home path as a slug (/private/tmp/claude-501/-Users-<name>-<project>/...), and
-# run.json keeps truncated copies of paths, so prefix replacement alone misses them (found 2026-11-30).
-_SCRATCH = re.compile(r"(?<![\w.-])(?:/private)?/(?:tmp|var/folders)/[^\s\"'\\]*")
+# run.json keeps truncated copies of paths, so prefix replacement alone misses them (found 2026-11-30). In JSON text a
+# path can also follow an escape such as \n or \t, whose letter would otherwise defeat the lookbehind (PRIV-01, 2026-12-03).
+_SCRATCH = re.compile(r"(?:(?<=\\[nrt])|(?<![\w.-]))(?:/private)?/(?:tmp|var/folders)/[^\s\"'\\]*")
 
 
 def _redact(text: str, root: Path) -> str:
