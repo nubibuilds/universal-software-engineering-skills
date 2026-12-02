@@ -4,7 +4,7 @@
 
 USES is an open-source collection of [Agent Skills](https://agentskills.io/specification). Skills are folders of instructions that AI coding agents load on demand. These ones help agents *practise software engineering*: understanding a codebase before changing it, finding root causes instead of patching symptoms, reviewing changes with evidence, and judging whether something is ready to ship.
 
-> **Status: pre-release.** 36 skills exist, all at maturity **L1 (Experimental)**; no skill is stable yet. v0.2.0 and v0.3.0 are closed; v0.5.0 Full Lifecycle Beta meets its exit criteria and awaits maintainer review. The v0.9.0 release-candidate audit found the project **not ready** for a public release: see the [readiness assessment](docs/verification/v0.9.0-release-candidate-audit.md) and [Limitations](#limitations). Compatibility is verified on Claude Code, partial on GitHub Copilot CLI, and untested elsewhere.
+> **Status: v0.9.0 public release candidate (pre-release).** 36 skills exist, all at maturity **L1 (Experimental)**; no skill is stable yet. All release gates passed on 2026-12-03; see the [readiness assessment](docs/verification/v0.9.0-release-candidate-audit.md) and [Limitations](#limitations). Compatibility is verified on Claude Code, partial on GitHub Copilot CLI, and untested elsewhere.
 
 ## The problem
 
@@ -156,7 +156,7 @@ This prints what has been completed, what is in progress, which evaluations actu
 - 32 specialist skills that the implemented skills defer to, such as `database-migration` and `threat-modeling`, are not implemented yet. The implemented skills work standalone, but they hand off to skills that do not exist.
 - Agent behaviour varies between models, versions, and runs. A skill update states the intended change in behaviour; it cannot guarantee identical behaviour.
 - Vulnerabilities can be reported privately (see [SECURITY.md](SECURITY.md)). Conduct reports go to the contact in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
-- No release has been tagged. Install from a clone of the default branch, or pin to a commit with `--ref`.
+- Pin to a release with `--ref v0.9.0`, or to any commit with `--ref <sha>`.
 
 ## License
 

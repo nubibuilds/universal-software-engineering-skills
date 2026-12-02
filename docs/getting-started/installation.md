@@ -59,7 +59,7 @@ python3 tools/installer/install.py rollback --client claude --project ~/code/my-
 
 ## Version pinning
 
-- `--ref <git-ref>` installs or updates from a commit or tag of your clone instead of the working tree. For example, `--ref 38aedae` uses the skills as they were at that commit. No release has been tagged yet. Once one is, `--ref <tag>` pins to it in the same way.
+- `--ref <git-ref>` installs or updates from a commit or tag of your clone instead of the working tree. For example, `--ref v0.9.0` uses the skills as they were in that release, and `--ref 38aedae` uses them as they were at that commit.
 - `--pin` marks a skill as pinned. A bulk `update` (no skill names) skips pinned skills. `update <skill>` still moves a pinned skill when you name it, and the pin stays on. `pin` and `unpin` change the flag later.
 
 ## What the installer protects

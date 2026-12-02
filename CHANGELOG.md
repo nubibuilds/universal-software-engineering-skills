@@ -4,6 +4,10 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-03
+
+First tagged release, published as a **pre-release** (public release candidate). It covers all work since the project started; the earlier milestones (v0.1.0 to v0.5.0) were not tagged. Every skill is L1 (Experimental) and needs `--allow-experimental`. Release readiness: `docs/verification/v0.9.0-release-candidate-audit.md`. The release procedure is proposed in RFC issue #8.
+
 ### Security (v0.9.0 release-candidate audit)
 - `tools/installer/install.py`: skill IDs read from `.uses/` state are now checked before use. Before this fix, a crafted backup or manifest, for example one committed in a cloned project, made `rollback` or `uninstall` delete directories outside the skill directory (SEC-01). Every command now refuses any ID that is not a plain skill ID and changes nothing. `doctor.py` reports such state instead of crashing.
 - `tools/evaluation-runner/headless.py`: evidence redaction now also removes temp paths that follow a JSON escape such as `\n` (PRIV-01). Six archived files from earlier runs keep a per-user macOS temp path, and they were left unchanged.

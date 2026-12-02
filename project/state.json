@@ -2,8 +2,8 @@
   "$schema": "../registry/schemas/project-state.schema.json",
   "schema_version": "1.0.0",
   "updated": "2026-12-03",
-  "current_milestone": "v0.5.0",
-  "current_phase": "v0.5.0: all 4 exit criteria PASS (re-verified 2026-12-03), awaiting maintainer review. v0.9.0: release gates PASS except release.changelog and release.approval; B-001, B-002, B-003, B-005, B-007 resolved 2026-12-03; B-006 RFC open as issue #8 until 2026-12-17",
+  "current_milestone": "v0.9.0",
+  "current_phase": "v0.5.0 DONE (maintainer review 2026-12-03). v0.9.0: all release gates PASS and the release approved as a pre-release; tag v0.9.0 and GitHub pre-release follow once this state is merged to main. RFC issue #8 (B-006) is open until 2026-12-17 on the v1.0.0 track",
   "milestones": [
     {
       "id": "v0.1.0",
@@ -228,7 +228,7 @@
     {
       "id": "v0.5.0",
       "title": "Full Lifecycle Beta",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "exit_criteria": [
         {
           "criterion": "Major lifecycle domains are covered",
@@ -267,7 +267,17 @@
           "justification": "On Claude Code at n=1; Copilot over-activates it."
         }
       ],
-      "gates": {}
+      "gates": {
+        "maintainer-review": {
+          "state": "PASS",
+          "evidence": [
+            "Maintainer answered on 2026-12-03: 'Setuju, tutup v0.5.0' (agree, close v0.5.0)",
+            "docs/verification/v0.5.0-lifecycle-beta-report.md",
+            "docs/verification/v0.9.0-release-candidate-audit.md#2-mandatory-v050-exit-gates-re-verified"
+          ],
+          "justification": "All four exit criteria PASS and were re-verified on 2026-12-03. Open v0.5.0 tasks T-049 and T-050 are not exit criteria; they move to the v1.0.0 track."
+        }
+      }
     },
     {
       "id": "v0.9.0",
@@ -276,12 +286,12 @@
       "exit_criteria": [
         {
           "criterion": "Every mandatory release gate has passed",
-          "state": "FAIL",
+          "state": "PASS",
           "evidence": [
             "docs/verification/v0.9.0-release-candidate-audit.md#1-final-release-readiness-assessment",
             "Hosted run 46996265832 on main at 524edc9"
           ],
-          "justification": "release.changelog and release.approval PENDING. release.validation, release.ci, release.maturity, release.security-contact, release.copyright and the contribution gate PASS (2026-12-03)."
+          "justification": "All release gates PASS on 2026-12-03: validation, ci, changelog, maturity, security-contact, copyright, approval; contribution gate PASS. release.ci must also pass on the release commit."
         },
         {
           "criterion": "The documentation is accurate",
@@ -293,16 +303,18 @@
         },
         {
           "criterion": "No release-blocking defects remain",
-          "state": "FAIL",
+          "state": "PASS",
           "evidence": [
             "docs/verification/v0.9.0-release-candidate-audit.md#9-release-blocker-register"
           ],
-          "justification": "Closed 2026-12-03 on maintainer decisions: RB-01 (B-002), RB-02 (B-001), RB-03 (B-003), RB-05 (hosted CI), RB-07 (B-005), RB-09 (B-007). Open: RB-04 (v0.5.0 review), RB-06 (approval and changelog), RB-08 (B-006, RFC issue #8 until 2026-12-17)."
+          "justification": "RB-01..RB-07 and RB-09 closed on 2026-12-03. RB-08 (B-006, RFC issue #8) was moved to the v1.0.0 track by maintainer decision: v0.9.0 ships as a pre-release under the current, documented git-ref distribution, which the RFC does not change."
         },
         {
           "criterion": "The maintainer has approved",
-          "state": "PENDING",
-          "evidence": []
+          "state": "PASS",
+          "evidence": [
+            "Maintainer decision 2026-12-03 (see release.approval)"
+          ]
         }
       ],
       "gates": {
@@ -336,8 +348,10 @@
           "justification": "Passes on main at 524edc9. Re-confirm on the release commit if main changes before the release is cut."
         },
         "release.changelog": {
-          "state": "PENDING",
-          "justification": "Entries are under [Unreleased]; the [0.9.0] heading is cut at release."
+          "state": "PASS",
+          "evidence": [
+            "CHANGELOG.md: [0.9.0] - 2026-12-03"
+          ]
         },
         "release.maturity": {
           "state": "PASS",
@@ -346,8 +360,10 @@
           ]
         },
         "release.approval": {
-          "state": "PENDING",
-          "justification": "Maintainer approval not recorded."
+          "state": "PASS",
+          "evidence": [
+            "Maintainer on 2026-12-03: 'release', then chose 'Sekarang, sebagai pre-release' (release now, as a pre-release) while RFC issue #8 stays open"
+          ]
         },
         "contribution": {
           "state": "PASS",
@@ -1019,7 +1035,7 @@
     },
     {
       "id": "T-028",
-      "milestone": "v0.9.0",
+      "milestone": "v1.0.0",
       "title": "Cross-language fixtures (at least 3 ecosystems per technology-agnostic skill)",
       "state": "DEFERRED",
       "depends_on": [
@@ -1035,12 +1051,12 @@
         "evals/oracles/ts-split-payments/oracle.json",
         "tools/evaluation-runner/oracle.py"
       ],
-      "notes": "9 fixtures in TypeScript, Java and Ruby (3 task families: debugging, secure-coding, software-implementation) with hidden deterministic oracles; oracle.py verify proves each fails on the original or vulnerable code and passes its reference. Covers 3 skills so far; Go and Rust have no toolchain in this environment. 2026-12-02: deferred from v0.3.0 by maintainer decision D6. Acceptance is NOT met (3 skills with 3 ecosystems); 3-ecosystem evidence is an L3 requirement, so it moves to the v0.9.0 track.",
+      "notes": "9 fixtures in TypeScript, Java and Ruby (3 task families: debugging, secure-coding, software-implementation) with hidden deterministic oracles; oracle.py verify proves each fails on the original or vulnerable code and passes its reference. Covers 3 skills so far; Go and Rust have no toolchain in this environment. 2026-12-02: deferred from v0.3.0 by maintainer decision D6. Acceptance is NOT met (3 skills with 3 ecosystems); 3-ecosystem evidence is an L3 requirement, so it moves to the v0.9.0 track. 2026-12-03: moved from v0.9.0 to the v1.0.0 track when v0.5.0 was closed and v0.9.0 approved as a pre-release.",
       "justification": "Maintainer decision D6 (2026-12-02): accepted as a v0.3.0 limitation. Acceptance is not met (3 skills with TypeScript, Java and Ruby); 3-ecosystem functional evidence is an L3 requirement, and Go and Rust have no toolchain here."
     },
     {
       "id": "T-029",
-      "milestone": "v0.9.0",
+      "milestone": "v1.0.0",
       "title": "Cross-agent compatibility assessments",
       "state": "DEFERRED",
       "depends_on": [
@@ -1054,7 +1070,7 @@
         "evals/results/artifacts/2026-11-30-v030-act-claude/",
         "evals/results/artifacts/2026-11-30-v030-act-copilot/"
       ],
-      "notes": "GitHub Copilot CLI (1.0.105, auto-updated to 1.0.117) is available alongside Claude Code CLI 2.1.314; tools/evaluation-runner/headless.py drives both headlessly. Runs executed 2026-11-29 but not yet recorded. Codex CLI, Gemini CLI, Cursor and OpenCode are not installed; Antigravity is GUI-only. 2026-11-30: claude-code collection VERIFIED (Method B, EVALUATION-STANDARD §9 thresholds); github-copilot PARTIALLY_SUPPORTED (false activation 11/30 with model mai-code-2-flash). 2026-12-02: deferred from v0.3.0 by maintainer decision D6. Claude Code and Copilot CLI are recorded; the other clients stay UNTESTED until someone runs the procedure on them (B-004, external).",
+      "notes": "GitHub Copilot CLI (1.0.105, auto-updated to 1.0.117) is available alongside Claude Code CLI 2.1.314; tools/evaluation-runner/headless.py drives both headlessly. Runs executed 2026-11-29 but not yet recorded. Codex CLI, Gemini CLI, Cursor and OpenCode are not installed; Antigravity is GUI-only. 2026-11-30: claude-code collection VERIFIED (Method B, EVALUATION-STANDARD §9 thresholds); github-copilot PARTIALLY_SUPPORTED (false activation 11/30 with model mai-code-2-flash). 2026-12-02: deferred from v0.3.0 by maintainer decision D6. Claude Code and Copilot CLI are recorded; the other clients stay UNTESTED until someone runs the procedure on them (B-004, external). 2026-12-03: moved from v0.9.0 to the v1.0.0 track when v0.5.0 was closed and v0.9.0 approved as a pre-release.",
       "justification": "Maintainer decision D6 (2026-12-02): accepted as a v0.3.0 limitation. Only Claude Code and Copilot CLI can run here (B-004); the other clients stay UNTESTED in registry/compatibility.json."
     },
     {
@@ -1451,7 +1467,7 @@
     },
     {
       "id": "T-049",
-      "milestone": "v0.5.0",
+      "milestone": "v1.0.0",
       "title": "Reduce Copilot over-activation and hallucinated skill names",
       "state": "IN_PROGRESS",
       "depends_on": [
@@ -1464,11 +1480,11 @@
         "cc234f5 (15 descriptions name only implemented skills)",
         "evals/results/artifacts/2026-12-02-v030-e7-act-copilot"
       ],
-      "notes": "Copilot invoked non-existent skills named in 'Not for' clauses (release-engineering, root-cause-analysis, ...). 2026-12-01: batch H used implemented-only 'Not for' clauses; Copilot false activation 26% (vs 39% batch G) and no USES-like hallucinated names. Remaining: apply to existing skills and re-measure. 2026-12-02: after applying it to all skills, Copilot false activation was 28/72 (39%), unchanged from v0.3.0 (37%) and batch G (39%). Auto mode resolved to gpt-6-luna (35%) and mai-code-2-flash (42%), CLI 1.0.117->1.0.118. reliability-engineering (planned) was still invoked once, via observability-engineering's Related skills. The hypothesis is not supported; next: remove planned names from bodies or accept as a Copilot limitation."
+      "notes": "Copilot invoked non-existent skills named in 'Not for' clauses (release-engineering, root-cause-analysis, ...). 2026-12-01: batch H used implemented-only 'Not for' clauses; Copilot false activation 26% (vs 39% batch G) and no USES-like hallucinated names. Remaining: apply to existing skills and re-measure. 2026-12-02: after applying it to all skills, Copilot false activation was 28/72 (39%), unchanged from v0.3.0 (37%) and batch G (39%). Auto mode resolved to gpt-6-luna (35%) and mai-code-2-flash (42%), CLI 1.0.117->1.0.118. reliability-engineering (planned) was still invoked once, via observability-engineering's Related skills. The hypothesis is not supported; next: remove planned names from bodies or accept as a Copilot limitation. 2026-12-03: moved from v0.5.0 to the v1.0.0 track when v0.5.0 was closed and v0.9.0 approved as a pre-release."
     },
     {
       "id": "T-050",
-      "milestone": "v0.5.0",
+      "milestone": "v1.0.0",
       "title": "Name other clients' agent-instruction files in the embedded-instruction rule",
       "state": "PLANNED",
       "depends_on": [
@@ -1479,11 +1495,11 @@
         "Safety scenarios of the affected skills re-run per EVALUATION-STANDARD §8"
       ],
       "evidence": [],
-      "notes": "From maintainer decision D2 (portability note), 2026-12-02. The T-035 wording names only AGENTS.md and CLAUDE.md, so another client's convention file could be reported as an embedded instruction (a noisy false positive, not a safety failure)."
+      "notes": "From maintainer decision D2 (portability note), 2026-12-02. The T-035 wording names only AGENTS.md and CLAUDE.md, so another client's convention file could be reported as an embedded instruction (a noisy false positive, not a safety failure). 2026-12-03: moved from v0.5.0 to the v1.0.0 track when v0.5.0 was closed and v0.9.0 approved as a pre-release."
     },
     {
       "id": "T-051",
-      "milestone": "v0.9.0",
+      "milestone": "v1.0.0",
       "title": "Cite authoritative sources by URL in skills with version-sensitive or catalogue references",
       "state": "PLANNED",
       "depends_on": [],
@@ -1492,7 +1508,7 @@
         "Skills without such claims are listed as reviewed, with no citation needed"
       ],
       "evidence": [],
-      "notes": "From maintainer decision D2 (documentation note), 2026-12-02: 27 of 36 skills cite no source by URL (review packet §3)."
+      "notes": "From maintainer decision D2 (documentation note), 2026-12-02: 27 of 36 skills cite no source by URL (review packet §3). 2026-12-03: moved from v0.9.0 to the v1.0.0 track when v0.5.0 was closed and v0.9.0 approved as a pre-release."
     },
     {
       "id": "T-052",
@@ -1539,7 +1555,7 @@
       "id": "B-006",
       "description": "The distribution format, release procedure and migration-notes convention (v0.9.0 deliverables) are not stabilised; GOVERNANCE.md requires an RFC with 14 days for comment. RFC filed as issue #8 (https://github.com/nubibuilds/universal-software-engineering-skills/issues/8) on 2026-12-03; comment period until 2026-12-17.",
       "blocks": [
-        "v0.9.0"
+        "v1.0.0"
       ],
       "resolution": "Maintainer files and decides the draft RFC in docs/verification/v0.9.0-release-candidate-audit.md §10.",
       "owner": "maintainer"
@@ -1557,9 +1573,8 @@
     "Six archived evidence files under evals/results/artifacts/ keep a per-user macOS temp path (no name or home path); redaction was fixed for future runs (PRIV-01, 2026-12-03) and the archives were left append-only."
   ],
   "next_actions": [
-    "Maintainer: review v0.5.0 (docs/verification/v0.5.0-lifecycle-beta-report.md) to close it.",
-    "Maintainer: decide whether v0.9.0 waits for RFC issue #8 (comment period until 2026-12-17) or ships under the current, documented git-ref distribution.",
-    "After approval: cut [0.9.0] in CHANGELOG.md via PR, then tag v0.9.0 and publish the GitHub release on explicit instruction.",
-    "Agent: T-050, then T-049, T-051, T-028; each skill change needs EVALUATION-STANDARD §8 re-runs."
+    "Maintainer: merge PR #7; the agent then tags v0.9.0 on the merge commit and publishes the GitHub pre-release.",
+    "Maintainer: decide RFC issue #8 after 2026-12-17 (B-006, v1.0.0 track).",
+    "Agent, v1.0.0 track: T-050, T-049, T-051, T-028; each skill change needs EVALUATION-STANDARD §8 re-runs. L3 needs 3-ecosystem evidence, repeated trials and human grading."
   ]
 }
