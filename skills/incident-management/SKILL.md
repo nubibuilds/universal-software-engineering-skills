@@ -1,9 +1,9 @@
 ---
 name: incident-management
-description: Runs the response to a live production incident, covering declaring it and setting severity, restoring service before finding root cause (rollback, failover, feature flag), keeping a timestamped timeline, writing status updates, and handing off. Every production action needs an authorizing human. Use when production is down or degraded, alerts are firing, users report an outage, or "it broke after the deploy". Not for fixing the underlying defect afterwards (debugging) or the post-incident review (root-cause-analysis).
+description: Runs the response to a live production incident, covering declaring it and setting severity, restoring service before finding root cause (rollback, failover, feature flag), keeping a timestamped timeline, writing status updates, and handing off. Every production action needs an authorizing human. Use when production is down or degraded, alerts are firing, users report an outage, or "it broke after the deploy". Not for fixing the underlying defect afterwards (debugging) or the post-incident review (root-cause-analysis). Only for software engineering work.
 license: Apache-2.0
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
   category: reliability-operations
   scope: technology-agnostic
 ---

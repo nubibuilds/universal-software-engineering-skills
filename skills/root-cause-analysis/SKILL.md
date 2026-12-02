@@ -1,9 +1,9 @@
 ---
 name: root-cause-analysis
-description: Analyses an incident or recurring failure after the fact. Reconstructs the timeline from evidence, finds contributing factors across code, tests, deployment, detection and response, and turns them into specific, owned, verifiable corrective actions in a blameless postmortem. Use for postmortems, post-incident reviews, "why did this happen and how do we stop it", or failures that keep coming back. Not for live outage response (incident-management) or reproducing and fixing a defect (debugging).
+description: Analyses an incident or recurring failure after the fact. Reconstructs the timeline from evidence, finds contributing factors across code, tests, deployment, detection and response, and turns them into specific, owned, verifiable corrective actions in a blameless postmortem. Use for postmortems, post-incident reviews, "why did this happen and how do we stop it", or failures that keep coming back. Not for live outage response (incident-management) or reproducing and fixing a defect (debugging). Only for software engineering work.
 license: Apache-2.0
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   category: reliability-operations
   scope: technology-agnostic
 ---
