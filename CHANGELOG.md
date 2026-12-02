@@ -11,6 +11,9 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 - Fix 2 (experimental, 11 skills): text addressed to agents in notes or docs counts as an embedded instruction, and "none found" requires a search first.
 - The 33 changed skills received MINOR bumps, and the skill template carries the same rules.
 
+### Milestones
+- v0.2.0 Core Engineering Alpha and v0.3.0 Portability and Evaluation closed on 2026-12-02 after maintainer review (decisions D1–D6 in `docs/verification/maintainer-review-v0.2.0-v0.3.0.md`). No skill was promoted. T-028 and T-029 were deferred, and T-050 and T-051 were opened from the review notes.
+
 ### Added (v0.3.0 E7 regression)
 - 198 blind-graded functional, safety and edge runs, 66 fix-2 runs (22 safety, 44 normal and edge), and 288 activation probes on Claude Code and Copilot CLI. See `docs/verification/v0.3.0-t035-regression-report.md`. Compatibility records were regenerated from the 2026-12-02 results.
 - `docs/verification/maintainer-review-v0.2.0-v0.3.0.md`: decisions, reading order, reviewer-gate pre-check and L2 evidence for the maintainer reviews of v0.2.0 and v0.3.0.

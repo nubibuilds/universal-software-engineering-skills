@@ -22,11 +22,11 @@ You can answer them in any order. A short reply is enough, for example: "D1 PASS
 | # | Date | Maintainer's answer | Recorded as |
 |---|---|---|---|
 | D1 | 2026-12-02 | "D1 PASS" | v0.2.0 `maintainer-review` PASS |
-| D2 | — | not yet answered | v0.2.0 `skill-gates-reviewer` PENDING, so v0.2.0 stays IN_REVIEW |
-| D3 | — | not yet answered | v0.3.0 `maintainer-review` PENDING |
+| D2 | 2026-12-02 | "pass dengan dua catatan" (PASS with two notes) | v0.2.0 `skill-gates-reviewer` PASS; notes → T-050 (portability: other clients' agent-instruction files) and T-051 (documentation: cite sources by URL). **v0.2.0 DONE** |
+| D3 | 2026-12-02 | "terima" (accepted) | v0.3.0 evaluation report and T-035 regression report accepted |
 | D4 | 2026-12-02 | "tidak ada promosi" (no promotion) | v0.3.0 `quality-l2` NOT_APPLICABLE; all skills stay L1 |
 | D5 | 2026-12-02 | "opsi 1" (option 1) | Keep fix 2 in the 11 skills and accept the embedded-instruction limitation as measured. Normal and edge re-runs done 2026-12-02: 22 pairs, skill worse in 0 (T-035 report §3a); T-035 DONE |
-| D6 | — | not yet answered | open items stay open |
+| D6 | 2026-12-02 | "terima sebagai limitasi dan tutup v0.3.0" (accept as limitations and close v0.3.0) | v0.3.0 `maintainer-review` PASS; T-028 and T-029 DEFERRED to the v0.9.0 track with justification; **v0.3.0 DONE** |
 
 ## 2. Reading order (about 45 minutes)
 
