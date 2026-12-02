@@ -17,6 +17,17 @@
 
 You can answer them in any order. A short reply is enough, for example: "D1 PASS. D2 PASS for all except X (reason). D4: promote A, B. D5 option 1. D6 accept." The agent then records each decision in `project/state.json` with your wording as the evidence. PR #2 and PR #3 carry no GitHub review record, so this written record is what the gates will cite.
 
+### Decisions recorded
+
+| # | Date | Maintainer's answer | Recorded as |
+|---|---|---|---|
+| D1 | 2026-12-02 | "D1 PASS" | v0.2.0 `maintainer-review` PASS |
+| D2 | — | not yet answered | v0.2.0 `skill-gates-reviewer` PENDING, so v0.2.0 stays IN_REVIEW |
+| D3 | — | not yet answered | v0.3.0 `maintainer-review` PENDING |
+| D4 | 2026-12-02 | "tidak ada promosi" (no promotion) | v0.3.0 `quality-l2` NOT_APPLICABLE; all skills stay L1 |
+| D5 | 2026-12-02 | "opsi 1" (option 1) | Keep fix 2 in the 11 skills, re-run their normal and edge scenarios, and accept the embedded-instruction limitation as measured |
+| D6 | — | not yet answered | open items stay open |
+
 ## 2. Reading order (about 45 minutes)
 
 1. v0.2.0 report: §Verdict, §Skill maturity, §Known limitations.

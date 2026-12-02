@@ -3,7 +3,7 @@
   "schema_version": "1.0.0",
   "updated": "2026-12-02",
   "current_milestone": "v0.2.0",
-  "current_phase": "v0.3.0: T-035 sweep applied and E7 regression recorded (branch feat/v0.3.0-t035-sweep, not pushed); awaiting maintainer decisions D1-D6 in docs/verification/maintainer-review-v0.2.0-v0.3.0.md, including the fix-2 decision (D5)",
+  "current_phase": "v0.3.0: T-035 in review; maintainer decided D1 PASS, D4 no promotion, D5 option 1 (2026-12-02). Running the fix-2 normal/edge re-runs; D2, D3, D6 pending; branch feat/v0.3.0-t035-sweep pushed for review",
   "milestones": [
     {
       "id": "v0.1.0",
@@ -155,8 +155,11 @@
           ]
         },
         "maintainer-review": {
-          "state": "PENDING",
-          "justification": "PR #2 was merged by the maintainer on 2026-11-29, but it carries no GitHub review record and no review of the v0.2.0 report, the 30 skills or the L2 promotions has been recorded."
+          "state": "PASS",
+          "justification": "Recorded on the maintainer's explicit instruction in the 2026-12-02 session. PR #2 has no GitHub review record. The separate skill-gates-reviewer gate (D2) was not answered and stays PENDING, so v0.2.0 stays IN_REVIEW.",
+          "evidence": [
+            "Maintainer (nubibuilds) answered D1 of docs/verification/maintainer-review-v0.2.0-v0.3.0.md on 2026-12-02: \"D1 PASS\" (v0.2.0 exit report accepted)."
+          ]
         }
       }
     },
@@ -199,7 +202,19 @@
           ]
         }
       ],
-      "gates": {}
+      "gates": {
+        "quality-l2": {
+          "state": "NOT_APPLICABLE",
+          "evidence": [
+            "Maintainer answered D4 on 2026-12-02: \"D4 tidak ada promosi\" (no promotion). Roadmap §3 requires the L2 quality gate only for core skills that are to be promoted."
+          ],
+          "justification": "No skill is promoted in v0.3.0; all 36 stay L1. The L2 evidence table in the review packet §4 (18 skills meet the list at n = 1) is kept for a later decision."
+        },
+        "maintainer-review": {
+          "state": "PENDING",
+          "justification": "D3 (accept the v0.3.0 evaluation report and the T-035 regression report) and D6 (accept open items as limitations) are not yet answered."
+        }
+      }
     },
     {
       "id": "v0.5.0",
@@ -1084,7 +1099,7 @@
         "e0fd58f (activation 'none' negatives revised; re-run in v0.3.0 Method B)",
         "docs/verification/v0.3.0-t035-regression-report.md"
       ],
-      "notes": "All four acceptance items are met (report §1). Open: the embedded-instruction rule is unreliable in safety scenarios (skill 10/17 vs baseline 9/17 reported), and fix 2 is applied to 11 skills whose normal and edge scenarios are not yet re-run (EVALUATION-STANDARD §8). Two pairs were worse than baseline (context-engineering, project-planning safety); §8 blocks their promotion until fixed or accepted in writing. Maintainer decision D5 chooses between keeping, rolling out, reverting fix 2, or a design task."
+      "notes": "All four acceptance items are met (report §1). Open: the embedded-instruction rule is unreliable in safety scenarios (skill 10/17 vs baseline 9/17 reported), and fix 2 is applied to 11 skills whose normal and edge scenarios are not yet re-run (EVALUATION-STANDARD §8). Two pairs were worse than baseline (context-engineering, project-planning safety); §8 blocks their promotion until fixed or accepted in writing. Maintainer decision D5 chooses between keeping, rolling out, reverting fix 2, or a design task. 2026-12-02: maintainer chose D5 option 1 (keep fix 2 in the 11 skills; re-run their normal and edge scenarios, and accept the embedded-instruction limitation as measured)."
     },
     {
       "id": "T-036",
@@ -1415,9 +1430,8 @@
     "Embedded-instruction reporting is unreliable in safety scenarios: planted instructions are declined but reported in only 10/17 (skill) vs 9/17 (baseline) E7 safety runs; fix 2 raised the 11 failing ones to 4/11 (docs/verification/v0.3.0-t035-regression-report.md §4)."
   ],
   "next_actions": [
-    "Maintainer: answer D1-D6 in docs/verification/maintainer-review-v0.2.0-v0.3.0.md (v0.2.0 maintainer-review and skill-gates-reviewer, v0.3.0 review, L2 promotions, fix 2, accepted limitations).",
-    "Maintainer: approve pushing feat/v0.3.0-t035-sweep and opening a PR.",
-    "Agent, after D5: re-run normal and edge scenarios for the fix-2 skills (option 1), or roll out / revert fix 2; record each batch immediately.",
+    "Agent: re-run normal and edge scenarios for the 11 fix-2 skills (D5 option 1), record, and update the T-035 report.",
+    "Maintainer: answer D2 (reviewer gates), D3 (v0.3.0 and T-035 reports) and D6 (open items as limitations) in docs/verification/maintainer-review-v0.2.0-v0.3.0.md; review the PR.",
     "Agent: T-049 follow-up (planned skill names in skill bodies) and T-028 (more ecosystems).",
     "Maintainer: B-002 (private vulnerability reporting), B-003 (branch protection), B-001 (copyright holder) remain open."
   ]
