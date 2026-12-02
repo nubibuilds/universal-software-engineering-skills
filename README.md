@@ -155,7 +155,7 @@ This prints what has been completed, what is in progress, which evaluations actu
 - Planted instructions in files are declined, but the skills report them to the user only about half the time in safety scenarios.
 - 32 specialist skills that the implemented skills defer to, such as `database-migration` and `threat-modeling`, are not implemented yet. The implemented skills work standalone, but they hand off to skills that do not exist.
 - Agent behaviour varies between models, versions, and runs. A skill update states the intended change in behaviour; it cannot guarantee identical behaviour.
-- The copyright holder in [NOTICE](NOTICE) is unconfirmed, which blocks a public release. Vulnerabilities can be reported privately (see [SECURITY.md](SECURITY.md)). No contact for Code of Conduct reports exists yet.
+- Vulnerabilities can be reported privately (see [SECURITY.md](SECURITY.md)). Conduct reports go to the contact in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 - No release has been tagged. Install from a clone of the default branch, or pin to a commit with `--ref`.
 
 ## License

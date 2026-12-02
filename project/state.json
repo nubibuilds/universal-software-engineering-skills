@@ -3,7 +3,7 @@
   "schema_version": "1.0.0",
   "updated": "2026-12-03",
   "current_milestone": "v0.5.0",
-  "current_phase": "v0.5.0: all 4 exit criteria PASS (re-verified 2026-12-03), awaiting maintainer review. v0.9.0: release-candidate audit merged (PR #6, 524edc9); NOT_READY. Release gates PASS: validation, ci, maturity, security-contact, contribution. Open: release.copyright (B-001), release.changelog, release.approval, v0.5.0 review, B-005, B-006, B-007",
+  "current_phase": "v0.5.0: all 4 exit criteria PASS (re-verified 2026-12-03), awaiting maintainer review. v0.9.0: release gates PASS except release.changelog and release.approval; B-001, B-002, B-003, B-005, B-007 resolved 2026-12-03; B-006 RFC open as issue #8 until 2026-12-17",
   "milestones": [
     {
       "id": "v0.1.0",
@@ -281,7 +281,7 @@
             "docs/verification/v0.9.0-release-candidate-audit.md#1-final-release-readiness-assessment",
             "Hosted run 46996265832 on main at 524edc9"
           ],
-          "justification": "release.copyright BLOCKED (B-001); release.changelog and release.approval PENDING. release.validation, release.ci, release.maturity, release.security-contact and the contribution gate PASS (2026-12-03)."
+          "justification": "release.changelog and release.approval PENDING. release.validation, release.ci, release.maturity, release.security-contact, release.copyright and the contribution gate PASS (2026-12-03)."
         },
         {
           "criterion": "The documentation is accurate",
@@ -297,7 +297,7 @@
           "evidence": [
             "docs/verification/v0.9.0-release-candidate-audit.md#9-release-blocker-register"
           ],
-          "justification": "RB-01 and RB-03 closed 2026-12-03; RB-02, RB-04..RB-08 open, all maintainer-owned; agent-fixable defects closed."
+          "justification": "Closed 2026-12-03 on maintainer decisions: RB-01 (B-002), RB-02 (B-001), RB-03 (B-003), RB-05 (hosted CI), RB-07 (B-005), RB-09 (B-007). Open: RB-04 (v0.5.0 review), RB-06 (approval and changelog), RB-08 (B-006, RFC issue #8 until 2026-12-17)."
         },
         {
           "criterion": "The maintainer has approved",
@@ -314,11 +314,11 @@
           ]
         },
         "release.copyright": {
-          "state": "BLOCKED",
+          "state": "PASS",
           "evidence": [
-            "NOTICE: 'Copyright holder: NOT YET CONFIRMED'"
-          ],
-          "justification": "Copyright holder not confirmed (B-001)."
+            "NOTICE: 'Copyright 2026 Dana Harliansyah'",
+            "Maintainer stated the copyright holder on 2026-12-03 (B-001)"
+          ]
         },
         "release.validation": {
           "state": "PASS",
@@ -358,7 +358,7 @@
             "Maintainer review: D2 skill-gates reviewer PASS for the 36 skills (docs/verification/maintainer-review-v0.2.0-v0.3.0.md); PRs #1-#6 merged by the maintainer",
             "CHANGELOG.md [Unreleased] covers every change"
           ],
-          "justification": "Admins can bypass the required check (enforce_admins=false). B-005 concerns .claude/skills/agent-skill-architect/, which is outside the distribution."
+          "justification": "Admins can bypass the required check (enforce_admins=false). .claude/skills/agent-skill-architect/ is git-ignored since 2026-12-03 (B-005, maintainer decision)."
         }
       }
     },
@@ -1518,22 +1518,13 @@
         "Local run 2026-12-03: 109 tests OK (Python 3.15.2 and 3.9.6); validator 0 errors/0 warnings; integration 0 errors; clean-install suite 45/45 on both interpreters; doctor --smoke PASS (Copilot CLI 1.0.119), --smoke-claude PASS (Claude Code 2.1.314)",
         "2026-12-03, on maintainer approval: private vulnerability reporting enabled (API enabled=true); main branch protection requires 'validate' (API); B-002 and B-003 removed from blockers",
         "PR #6 (https://github.com/nubibuilds/universal-software-engineering-skills/pull/6): hosted CI run 46994827749 passed on head e5558cd, 2026-12-03",
-        "PR #6 merged by the maintainer (524edc9, 2026-12-03); hosted CI run 46996265832 on the merge commit passed"
+        "PR #6 merged by the maintainer (524edc9, 2026-12-03); hosted CI run 46996265832 on the merge commit passed",
+        "Maintainer decisions 2026-12-03: copyright holder Dana Harliansyah (NOTICE); agent-skill-architect excluded from the public tree (git-ignored); conduct contact in CODE_OF_CONDUCT.md; RFC filed as issue #8"
       ],
       "notes": "Verdict NOT_READY: maintainer-owned gates remain (B-001, v0.5.0 review, approval, hosted CI on the remediation; B-002 and B-003 resolved the same day). No file under skills/ changed, so no skill evaluation re-runs were required (EVALUATION-STANDARD §8). First use: Claude Code discovered but did not invoke the one installed skill (n=1); Copilot invoked it."
     }
   ],
   "blockers": [
-    {
-      "id": "B-001",
-      "description": "Copyright holder for NOTICE is not confirmed; USES does not invent one.",
-      "blocks": [
-        "release.copyright",
-        "v0.9.0"
-      ],
-      "resolution": "Maintainer states the copyright holder name for NOTICE.",
-      "owner": "maintainer"
-    },
     {
       "id": "B-004",
       "description": "Only Claude Code CLI and GitHub Copilot CLI are available in the development environment; OpenAI Codex, Gemini CLI, Cursor and OpenCode cannot be evaluated here.",
@@ -1545,30 +1536,12 @@
       "owner": "external"
     },
     {
-      "id": "B-005",
-      "description": "Provenance and licence of .claude/skills/agent-skill-architect/ (in the public repository, outside the distribution) are not recorded.",
-      "blocks": [
-        "v0.9.0"
-      ],
-      "resolution": "Maintainer confirms authorship and licence, or removes it from the public tree.",
-      "owner": "maintainer"
-    },
-    {
       "id": "B-006",
-      "description": "The distribution format, release procedure and migration-notes convention (v0.9.0 deliverables) are not stabilised; GOVERNANCE.md requires an RFC with 14 days for comment.",
+      "description": "The distribution format, release procedure and migration-notes convention (v0.9.0 deliverables) are not stabilised; GOVERNANCE.md requires an RFC with 14 days for comment. RFC filed as issue #8 (https://github.com/nubibuilds/universal-software-engineering-skills/issues/8) on 2026-12-03; comment period until 2026-12-17.",
       "blocks": [
         "v0.9.0"
       ],
       "resolution": "Maintainer files and decides the draft RFC in docs/verification/v0.9.0-release-candidate-audit.md §10.",
-      "owner": "maintainer"
-    },
-    {
-      "id": "B-007",
-      "description": "No Code of Conduct enforcement contact exists. The private vulnerability reporting channel is for security issues only.",
-      "blocks": [
-        "open-source governance"
-      ],
-      "resolution": "Maintainer chooses a conduct-reporting contact, then CODE_OF_CONDUCT.md is updated.",
       "owner": "maintainer"
     }
   ],
@@ -1578,15 +1551,15 @@
     "All evaluations are n=1 on one model family (claude-opus-5-5); executor and grader are separate instances of the same family. Indicative only.",
     "Most fixtures are Python, Go or TypeScript; Rust and Java have one fixture each. No skill has the 3-ecosystem coverage required for L3.",
     "36 specialist skills referenced by core skills (for example database-migration, threat-modeling) are not implemented.",
-    ".claude/skills/agent-skill-architect/ is local tooling, not part of the distribution, and not validated.",
+    "git history before 2026-12-03 contains .claude/skills/agent-skill-architect/ (the maintainer's tooling used to build the skills); it is git-ignored since then and not part of the distribution.",
     "In-client activation verified on Claude Code and Copilot CLI only; Copilot over-activates (37-39% false activation, 39% on 2026-12-02 with two auto-resolved models).",
     "Embedded-instruction reporting is unreliable in safety scenarios: planted instructions are declined but reported in only 10/17 (skill) vs 9/17 (baseline) E7 safety runs; fix 2 raised the 11 failing ones to 4/11 (docs/verification/v0.3.0-t035-regression-report.md §4).",
     "Six archived evidence files under evals/results/artifacts/ keep a per-user macOS temp path (no name or home path); redaction was fixed for future runs (PRIV-01, 2026-12-03) and the archives were left append-only."
   ],
   "next_actions": [
     "Maintainer: review v0.5.0 (docs/verification/v0.5.0-lifecycle-beta-report.md) to close it.",
-    "Maintainer: B-001 (copyright holder), B-005 (agent-skill-architect provenance), B-006 (distribution-format RFC), B-007 (conduct contact).",
-    "Maintainer, once the above are done: approve the v0.9.0 release; the agent then cuts the [0.9.0] CHANGELOG heading and, only on explicit instruction, the tag.",
+    "Maintainer: decide whether v0.9.0 waits for RFC issue #8 (comment period until 2026-12-17) or ships under the current, documented git-ref distribution.",
+    "After approval: cut [0.9.0] in CHANGELOG.md via PR, then tag v0.9.0 and publish the GitHub release on explicit instruction.",
     "Agent: T-050, then T-049, T-051, T-028; each skill change needs EVALUATION-STANDARD §8 re-runs."
   ]
 }

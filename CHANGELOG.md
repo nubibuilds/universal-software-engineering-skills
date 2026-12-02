@@ -12,6 +12,12 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 - GitHub private vulnerability reporting is enabled. `SECURITY.md` now points to it. `CODE_OF_CONDUCT.md` states that this channel is not for conduct reports, and that a conduct contact is still to be chosen (B-007).
 - `main` is protected: the `validate` check, which includes the DCO step, must pass before merge, and force pushes and branch deletion are disabled. `CONTRIBUTING.md` and `governance/quality-gates.md` are updated.
 
+### Changed (maintainer decisions, 2026-12-03)
+- `NOTICE`: the copyright holder is Dana Harliansyah (B-001).
+- `CODE_OF_CONDUCT.md`: the enforcement contact is nubibuilds@gmail.com (B-007).
+- `.claude/skills/agent-skill-architect/` is no longer tracked. It was the maintainer's tooling for building the skills, it is not part of the distribution, and it is now git-ignored (B-005).
+- The release procedure and distribution format are proposed as RFC issue #8, open for comment until 2026-12-17 (B-006).
+
 ### Fixed (v0.9.0 release-candidate audit)
 - `install.py update --force` now restores a locally modified skill when the source has not changed (INS-01). It used to report "up to date" and keep the edit.
 - `README.md` was stale: its status banner said v0.2.0, 33 of 36 skill versions were wrong, and the compatibility table dated from 2026-11-30. Its skills table is now generated from the registry, and `validate.py` and `generate.py --check` fail when it is stale.

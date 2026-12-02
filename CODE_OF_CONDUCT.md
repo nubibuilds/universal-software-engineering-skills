@@ -6,7 +6,7 @@ In short: be respectful, assume good intent, criticise ideas rather than people,
 
 ## Reporting
 
-**Enforcement contact: not yet established.** The repository's private vulnerability reporting channel (see `SECURITY.md`) is for security issues only, so it is not a conduct-reporting channel. The maintainer will publish a conduct contact (tracked as B-007 in `project/state.json`). Until then, no contact address is listed, because the project does not invent one.
+Report unacceptable behaviour to the project maintainer at **nubibuilds@gmail.com**. Reports are handled confidentially. Security vulnerabilities go through `SECURITY.md` instead.
 
 ## Enforcement
 
