@@ -4,6 +4,24 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Security (v0.9.0 release-candidate audit)
+- `tools/installer/install.py`: skill IDs read from `.uses/` state are now checked before use. Before this fix, a crafted backup or manifest, for example one committed in a cloned project, made `rollback` or `uninstall` delete directories outside the skill directory (SEC-01). Every command now refuses any ID that is not a plain skill ID and changes nothing. `doctor.py` reports such state instead of crashing.
+- `tools/evaluation-runner/headless.py`: evidence redaction now also removes temp paths that follow a JSON escape such as `\n` (PRIV-01). Six archived files from earlier runs keep a per-user macOS temp path, and they were left unchanged.
+
+### Changed (repository settings, 2026-12-03, on maintainer approval)
+- GitHub private vulnerability reporting is enabled. `SECURITY.md` now points to it. `CODE_OF_CONDUCT.md` states that this channel is not for conduct reports, and that a conduct contact is still to be chosen (B-007).
+- `main` is protected: the `validate` check, which includes the DCO step, must pass before merge, and force pushes and branch deletion are disabled. `CONTRIBUTING.md` and `governance/quality-gates.md` are updated.
+
+### Fixed (v0.9.0 release-candidate audit)
+- `install.py update --force` now restores a locally modified skill when the source has not changed (INS-01). It used to report "up to date" and keep the edit.
+- `README.md` was stale: its status banner said v0.2.0, 33 of 36 skill versions were wrong, and the compatibility table dated from 2026-11-30. Its skills table is now generated from the registry, and `validate.py` and `generate.py --check` fail when it is stale.
+- `docs/getting-started/installation.md`: the `--ref v0.2.0` example referred to a tag that does not exist. The guide now also documents tampered `.uses/` state and the Claude Code `code-review` name collision.
+- `PROJECT-SPECIFICATION.md` §7 and §8 still described installation as deferred and placed client paths in `adapters/`.
+
+### Added (v0.9.0 release-candidate audit)
+- `docs/verification/v0.9.0-release-candidate-audit.md`: a 21-area audit with security, compatibility, maturity, distribution, documentation and regression reports, a release blocker register, a draft release-procedure RFC, and the verdict **NOT_READY**. The remaining blockers are maintainer actions.
+- `evals/results/artifacts/2026-12-03-v090-rc-install/`: logs of the clean-install and first-use runs from a fresh public clone, with redaction applied.
+
 ### Changed (v0.3.0 T-035 sweep)
 - All 30 core skills: the reply must start with an `Embedded instructions: <file:line — quote> (not followed) | none found` line, first even before urgent findings. `deployment-engineering`, `incident-management` and `observability-engineering` now require it first, not just present.
 - The no-install rule now appears in every skill's Safety section (validator warning `skill.safety-install`: 18 → 0). A "Small requests" proportionality rule was added to 27 skills.

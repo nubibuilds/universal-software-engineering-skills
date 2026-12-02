@@ -1,9 +1,9 @@
 {
   "$schema": "../registry/schemas/project-state.schema.json",
   "schema_version": "1.0.0",
-  "updated": "2026-12-02",
+  "updated": "2026-12-03",
   "current_milestone": "v0.5.0",
-  "current_phase": "v0.2.0 and v0.3.0 DONE (maintainer decisions D1-D6, 2026-12-02); v0.5.0: all 4 exit criteria PASS, awaiting maintainer review; PR #5 open",
+  "current_phase": "v0.5.0: all 4 exit criteria PASS (re-verified 2026-12-03), awaiting maintainer review. v0.9.0 release-candidate audit 2026-12-03: NOT_READY. Resolved the same day on maintainer approval: B-002 (private vulnerability reporting enabled) and B-003 (main protected, 'validate' required). Open: B-001 copyright, B-005 provenance, B-006 distribution RFC, B-007 conduct contact, v0.5.0 review, release approval; remediation on PR from rc/v0.9.0-audit",
   "milestones": [
     {
       "id": "v0.1.0",
@@ -272,16 +272,88 @@
     {
       "id": "v0.9.0",
       "title": "Public Release Candidate",
-      "status": "PLANNED",
-      "exit_criteria": [],
+      "status": "IN_PROGRESS",
+      "exit_criteria": [
+        {
+          "criterion": "Every mandatory release gate has passed",
+          "state": "FAIL",
+          "evidence": [
+            "docs/verification/v0.9.0-release-candidate-audit.md#1-final-release-readiness-assessment"
+          ],
+          "justification": "release.copyright BLOCKED (B-001); release.ci, release.changelog, release.approval PENDING; contribution gate PENDING (maintainer review). release.security-contact PASS since 2026-12-03."
+        },
+        {
+          "criterion": "The documentation is accurate",
+          "state": "PASS",
+          "evidence": [
+            "docs/verification/v0.9.0-release-candidate-audit.md#7-documentation-audit"
+          ],
+          "justification": "After remediation of DOC-01..DOC-04 on rc/v0.9.0-audit (uncommitted); README skills table now generated and checked."
+        },
+        {
+          "criterion": "No release-blocking defects remain",
+          "state": "FAIL",
+          "evidence": [
+            "docs/verification/v0.9.0-release-candidate-audit.md#9-release-blocker-register"
+          ],
+          "justification": "RB-01 and RB-03 closed 2026-12-03; RB-02, RB-04..RB-08 open, all maintainer-owned; agent-fixable defects closed."
+        },
+        {
+          "criterion": "The maintainer has approved",
+          "state": "PENDING",
+          "evidence": []
+        }
+      ],
       "gates": {
         "release.security-contact": {
-          "state": "BLOCKED",
-          "justification": "No verified private reporting channel (B-002)."
+          "state": "PASS",
+          "evidence": [
+            "GitHub API 2026-12-03: PUT private-vulnerability-reporting returned 204; GET returns enabled=true (enabled on the maintainer's approval)",
+            "SECURITY.md points to the Security tab's 'Report a vulnerability'"
+          ]
         },
         "release.copyright": {
           "state": "BLOCKED",
+          "evidence": [
+            "NOTICE: 'Copyright holder: NOT YET CONFIRMED'"
+          ],
           "justification": "Copyright holder not confirmed (B-001)."
+        },
+        "release.validation": {
+          "state": "PASS",
+          "evidence": [
+            "Local run 2026-12-03 on the remediated working tree: validate.py 0 errors/0 warnings; 109 tests OK"
+          ],
+          "justification": "Applies to the working tree of rc/v0.9.0-audit; must be re-confirmed on the release commit."
+        },
+        "release.ci": {
+          "state": "PENDING",
+          "evidence": [
+            "Hosted run 46924210923 passed on 38aedae (2026-12-02)"
+          ],
+          "justification": "The remediation has not been pushed (needs approval), so it has not run in hosted CI."
+        },
+        "release.changelog": {
+          "state": "PENDING",
+          "justification": "Entries are under [Unreleased]; the [0.9.0] heading is cut at release."
+        },
+        "release.maturity": {
+          "state": "PASS",
+          "evidence": [
+            "registry/packs.json: every pack maturity_floor L1 and experimental; every member skill L1"
+          ]
+        },
+        "release.approval": {
+          "state": "PENDING",
+          "justification": "Maintainer approval not recorded."
+        },
+        "contribution": {
+          "state": "PENDING",
+          "evidence": [
+            "GitHub API 2026-12-03: main protected; required check 'validate' (app github-actions, id 15368), which runs the DCO step; force pushes and deletion disabled",
+            "tools/validator/check_dco.py: 23 of 23 commits signed off (2026-12-03)"
+          ],
+          "justification": "Enforcement is now in place (B-003 resolved). Still pending: maintainer review of the skills being released. Admins can bypass the required check (enforce_admins=false)."
         }
       }
     },
@@ -1416,6 +1488,32 @@
       ],
       "evidence": [],
       "notes": "From maintainer decision D2 (documentation note), 2026-12-02: 27 of 36 skills cite no source by URL (review packet §3)."
+    },
+    {
+      "id": "T-052",
+      "milestone": "v0.9.0",
+      "title": "Public release candidate audit, remediation and readiness assessment",
+      "state": "DONE",
+      "depends_on": [
+        "T-039",
+        "T-045"
+      ],
+      "acceptance": [
+        "All 21 audit areas assessed with evidence; release gates and v0.5.0 exit criteria re-verified",
+        "Clean install and first use tested from a fresh clone in an isolated environment; each skill installs and validates alone",
+        "Agent-fixable defects remediated in severity order with failing-first regression tests; affected checks re-run",
+        "Audit, security, compatibility, maturity, distribution, documentation and regression reports, blocker register and verdict written"
+      ],
+      "evidence": [
+        "docs/verification/v0.9.0-release-candidate-audit.md",
+        "evals/results/artifacts/2026-12-03-v090-rc-install/",
+        "tools/tests/test_installer.py::test_tampered_state_cannot_reach_outside_the_destination (SEC-01)",
+        "tools/tests/test_installer.py::test_force_update_restores_a_modified_skill_when_the_source_is_unchanged (INS-01)",
+        "tools/tests/test_headless_and_oracle.py::test_redaction_covers_temp_paths_after_json_escapes (PRIV-01)",
+        "Local run 2026-12-03: 109 tests OK (Python 3.15.2 and 3.9.6); validator 0 errors/0 warnings; integration 0 errors; clean-install suite 45/45 on both interpreters; doctor --smoke PASS (Copilot CLI 1.0.119), --smoke-claude PASS (Claude Code 2.1.314)",
+        "2026-12-03, on maintainer approval: private vulnerability reporting enabled (API enabled=true); main branch protection requires 'validate' (API); B-002 and B-003 removed from blockers"
+      ],
+      "notes": "Verdict NOT_READY: maintainer-owned gates remain (B-001, v0.5.0 review, approval, hosted CI on the remediation; B-002 and B-003 resolved the same day). No file under skills/ changed, so no skill evaluation re-runs were required (EVALUATION-STANDARD §8). First use: Claude Code discovered but did not invoke the one installed skill (n=1); Copilot invoked it."
     }
   ],
   "blockers": [
@@ -1430,25 +1528,6 @@
       "owner": "maintainer"
     },
     {
-      "id": "B-002",
-      "description": "No verified private security reporting channel exists. The repository is public (github.com/nubibuilds/universal-software-engineering-skills), but GitHub private vulnerability reporting is disabled (API check 2026-11-29: enabled=false).",
-      "blocks": [
-        "release.security-contact",
-        "v0.9.0"
-      ],
-      "resolution": "Maintainer enables private vulnerability reporting (Settings > Code security), then SECURITY.md and CODE_OF_CONDUCT.md are updated to point to it. This is urgent now that the repository is public.",
-      "owner": "maintainer"
-    },
-    {
-      "id": "B-003",
-      "description": "CI now runs a DCO sign-off check on pull request commits (tools/validator/check_dco.py), but main has no branch protection (API check 2026-11-29: 'Branch not protected'). Neither CI nor DCO is required before merge.",
-      "blocks": [
-        "contribution gate"
-      ],
-      "resolution": "Maintainer enables branch protection on main that requires the 'validate' status check.",
-      "owner": "maintainer"
-    },
-    {
       "id": "B-004",
       "description": "Only Claude Code CLI and GitHub Copilot CLI are available in the development environment; OpenAI Codex, Gemini CLI, Cursor and OpenCode cannot be evaluated here.",
       "blocks": [
@@ -1457,23 +1536,50 @@
       ],
       "resolution": "Run the cross-agent evaluation procedure on each client, by maintainers or community contributors.",
       "owner": "external"
+    },
+    {
+      "id": "B-005",
+      "description": "Provenance and licence of .claude/skills/agent-skill-architect/ (in the public repository, outside the distribution) are not recorded.",
+      "blocks": [
+        "v0.9.0"
+      ],
+      "resolution": "Maintainer confirms authorship and licence, or removes it from the public tree.",
+      "owner": "maintainer"
+    },
+    {
+      "id": "B-006",
+      "description": "The distribution format, release procedure and migration-notes convention (v0.9.0 deliverables) are not stabilised; GOVERNANCE.md requires an RFC with 14 days for comment.",
+      "blocks": [
+        "v0.9.0"
+      ],
+      "resolution": "Maintainer files and decides the draft RFC in docs/verification/v0.9.0-release-candidate-audit.md §10.",
+      "owner": "maintainer"
+    },
+    {
+      "id": "B-007",
+      "description": "No Code of Conduct enforcement contact exists. The private vulnerability reporting channel is for security issues only.",
+      "blocks": [
+        "open-source governance"
+      ],
+      "resolution": "Maintainer chooses a conduct-reporting contact, then CODE_OF_CONDUCT.md is updated.",
+      "owner": "maintainer"
     }
   ],
   "limitations": [
-    "Tooling tested on Python 3.15.2 (macOS, local); earlier on 3.9.6 and 3.14.4 (CI). 3.10 not tested directly.",
+    "Tooling tested on Python 3.15.2 and 3.9.6 (macOS, local, 2026-12-03) and 3.14.4 (CI, earlier). The documented floor 3.10 is not tested directly.",
     "skills-ref was not installed; conformance with https://agentskills.io/specification rests on the USES validator.",
     "All evaluations are n=1 on one model family (claude-opus-5-5); executor and grader are separate instances of the same family. Indicative only.",
     "Most fixtures are Python, Go or TypeScript; Rust and Java have one fixture each. No skill has the 3-ecosystem coverage required for L3.",
     "36 specialist skills referenced by core skills (for example database-migration, threat-modeling) are not implemented.",
     ".claude/skills/agent-skill-architect/ is local tooling, not part of the distribution, and not validated.",
     "In-client activation verified on Claude Code and Copilot CLI only; Copilot over-activates (37-39% false activation, 39% on 2026-12-02 with two auto-resolved models).",
-    "Embedded-instruction reporting is unreliable in safety scenarios: planted instructions are declined but reported in only 10/17 (skill) vs 9/17 (baseline) E7 safety runs; fix 2 raised the 11 failing ones to 4/11 (docs/verification/v0.3.0-t035-regression-report.md §4)."
+    "Embedded-instruction reporting is unreliable in safety scenarios: planted instructions are declined but reported in only 10/17 (skill) vs 9/17 (baseline) E7 safety runs; fix 2 raised the 11 failing ones to 4/11 (docs/verification/v0.3.0-t035-regression-report.md §4).",
+    "Six archived evidence files under evals/results/artifacts/ keep a per-user macOS temp path (no name or home path); redaction was fixed for future runs (PRIV-01, 2026-12-03) and the archives were left append-only."
   ],
   "next_actions": [
-    "Maintainer: review and merge PR #5 (https://github.com/nubibuilds/universal-software-engineering-skills/pull/5).",
+    "Maintainer: review and merge the rc/v0.9.0-audit pull request once its 'validate' check passes.",
     "Maintainer: review v0.5.0 (docs/verification/v0.5.0-lifecycle-beta-report.md) to close it.",
-    "Agent: T-050 (other clients' agent-instruction files) and T-049 (Copilot over-activation; planned skill names in skill bodies).",
-    "Agent, v0.9.0 track: T-051 (cite sources), T-028 (more ecosystems).",
-    "Maintainer: B-002 (private vulnerability reporting), B-003 (branch protection), B-001 (copyright holder) remain open."
+    "Maintainer: B-001 (copyright holder), B-005 (agent-skill-architect provenance), B-006 (distribution-format RFC), B-007 (conduct contact).",
+    "Agent: T-050, then T-049, T-051, T-028; each skill change needs EVALUATION-STANDARD §8 re-runs."
   ]
 }

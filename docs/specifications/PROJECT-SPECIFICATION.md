@@ -98,7 +98,7 @@ Every component follows the non-negotiable principles in `MASTER_PROMPT.md` §05
 - **Individual skill:** copy `skills/<id>/` into the client's skills location. No other file is required (Standalone principle).
 - **Pack:** a named list of canonical skill IDs in `registry/packs.json`. Packs never copy skill files.
 - **Complete collection:** the `complete` pack, which contains only skills at maturity L3 (Stable) or above. Experimental skills require explicit opt-in.
-- Installation tooling is deferred to v0.5.0. Until then, installation is manual and documented in `README.md`.
+- Installation is by copy, or with `tools/installer/install.py` from a local clone (v0.5.0). See `docs/getting-started/installation.md`. Updated 2026-12-03: the v0.5.0 installer replaced the earlier "deferred to v0.5.0" note.
 
 ## 8. Compatibility Strategy
 
@@ -106,7 +106,7 @@ Every component follows the non-negotiable principles in `MASTER_PROMPT.md` §05
 - Status vocabulary: `UNTESTED`, `DOCUMENTED` (vendor documentation states support, not executed by us), `PARTIALLY_SUPPORTED`, `VERIFIED` (executed by us, with recorded evidence), `UNSUPPORTED`.
 - Every non-`UNTESTED` record must include client version, platform, verification date, capabilities, limitations, and evidence (schema-enforced).
 - Similar file formats are never treated as proof of compatibility.
-- Client-specific install paths and behaviour live only in `adapters/agents/` (v0.5.0+).
+- Client-specific install paths are kept in one place: the verified project-scope paths in `tools/installer/install.py` (`CLIENT_DIRS`), documented in `docs/getting-started/installation.md`. `adapters/` was deferred in v0.5.0 (`docs/verification/v0.5.0-lifecycle-design.md` §3). Updated 2026-12-03.
 
 ## 9. Functional Requirements
 

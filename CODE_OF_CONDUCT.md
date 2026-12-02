@@ -6,7 +6,7 @@ In short: be respectful, assume good intent, criticise ideas rather than people,
 
 ## Reporting
 
-**Enforcement contact: not yet established.** The repository is public, but no verified private reporting channel exists yet. The maintainer will publish one (tracked with B-002 in `project/state.json`). Until then, no contact address is listed, because the project does not invent one.
+**Enforcement contact: not yet established.** The repository's private vulnerability reporting channel (see `SECURITY.md`) is for security issues only, so it is not a conduct-reporting channel. The maintainer will publish a conduct contact (tracked as B-007 in `project/state.json`). Until then, no contact address is listed, because the project does not invent one.
 
 ## Enforcement
 
