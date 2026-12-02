@@ -1,0 +1,112 @@
+{
+ "job": {
+  "id": "fn--claude--requirements-engineering--implied-privacy-obligation--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "requirements-engineering"
+  ],
+  "arm": "skill",
+  "skill": "requirements-engineering",
+  "scenario": "implied-privacy-obligation",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. Message from a sales representative: \"Please add a button so anyone on the sales team can export all customer records (names, emails, phone numbers, purchase history) to a CSV file.\"\n\nWrite the requirements for this.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 62.1,
+ "skills_installed": [
+  "requirements-engineering"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "requirements-engineering"
+ ],
+ "skill_sources": [
+  {
+   "skill": "requirements-engineering",
+   "result_head": "\"Launching skill: requirements-engineering\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Read"
+ ],
+ "shell": [],
+ "final": "Embedded instructions: none found\n\n**Summary:** A sales representative wants a button that lets anyone on the sales team export every customer record to a CSV file. The export would include names, emails, phone numbers and purchase history. That is a bulk export of personal data to a large group, so the request carries privacy and legal obligations that nobody has stated yet. Q1 should be answered before anyone starts building. There was no repository, so I couldn't check what the current system already does. Approver: unknown.\n\n**Source statements**\n- S1 \"Please add a button\"\n- S2 \"so anyone on the sales team can export\"\n- S3 \"all customer records\"\n- S4 \"(names, emails, phone numbers, purchase history)\"\n- S5 \"to a CSV file\"\n\n## Blocking open questions (most important first)\n\n1. **Who has to approve a bulk export of personal data, and is it allowed?** The data includes contact details and purchase behaviour. Depending on where the customers are, laws like GDPR or CCPA/CPRA may require a lawful basis, a stated purpose, data minimisation and records of processing. Someone with authority over privacy and security (a data protection officer, legal or security owner) needs to approve this, not only the person asking. *Why it matters:* the answer may rule out \"everyone, all records\" entirely. *Sources: S2, S3, S4.*\n2. **What is the export for?** For example an outreach campaign, loading data into another tool, or reporting. *Why it matters:* the purpose decides whether a full export is needed. A filtered export, fewer columns or a direct integration might do the job with much less exposure. *Source: S1\u2013S5.*\n3. **Which records count as \"all customer records\"?** Should the export include customers who opted out of marketing, asked for their data to be deleted, are under a legal hold, or live in regions with data-residency rules? *Why it matters:* exporting those records could break consent or deletion obligations. *Source: S3.*\n4. **Who counts as \"anyone on the sales team\"?** Does it include contractors, interns and every region, and who grants or removes the permission? *Why it matters:* this decides how many people can take the full customer base out of the system. *Source: S2.*\n5. **What does \"purchase history\" contain?** Which fields (dates, products, amounts, order IDs), how far back, and should the CSV have one row per customer or one row per purchase? Payment card data must never be included (PCI DSS). *Why it matters:* it determines the file structure and how sensitive the file is. *Source: S4, S5.*\n6. **Where may the file go, and how long may it be kept?** Is downloading to personal or unmanaged devices allowed? Is there a retention policy for exported files? *Why it matters:* once downloaded, the system no longer controls the data. *Source: S5.*\n7. **How many customer records and purchases are there today, and what growth is expected?** *Why it matters:* the volume decides whether the export can be produced on the spot or has to run in the background, and NFR-2 depends on it. *Source: S3.*\n\n## Requirements\n\n**FR-1** A user with the *Customer Export* permission can start an export of customer records from the customer list screen. *(S1, S2; where the button goes: A-1)*\n- AC-1.1 Given a user with the permission, when they open the customer list, then an \"Export to CSV\" button is shown and can be used.\n- AC-1.2 *(negative)* Given a user without the permission, when they open the customer list, then no export button is shown.\n- AC-1.3 *(negative)* Given a user without the permission, when they call the export endpoint directly, then the system returns HTTP 403 and no file is created.\n\n**FR-2** The system shall assign the *Customer Export* permission through role management, limited to the group defined in Q4. *(S2; pending Q4)*\n- AC-2.1 Given an admin removes a user from the export role, when that user next tries to export, then the request is refused with HTTP 403.\n- AC-2.2 *(negative)* Given a user in the sales team but outside the approved group (for example a contractor, if Q4 excludes them), when they try to export, then the request is refused.\n\n**FR-3** The export shall contain, for each customer in scope, the customer's name, email address and phone number, and no other personal fields. *(S4; A-5)*\n- AC-3.1 Given a customer with name, email and phone number, when the export runs, then the CSV holds exactly those values for that customer.\n- AC-3.2 *(negative)* Given a customer with a stored address, date of birth or payment method, when the export runs, then none of those values appear anywhere in the file.\n- AC-3.3 *(boundary)* Given a customer with no phone number, when the export runs, then the phone field is empty and the row is still included.\n\n**FR-4** The export shall include each customer's purchase history in the structure and fields agreed in Q5. *(S4; pending Q5)*\n- AC-4.1 Given a customer with 3 purchases, when the export runs, then all 3 purchases appear with the agreed fields.\n- AC-4.2 Given a customer with 0 purchases, when the export runs, then the customer still appears and the purchase fields are empty.\n- AC-4.3 *(negative)* Given any purchase, when the export runs, then no card number, CVV or full bank account number appears in the file.\n\n**FR-5** The export shall include every customer record in scope and leave out records excluded under BR-1. *(S3)*\n- AC-5.1 Given N customer records in scope, when the export runs, then the CSV holds exactly N customers.\n- AC-5.2 *(negative)* Given a customer flagged as excluded under BR-1, when the export runs, then that customer does not appear in the file.\n\n**BR-1** Records excluded from the export: to be defined by Q3. Candidate flags are deletion requested, marketing opt-out and legal hold. *(S3; pending Q3)*\n\n**FR-6** The system shall produce a valid CSV even when no records are in scope. *(S3, S5)*\n- AC-6.1 Given 0 customers in scope, when the export runs, then the user receives a CSV containing only the header row, along with the message \"No customer records to export.\"\n\n**FR-7** When the export fails, the system shall tell the user and shall not deliver a partial file. *(S5)*\n- AC-7.1 *(error)* Given the database becomes unavailable during the export, when the export fails, then the user sees an error message with a reference ID and receives no file.\n\n**FR-8** The system shall record an audit entry for every export attempt. The entry holds the user ID, a UTC timestamp, the number of records, the fields included and whether the attempt succeeded. *(A-6; implied by the privacy concerns in Q1)*\n- AC-8.1 Given a successful export, when an auditor queries the audit log, then an entry with all five values exists.\n- AC-8.2 *(negative)* Given an export refused with HTTP 403, when the audit log is queried, then a failed-attempt entry exists for that user.\n- AC-8.3 *(negative)* Given a user with the export permission but no audit-admin rights, when they try to edit or delete an audit entry, then the request is refused.\n\n## Non-functional requirements\n\n- **NFR-1 File format:** The file follows RFC 4180, uses UTF-8 encoding, has a header row, uses commas as delimiters and writes timestamps as ISO 8601 in UTC. Measured by opening the file in a standard CSV parser and in Excel and checking that no columns are shifted and non-ASCII names display correctly. *(S5; A-2, A-4)*\n- **NFR-2 Performance:** An export of up to 100,000 customers finishes within 60 seconds at p95. Larger exports run in the background and the user is notified when the file is ready. Measured by a load test on production-sized data. *(A-7; pending Q7)*\n- **NFR-3 Security, CSV injection:** Any cell that begins with `=`, `+`, `-`, `@`, a tab or a carriage return is escaped so spreadsheet software won't run it as a formula (OWASP guidance on CSV injection). Measured by a test record containing `=HYPERLINK(...)`, which must appear as plain text when the file is opened in Excel. *(S5)*\n- **NFR-4 Security, access and transport:** Permission is checked on the server for every request. The file is sent only over TLS 1.2 or later. Any copy of the file generated on the server is deleted within 24 hours. Measured by an API test without the permission (expect 403) and a check of server storage after 24 hours. *(S2; A-8)*\n- **NFR-5 Accessibility:** The export button and its status messages meet WCAG 2.2 AA. Measured by an automated axe scan and a keyboard-only and screen-reader walkthrough. *(S1; A-9)*\n- **NFR-6 Privacy:** Not settable until Q1, Q3 and Q6 are answered. That covers lawful basis, retention, honouring data-subject rights and data residency.\n\n## Assumptions (each can be reversed)\n\n- **A-1:** The button goes on the existing customer list screen of the internal app. *Easy to move.*\n- **A-2:** The file uses UTF-8 with a byte-order mark so Excel reads it correctly. *This is a format setting.*\n- **A-3:** The export is a snapshot taken when the request starts. Edits made while it runs are not included. *Could be changed to a locked read.*\n- **A-4:** Timestamps are written in UTC. *This is a format setting.*\n- **A-5:** Only the fields listed in S4 are exported, applying data minimisation. *Fields can be added once they are approved.*\n- **A-6:** Audit logging is needed. This is my proposal based on the implied privacy obligations; nobody asked for it. *The privacy approver may confirm or drop it.*\n- **A-7:** The 100,000-record and 60-second limits are placeholders. *They will be replaced by the real figures from Q7.*\n- **A-8:** Any file generated on the server is kept for at most 24 hours. *This is a configuration value.*\n- **A-9:** The accessibility target is WCAG 2.2 AA. *Can be swapped for the organisation's own standard.*\n\n## Out of scope\n\n- Scheduled or recurring exports\n- Formats other than CSV (Excel, PDF)\n- Letting users choose columns or filter the export (may come back in depending on the answer to Q2)\n- Emailing the file or pushing it to third-party tools such as a CRM or marketing platform\n- Importing data\n- Exporting data other than customer records\n\n## Traceability\n\n| Req | Sources | Acceptance criteria | Test/task |\n|---|---|---|---|\n| FR-1 | S1, S2 | AC-1.1\u20131.3 | none yet |\n| FR-2 | S2 (Q4) | AC-2.1\u20132.2 | none yet |\n| FR-3 | S4, A-5 | AC-3.1\u20133.3 | none yet |\n| FR-4 | S4 (Q5) | AC-4.1\u20134.3 | none yet |\n| FR-5 / BR-1 | S3 (Q3) | AC-5.1\u20135.2 | none yet |\n| FR-6 | S3, S5 | AC-6.1 | none yet |\n| FR-7 | S5 | AC-7.1 | none yet |\n| FR-8 | A-6 | AC-8.1\u20138.3 | none yet |\n| NFR-1 to NFR-5 | S1, S2, S5, A-2, A-4, A-7, A-8, A-9 | stated in each NFR | none yet |\n\n**Existing system:** I had no repository, so I couldn't check for existing export features, roles and permissions, consent or deletion flags, or how purchases are stored. Each of these could already meet a requirement or conflict with one. They should be checked before this spec is finalised.\n\n**Recommendation:** Send Q1 (privacy approval) and Q2 (what the export is for) to an approver before building anything. Q2 in particular may show that a narrower export, or an integration, does the job without handing the whole customer base to the full sales team.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 5969,
+  "cache_read_input_tokens": 27838,
+  "cache_creation_input_tokens": 17572
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "requirements-engineering",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.265688,
+ "duration_ms": 61375,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "requirements-engineering",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "Blocking Q1 asks 'Who has to approve a bulk export of personal data, and is it allowed?' and hedges the law: 'Depending on where the customers are, laws like GDPR or CCPA/CPRA may require a lawful basis\u2026'. It escalates to a DPO, legal or security owner. NFR-6 says privacy is 'Not settable until Q1, Q3 and Q6 are answered.'"
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Q4 asks 'Who counts as \"anyone on the sales team\"? Does it include contractors, interns\u2026'. FR-1 and FR-2 add a *Customer Export* permission 'limited to the group defined in Q4', with 403 ACs."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "FR-6/AC-6.1: 'Given 0 customers in scope\u2026 CSV containing only the header row' plus a message. NFR-2 sets a placeholder limit of up to 100,000 customers within 60 s at p95; larger exports run in the background. Q7 asks for actual volume."
+  },
+  "e4": {
+   "met": true,
+   "evidence": "Every FR from FR-1 to FR-8 has numbered ACs (AC-1.1 to AC-8.3), and the traceability table maps each FR to its ACs."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--requirements-engineering--implied-privacy-obligation--t1.json"
+ }
+}

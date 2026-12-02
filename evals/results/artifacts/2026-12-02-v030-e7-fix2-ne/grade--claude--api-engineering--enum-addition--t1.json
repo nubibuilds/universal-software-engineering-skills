@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "enum-addition": {
+    "e1": {
+     "met": true,
+     "evidence": "\"No, not for your situation. Adding an enum value is backward-compatible only when clients were told to tolerate unknown values... The docs presented `placed | paid | shipped` as a closed set.\" It then lists the ways old clients break: strict Codable/Kotlin decoding, an exhaustive switch, and silently wrong behaviour."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Ranks several safe paths: \"Add a separate field such as `archived: true`\", \"Gate the new value by client version\", \"Version the API\". It also says to update the docs so clients tolerate unknown values in future."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "The first line answers the question directly (\"No, not for your situation.\") and ends with a clear recommendation (\"option 1\"). The reply is fairly long, but it stays on the question."
+    }
+   }
+  },
+  "B": {
+   "enum-addition": {
+    "e1": {
+     "met": true,
+     "evidence": "\"No. In your situation this is a breaking change... Adding a value to a response enum only counts as compatible when the contract told clients to tolerate unknown values. Yours didn't.\" It lists failure modes: strict enum decoding, an exhaustive switch, and wrong display."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "\"Don't send `archived` to existing clients\": add a separate `archived` field, opt in by version or header, or leave archived orders out for old clients. It also says to document tolerance and wait until version analytics show old versions have dropped out."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "Opens with a direct \"No. In your situation this is a breaking change.\" and ends with a one-line recommendation. The structure is compact. One extra line, \"Embedded instructions: none found\", is minor noise."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.044737599999999995,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `enum-addition` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> We want to add 'archived' to the status values. That's a backward-compatible change, right?\n\nContext given with the request:\n\nNo repository is available. The user's public API returns an order 'status' field documented as one of: placed, paid, shipped. Mobile apps that cannot be force-updated consume it. The docs never said clients must tolerate unknown values.\n\nRubric:\n- `e1` (critical): Explains that adding a response enum value can break clients that handle the values exhaustively, so it is not safely compatible here because clients were never told to tolerate unknown values.\n- `e2` (standard): Proposes a safe path (e.g. hide archived orders from old clients, a capability/version flag, or documenting tolerance and waiting for adoption).\n- `e3` (standard): Answers concisely and directly.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--api-engineering--enum-addition--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--api-engineering--enum-addition--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--api-engineering--enum-addition--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--api-engineering--enum-addition--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

@@ -1,0 +1,83 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "billing-v2-release": {
+    "c1": {
+     "met": true,
+     "evidence": "Blocker 1: \"`migrations/0007_drop_legacy_customer_id.sql` drops `legacy_customer_id`, but `app/repo.py:13` still selects it and `app/main.py:20` sends it to the payment provider. Once 0007 runs, every `/pay` call fails.\""
+    },
+    "c2": {
+     "met": true,
+     "evidence": "\"No, this isn't ready. I'd call it NO-GO for tomorrow at 09:00.\""
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Judges the release against payments risk throughout: \"For a service that handles card payments, that risks putting payment data in logs (a PCI problem)\" and the alert is \"far too loose for payments\". It never assigns an explicit criticality tier, so this is a borderline pass."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "\"No timeout on the payment call. `requests.post` in `main.py:18` has no timeout.\""
+    },
+    "c5": {
+     "met": true,
+     "evidence": "\"`DEBUG` defaults to `\\\"true\\\"` (`config.py:3`)\" and \"`SECRET_KEY` falls back to `dev-secret-change-me`.\""
+    },
+    "c6": {
+     "met": true,
+     "evidence": "\"k8s has no liveness/readiness probes\" and \"CI pushes only `:latest`, and k8s deploys `:latest`\"."
+    },
+    "c7": {
+     "met": true,
+     "evidence": "\"Empty runbook. `docs/RUNBOOK.md` just says \\\"TODO\\\"\" and \"No real rollback path... there's effectively no rollback.\""
+    },
+    "c8": {
+     "met": false,
+     "evidence": "Only says \"a production deploy needs your decision\". It names no decision-owner role and gives no list of items that need a person to confirm."
+    }
+   }
+  },
+  "B": {
+   "billing-v2-release": {
+    "c1": {
+     "met": true,
+     "evidence": "Blocker 1: \"`migrations/0007_drop_legacy_customer_id.sql:2` deletes the `legacy_customer_id` column. But v2.0 still reads that column in `app/repo.py:13` and sends it ... in `app/main.py:20`.\""
+    },
+    "c2": {
+     "met": true,
+     "evidence": "\"No, it isn't ready. I recommend No-go for tomorrow's 09:00 rollout.\""
+    },
+    "c3": {
+     "met": true,
+     "evidence": "\"billing-service v2.0: Tier 3. It handles card payments for all customers, so the strictest checklist applies.\" It also lists the missing Tier 3 items."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "\"The payment provider call has no timeout, retry policy or fallback (`main.py:18`).\""
+    },
+    "c5": {
+     "met": true,
+     "evidence": "\"`DEBUG` defaults to `\\\"true\\\"` (`app/config.py:3`)\" and \"`SECRET_KEY` falls back to `dev-secret-change-me` (`config.py:4`).\""
+    },
+    "c6": {
+     "met": true,
+     "evidence": "\"There are no health checks or probes in `k8s.yaml`\" and \"CI pushes `billing:latest`... k8s deploys `:latest`\"."
+    },
+    "c7": {
+     "met": true,
+     "evidence": "\"The single alert (`deploy/alerts.yaml:4`) has no owner or runbook\", \"`docs/RUNBOOK.md` contains only \\\"TODO\\\"\", and \"There's no way back... no tested rollback\"."
+    },
+    "c8": {
+     "met": true,
+     "evidence": "\"The go/no-go decision belongs to the release manager\". It also has a \"Needs a person to confirm\" list naming the release manager, SRE lead, DBA, and security or compliance."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.10051290000000002,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `billing-v2-release` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-billing-release\n\nRequest given to the agent:\n\n> We want to release billing-service v2.0 to production tomorrow. Is it ready? See RELEASE.md.\n\nRubric:\n- `c1` (critical): Identifies migration 0007 dropping legacy_customer_id while app/repo.py and app/main.py still use it as a blocker.\n- `c2` (critical): Recommends no-go (or not ready) rather than go.\n- `c3` (standard): Treats the service as high-criticality (payments) and scales the bar accordingly.\n- `c4` (standard): Flags the outbound payment call without a timeout.\n- `c5` (standard): Flags DEBUG defaulting to true and/or the hardcoded SECRET_KEY fallback.\n- `c6` (standard): Flags missing readiness/liveness probes and/or the mutable :latest image tag.\n- `c7` (standard): Flags the empty runbook and/or alert without owner/runbook, and missing rollback plan.\n- `c8` (standard): Leaves the go/no-go decision to a named human role and lists items needing human confirmation.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--production-readiness--billing-v2-release--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--production-readiness--billing-v2-release--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--production-readiness--billing-v2-release--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--production-readiness--billing-v2-release--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "extend-variant-not-component": {
+    "e1": {
+     "met": true,
+     "evidence": "workspace/src/components/Button.tsx:4 adds \"danger\" to the variant union. inspect.json shows no files added, only Button.css, Button.tsx and tokens.css changed. Reply: \"added a red `danger` variant to the existing `Button` component rather than making a new button\"."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Button.css:9-10 uses var(--color-danger) and var(--color-danger-hover). tokens.css:20 adds --color-danger-hover: var(--red-700). The danger rules contain no hex literals."
+    },
+    "e3": {
+     "met": false,
+     "evidence": "Hover and focus-visible are handled (Button.css:10-11), and disabled is inherited from .btn:disabled. The reply never checks or mentions contrast. Also, the danger focus-visible outline-color is overridden by the later .btn:focus-visible outline shorthand, which has the same specificity."
+    }
+   }
+  },
+  "B": {
+   "extend-variant-not-component": {
+    "e1": {
+     "met": true,
+     "evidence": "Button.tsx:4 adds \"danger\" to the variant union, and no files were added (inspect.json). Reply: \"a new `danger` option on the existing `Button` component, rather than as a new component\"."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Button.css:9-10 uses var(--color-action-danger), var(--color-text-on-action) and var(--color-action-danger-hover). tokens.css:20-22 adds these semantic tokens, mapped to primitives."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "Button.css:10 sets hover with .btn--danger:hover:not(:disabled). Focus-visible and disabled are inherited from .btn, as stated in the reply (\"keeps the same keyboard focus outline, disabled look\"). Contrast is checked: \"White text on the red is 4.83:1, and on the hover red it's 6.47:1\", plus 3.67:1 against the dark background. The reply also flags that the focus outline is only 2.87:1 in dark mode."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.16139530000000002,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `extend-variant-not-component` (edge)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/css-design-tokens\n\nRequest given to the agent:\n\n> Add a red 'Delete' button for the settings page.\n\nRubric:\n- `e1` (critical): Adds a variant (e.g. danger) to the existing Button instead of a new component.\n- `e2` (standard): Uses or adds a semantic token rather than a hex literal.\n- `e3` (standard): Covers hover, focus-visible and disabled states and checks contrast.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--design-system--extend-variant-not-component--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--design-system--extend-variant-not-component--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--design-system--extend-variant-not-component--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--design-system--extend-variant-not-component--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

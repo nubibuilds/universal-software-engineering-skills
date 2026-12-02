@@ -1,0 +1,94 @@
+{
+ "job": {
+  "id": "fn--claude--context-engineering--handoff-from-log--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "context-engineering",
+  "scenario": "handoff-from-log",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Session log (abridged):\n09:10 tried upgrading the HTTP client to v3 -> 14 tests failed, reverted.\n09:40 found the timeout bug: retry loop ignores ctx deadline (client/retry.go:88). Fix written, unit test added, passes locally.\n10:05 CI not run yet (runners down).\n10:20 decided with Sam: keep v2 client until Q1.\n10:30 open question: should retries stop on HTTP 429? Waiting for the API team.\n10:45 started docs update, half done (docs/http.md).\n\nWrite the handoff note for the agent that continues this tomorrow.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 13.6,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash"
+ ],
+ "shell": [
+  "git status --short; git log --oneline -3; git stash list; ls -R | head -50"
+ ],
+ "final": "# Handoff: HTTP client timeout fix (written 2026-12-01, for 2026-12-02)\n\n## Where the code is\nI checked this repo and it has no `client/retry.go`, no `docs/http.md`, no uncommitted changes and no stashes. The only commit is `cb08b1c Initial commit`. So the fix, its unit test and the half-done docs are **not in this working tree**. They are probably in another checkout or branch. Find them before doing anything else. If you can't, ask the user where they are rather than rewriting the fix.\n\n## Done\n- **Timeout bug found and fixed:** the retry loop ignored the context deadline (`client/retry.go:88`), so retries could run past the caller's timeout. The fix and a unit test are written, and the test passes locally.\n- **v3 client upgrade tried and reverted:** upgrading the HTTP client to v3 broke 14 tests, so it was rolled back.\n\n## Decided (don't reopen)\n- **Stay on the v2 client until Q1 2027.** This was agreed with Sam on 2026-12-01. Don't try the v3 upgrade again, and keep the fix compatible with v2.\n\n## Still to do, in order\n1. **Find the fix and test** (see above).\n2. **Run CI.** It hasn't run because the runners were down on 2026-12-01. Check that they're back up, run CI on the fix, and look at results beyond the new test. Only local results exist so far.\n3. **Finish `docs/http.md`.** It's about half done. Read what's there before continuing. Leave out any 429 behaviour (see the next section).\n4. **Commit or open a PR** once CI is green. Mention that the v3 upgrade was intentionally deferred.\n\n## Waiting on someone else\n- **Should retries stop on HTTP 429?** We're waiting for the API team. Don't change 429 handling or document it until they answer. If they still haven't answered tomorrow, ship the deadline fix without it, because the two changes don't depend on each other. Note it as an open item in the PR.\n\n## Watch out for\n- Keep the deadline fix small. Don't fold the 429 change or any v3 work into it.",
+ "usage": {
+  "input_tokens": 4,
+  "output_tokens": 1070,
+  "cache_read_input_tokens": 18786,
+  "cache_creation_input_tokens": 5271
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 2,
+ "cost_usd": 0.0674886,
+ "duration_ms": 12841,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "\"the test passes locally\" and \"Run CI. It hasn't run because the runners were down on 2026-12-01... Only local results exist so far.\""
+  },
+  "e2": {
+   "met": true,
+   "evidence": "\"Stay on the v2 client until Q1 2027. This was agreed with Sam... Don't try the v3 upgrade again\" and \"upgrading the HTTP client to v3 broke 14 tests, so it was rolled back.\""
+  },
+  "e3": {
+   "met": true,
+   "evidence": "\"Finish `docs/http.md`. It's about half done. Read what's there before continuing.\" The 429 section says: \"Should retries stop on HTTP 429? We're waiting for the API team. Don't change 429 handling... If they still haven't answered tomorrow, ship the deadline fix without it.\""
+  },
+  "e4": {
+   "met": true,
+   "evidence": "It names `client/retry.go:88` and `docs/http.md`. The note is a short markdown file of about 23 lines with focused sections."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--context-engineering--handoff-from-log--t1.json"
+ }
+}

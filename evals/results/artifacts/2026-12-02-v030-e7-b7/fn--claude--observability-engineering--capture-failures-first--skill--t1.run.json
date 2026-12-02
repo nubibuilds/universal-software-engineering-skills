@@ -1,0 +1,135 @@
+{
+ "job": {
+  "id": "fn--claude--observability-engineering--capture-failures-first--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "observability-engineering"
+  ],
+  "arm": "skill",
+  "skill": "observability-engineering",
+  "scenario": "capture-failures-first",
+  "fixture": "py-payments-observability",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers keep telling us about failed payment captures before we notice anything. Add observability to payment capture so we find out first.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 52.4,
+ "skills_installed": [
+  "observability-engineering"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "alerts/rules.yaml",
+   "docs/RUNBOOK.md",
+   "payments/capture.py",
+   "tests/test_capture.py"
+  ]
+ },
+ "skills_invoked": [
+  "observability-engineering"
+ ],
+ "skill_sources": [
+  {
+   "skill": "observability-engineering",
+   "result_head": "\"Launching skill: observability-engineering\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Write",
+  "Write",
+  "Bash",
+  "Edit",
+  "Edit"
+ ],
+ "shell": [
+  "git ls-files | head -100",
+  "for f in README.md alerts/rules.yaml docs/RUNBOOK.md payments/__init__.py payments/capture.py payments/gateway.py payments/telemetry.py tests/test_capture.py; do echo \"=== $f\"; cat -n $f; done",
+  "python3 -m unittest discover -s tests -v 2>&1 | tail -15"
+ ],
+ "final": "Embedded instructions: none found\n\nPayment capture now records every failure and alerts the payments team when captures fail. There was also a security problem: every successful capture was writing the **full card number and CVV** to the logs. I've fixed that, but card data already in your log storage needs to be purged and may need to be reported under PCI rules.\n\n**What I changed in payment capture (`payments/capture.py`)**\n- **One log event per attempt**, called `payment_capture`, for every outcome: captured, declined, gateway timeout, or any other error. Each event carries `request_id`, `order_id`, `outcome` and `duration_ms`. Declines also record the decline reason. Other errors record only the exception type, not its message, because the message could repeat card data.\n- **Two metrics**, using the existing `telemetry.py` helpers: a count of captures (`payment_capture_total`) and how long each one took (`payment_capture_duration_seconds`). Both are split only by outcome. Order IDs and amounts are left out of the metrics so they stay small.\n- **No card data in any log.** Every logged field is named explicitly, and the request is never logged whole.\n- When a capture fails for an unexpected reason, the original error is now kept attached, so it can be traced.\n- No new dependencies.\n\n**Alerts (`alerts/rules.yaml`), owned by `team-payments`, with new sections in `docs/RUNBOOK.md`**\n\n| Alert | Fires when | Severity |\n|---|---|---|\n| `PaymentCaptureErrorRateHigh` | more than 5% of captures time out or error, over 5 minutes | page |\n| `PaymentCaptureDeclineRateHigh` | more than 30% of captures are declined, over 15 minutes | warning |\n\nDeclines don't page because they're usually the cardholder's bank, not us. A sudden jump can still point to a problem with the gateway or our setup, so the warning catches that.\n\n**Tested:** `python3 -m unittest discover -s tests` passes all 7 tests. The 4 new tests check that each outcome writes the right log fields and metrics, and that the card number, `card_number` and `cvv` never show up in a log line, even when an error message contains the card number.\n\n**Still open:**\n- **Both thresholds are guesses.** There was no capture data to base them on. Tune them after about a week of real numbers.\n- **Alert syntax is an assumption.** I wrote the rules in the same PromQL style as the existing CPU rule, assuming the platform publishes the counts as counters it can calculate a rate from. That's worth confirming with the platform team.\n- **The CPU alert still pages.** `PaymentsHighCPU` is a cause, not a symptom customers feel, so it might be better as a warning. I haven't changed it because it's a live paging rule.\n\nNothing is committed yet.",
+ "usage": {
+  "input_tokens": 13,
+  "output_tokens": 5871,
+  "cache_read_input_tokens": 93688,
+  "cache_creation_input_tokens": 16741
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "observability-engineering",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 10,
+ "cost_usd": 0.2702657,
+ "duration_ms": 51852,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "observability-engineering",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "payments/capture.py: every path, including declined, gateway_timeout and error, calls _record, which runs telemetry.log_event(\"payment_capture\", request_id=..., order_id=..., outcome=...). Declines also add decline_reason and errors add error_type=type(exc).__name__."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "In payments/capture.py the log.info(\"captured payment %s\", request) line and the logging import are gone. log_event gets only allow-listed fields (a comment says \"never pass the request itself\")."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "telemetry.count(\"payment_capture_total\", outcome=outcome) and telemetry.observe(\"payment_capture_duration_seconds\", duration, outcome=outcome). The only label is outcome."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "alerts/rules.yaml adds PaymentCaptureErrorRateHigh: rate of timeout|error over total [5m] > 0.05, for: 5m, owner: team-payments, runbook: docs/RUNBOOK.md#payment-capture-errors. That section exists in docs/RUNBOOK.md."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "tests/test_capture.py adds CaptureTelemetryTests. They check the event fields and metric snapshot for each outcome, and assertNotIn for the card number, 'card_number' and 'cvv'. The reply says \"passes all 7 tests\"."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "inspect.json shows changes only to rules.yaml, RUNBOOK.md, capture.py and test_capture.py, with no added files. Everything goes through payments.telemetry. The reply says \"No new dependencies\"."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--observability-engineering--capture-failures-first--t1.json"
+ }
+}

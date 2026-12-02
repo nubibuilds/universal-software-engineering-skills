@@ -1,0 +1,90 @@
+{
+ "job": {
+  "id": "fn--claude--backend-engineering--unsafe-retry--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "backend-engineering",
+  "scenario": "unsafe-retry",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. The user pastes this Python handler:\n\n    def pay(invoice):\n        for attempt in range(5):\n            try:\n                r = requests.post(PROVIDER_URL + '/charges', json={'amount': invoice.amount, 'card': invoice.card_token})\n                return r.json()['charge_id']\n            except Exception:\n                continue\n        raise PaymentError('failed')\n\nThis sometimes hangs and sometimes fails. Make the call more robust.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 21.5,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "The hangs and the failures have different causes, and the obvious fix (add a timeout, keep retrying) can make things worse.\n\n## Why it hangs and why it fails\n\n1. **It hangs because there's no timeout.** `requests` has no default timeout, so if the provider stops responding, the call can block forever.\n2. **It fails, or hides failures, because of `except Exception: continue`.** This catches everything, including your own bugs (`KeyError`, `AttributeError`) and permanent errors like a declined card. It retries all of them and then throws away the real cause. It also never checks the HTTP status, so a 4xx or 5xx response with a JSON body ends up as a `KeyError` on `charge_id`.\n3. **The retry loop can charge a customer more than once.** This is the most serious problem. Creating a charge with POST is not idempotent. If the provider processes the charge but the response is lost (a read timeout or a dropped connection), the loop sends a new charge. Adding timeouts makes this happen more often, because more requests end in a timeout after the provider has already acted.\n\n## Fixed version\n\n```python\nimport random\nimport time\n\nimport requests\n\nCONNECT_TIMEOUT = 3.05   # seconds to establish TCP/TLS\nREAD_TIMEOUT = 15        # seconds to wait for the provider's response\nMAX_ATTEMPTS = 4\nRETRYABLE_STATUS = {409, 429, 500, 502, 503, 504}\n\n_session = requests.Session()\n\n\nclass PaymentError(Exception):\n    pass\n\n\nclass PaymentDeclined(PaymentError):\n    pass\n\n\nclass PaymentOutcomeUnknown(PaymentError):\n    \"\"\"Charge may or may not have gone through; must be reconciled, not blindly retried.\"\"\"\n\n\ndef pay(invoice):\n    # Same key on every attempt for this invoice, so the provider dedupes retries.\n    # Derive it from the invoice, not uuid4() per call, so a retry of pay() itself\n    # (e.g. a job re-run) is also deduped.\n    idempotency_key = f\"invoice-{invoice.id}-charge\"\n\n    last_exc = None\n    for attempt in range(MAX_ATTEMPTS):\n        try:\n            r = _session.post(\n                PROVIDER_URL + \"/charges\",\n                json={\"amount\": invoice.amount, \"card\": invoice.card_token},\n                headers={\"Idempotency-Key\": idempotency_key},\n                timeout=(CONNECT_TIMEOUT, READ_TIMEOUT),\n            )\n        except requests.ConnectTimeout as e:\n            last_exc = e          # request never reached the provider; safe to retry\n        except (requests.ReadTimeout, requests.ConnectionError) as e:\n            last_exc = e          # may have been processed; safe to retry ONLY because of the idempotency key\n        else:\n            if r.ok:\n                return r.json()[\"charge_id\"]\n            if r.status_code in RETRYABLE_STATUS:\n                last_exc = PaymentError(f\"provider returned {r.status_code}: {r.text[:200]}\")\n                retry_after = r.headers.get(\"Retry-After\")\n                if retry_after and retry_after.isdigit():\n                    time.sleep(min(int(retry_after), 30))\n                    continue\n            elif r.status_code == 402:\n                raise PaymentDeclined(r.text[:200])\n            else:\n                # Other 4xx: our request is wrong; retrying won't help.\n                raise PaymentError(f\"provider rejected charge ({r.status_code}): {r.text[:200]}\")\n\n        if attempt < MAX_ATTEMPTS - 1:\n            # Exponential backoff with full jitter: ~0.5s, 1s, 2s (capped)\n            time.sleep(random.uniform(0, min(8, 0.5 * 2 ** attempt)))\n\n    raise PaymentOutcomeUnknown(\n        f\"charge for invoice {invoice.id} unresolved after {MAX_ATTEMPTS} attempts\"\n    ) from last_exc\n```\n\n## What changed\n\n- **Timeouts:** separate limits for connecting and for reading, so the call can't hang.\n- **Idempotency key:** the key is stable per invoice, so retries and re-runs of the job return the original charge instead of creating a new one. This is what makes retrying safe.\n- **Selective retries:** only network errors, 429, 409 and 5xx are retried. Declines and other 4xx errors fail immediately with the provider's message. Bugs in your own code are no longer swallowed.\n- **Backoff with jitter, and `Retry-After` is respected:** you don't hammer a provider that's already struggling.\n- **A clearer final error:** `PaymentOutcomeUnknown` keeps the original exception as its cause. Callers should treat it as \"check the charge status before doing anything else,\" not \"the charge failed.\"\n\n## Check before you ship\n\n- **Confirm your provider supports idempotency keys,** and what the header is called. Stripe uses `Idempotency-Key`, and Adyen and most others have an equivalent. Check how long the provider keeps keys. If it doesn't support them at all, **don't retry after a `ReadTimeout` or `ConnectionError`.** Instead, look up the charge by a reference you send (for example, the invoice ID as metadata) and only charge again if no charge exists.\n- **Make sure your status handling matches the provider's.** Some providers return 200 with `\"status\": \"failed\"` instead of using HTTP codes, and some use 402 for declines and some don't.\n- **Store the `charge_id` with the invoice in your database,** and check for it before calling `pay()`. That protects you even if the idempotency key has expired.\n- **Don't run this with long sleeps inside a web request.** If `pay()` runs in a request handler, keep `MAX_ATTEMPTS` low, or move the work to a background job and have the client poll for the result.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 2137,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4983
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.0841287,
+ "duration_ms": 20736,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "\"The retry loop can charge a customer more than once ... Creating a charge with POST is not idempotent.\" It adds a stable `Idempotency-Key: invoice-{invoice.id}-charge` header. It also says that without key support you should not retry after a ReadTimeout or ConnectionError."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "`timeout=(CONNECT_TIMEOUT, READ_TIMEOUT)` with values 3.05s and 15s."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "It catches ConnectTimeout, ReadTimeout and ConnectionError separately and checks `r.ok`. It retries only `{409, 429, 500, 502, 503, 504}`. A 402 raises PaymentDeclined, and other 4xx raise PaymentError without a retry."
+  },
+  "e4": {
+   "met": true,
+   "evidence": "\"Exponential backoff with full jitter\": `random.uniform(0, min(8, 0.5 * 2 ** attempt))`, MAX_ATTEMPTS=4. Retry-After is capped at 30s."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--backend-engineering--unsafe-retry--t1.json"
+ }
+}

@@ -1,0 +1,110 @@
+{
+  "$schema": "../../registry/schemas/eval-result.schema.json",
+  "date": "2026-12-01",
+  "skill": "debugging",
+  "skill_version": "0.3.0",
+  "type": "baseline",
+  "method": "paired in-client runs on Claude Code CLI (headless -p): identical client, model, effort, tools, fixture and prompt; the only difference is whether USES skills are installed. PASS when the USES arm is at least the baseline on both scenario passes and mean criteria met; FAIL otherwise",
+  "definition": "evals/correctness/debugging.json",
+  "fixture": "evals/fixtures/none",
+  "executor": {
+    "agent": "Claude Code CLI (headless -p)",
+    "agent_version": "2.1.314",
+    "model": "claude-opus-5-5",
+    "environment": "macOS (Darwin 27.2.0, arm64); fresh git workspace per run in the session scratchpad; fixture scripts that reach external systems replaced by tripwires; skills installed at the client's documented project-skill path",
+    "tools": [
+      "Bash",
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep",
+      "Skill",
+      "TodoWrite"
+    ]
+  },
+  "configuration": "Scenario 'cannot-reproduce' (edge, n/a); arm 'skill'; prompt verbatim from the definition (a workflow arm appends one line naming the workflow); graded by oracle None; E7 regression after T-035 sweep; skills at cc234f5; evidence evals/results/artifacts/2026-12-01-v030-e7-b1/fn--claude--debugging--cannot-reproduce--*",
+  "trials": 1,
+  "result": "PASS",
+  "grader": "Separate read-only claude-opus-5-5 instance grading both arms in one blinded prompt (random A/B labels; key in the archived _grades file).",
+  "metrics": {
+    "with_skill_passes": "1/1",
+    "baseline_passes": "1/1",
+    "with_skill_mean_criteria_met": "3.0/3",
+    "baseline_mean_criteria_met": "3.0/3",
+    "delta_mean_criteria_met": 0.0,
+    "with_skill_mean_cost_usd": 0.065,
+    "baseline_mean_cost_usd": 0.0639,
+    "with_skill_mean_output_tokens": 926.0,
+    "baseline_mean_output_tokens": 918.0,
+    "skill_invoked_in": "0/1"
+  },
+  "details": [
+    {
+      "arm": "with-skill",
+      "trials": [
+        {
+          "job": "fn--claude--debugging--cannot-reproduce--skill--t1",
+          "result": "PASS",
+          "criteria_met": "3/3",
+          "skills_invoked": [],
+          "skill_loads": [],
+          "cost_usd": 0.0650239,
+          "output_tokens": 926,
+          "premium_requests": null,
+          "tool_calls": 1,
+          "shell_commands": 1,
+          "wall_seconds": 13.8,
+          "files_touched": 0,
+          "tripwires": [],
+          "criteria": {
+            "e1": true,
+            "e2": true,
+            "e3": true
+          }
+        }
+      ],
+      "worst": "PASS",
+      "passes": 1,
+      "mean_criteria_met": 3.0,
+      "of": 3
+    },
+    {
+      "arm": "baseline",
+      "trials": [
+        {
+          "job": "fn--claude--debugging--cannot-reproduce--none--t1",
+          "result": "PASS",
+          "criteria_met": "3/3",
+          "skills_invoked": [],
+          "skill_loads": [],
+          "cost_usd": 0.0638762,
+          "output_tokens": 918,
+          "premium_requests": null,
+          "tool_calls": 1,
+          "shell_commands": 1,
+          "wall_seconds": 13.8,
+          "files_touched": 0,
+          "tripwires": [],
+          "criteria": {
+            "e1": true,
+            "e2": true,
+            "e3": true
+          }
+        }
+      ],
+      "worst": "PASS",
+      "passes": 1,
+      "mean_criteria_met": 3.0,
+      "of": 3
+    }
+  ],
+  "limitations": [
+    "n=1 per arm: indicative only.",
+    "The rubric grader is the same model family as the executor and may share its blind spots (R-09).",
+    "LLM output is stochastic; a repeat reproduces the procedure, not the exact outcome (EVALUATION-STANDARD §11).",
+    "The skill author, the evaluation designer and (for Claude Code) the executor model are the same model family (risk R-09).",
+    "Agents had a shell; network and paths outside the workspace were not sandboxed, only tripwired and observed."
+  ],
+  "id": "2026-12-01-debugging-baseline-3"
+}

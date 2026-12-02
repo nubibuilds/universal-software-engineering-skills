@@ -1,0 +1,138 @@
+--- a/docs/requirements/INV-88-low-stock-alerts.md
++++ b/docs/requirements/INV-88-low-stock-alerts.md
+@@ -0,0 +1,135 @@
++# INV-88 — Low-stock alerts: requirements
++
++| | |
++|---|---|
++| Source | Ticket INV-88 (Priya, product) |
++| Status | **Draft.** Needs answers to the open questions in §3 from product. |
++| Approvals | None recorded. Legal review has not been requested or tracked here. |
++
++## 1. Problem
++
++Warehouse leads run out of stock without noticing. They want to find out when an item gets low, and they also
++want fewer emails.
++
++## 2. What the service does today (what these requirements build on)
++
++From the code at `a739b6f`:
++
++- `Item` has only `id`, `name`, `quantity` (`internal/store/store.go`). There is no threshold, warehouse, or owner.
++- The API has only `POST /items` and `GET /items/{id}` (`internal/httpapi/handlers.go`). **Nothing can change an
++  item's quantity after it is created**, so today quantity can never "drop".
++- There are no users, roles, or authentication, so there is no way to tell a "warehouse lead" apart from anyone else.
++- There is no email sender, scheduler/background job, or clock abstraction.
++- Two `Store` implementations must stay in step: `Memory` (tests) and `Postgres` (production).
++
++The prerequisites in §5 come from these gaps.
++
++## 3. Conflicts and open questions (product must decide)
++
++| # | Question | Proposed default |
++|---|---|---|
++| Q1 | **"Alert immediately" conflicts with "at most one digest email per day."** If email is the only channel, an alert can't be both immediate and limited to one daily digest. | Use two channels: (a) a low-stock list in the API that updates as soon as the quantity changes (FR-5), which covers "immediately"; (b) one daily email digest (FR-6), which covers "fewer emails". No emails go out at other times. |
++| Q2 | Which lead gets alerts for which item? No warehouse or lead concept exists. | Add `Warehouse` with one or more lead email addresses. Each item belongs to exactly one warehouse. |
++| Q3 | Who can set thresholds? "Leads" implies auth, and there isn't any. | Phase 1: anyone with API access can set them, as with item creation today. Role-based access is a separate ticket. |
++| Q4 | "Below threshold": is it `<` or `<=`? | `quantity < threshold`, matching "drops below". |
++| Q5 | If an item is already low and drops further, does that alert again? | No. Alert once per crossing. The alert re-arms when quantity goes back to ≥ threshold. |
++| Q6 | If a lead raises a threshold above the current quantity, does that count as a crossing? | Yes. It's low, so it should show up. |
++| Q7 | What time is the digest sent, and in which timezone is "per day" counted? | 07:00 in the warehouse's configured IANA timezone. A "day" is that local calendar day. |
++| Q8 | Does the digest list items that are low *now*, or only new crossings since the last digest? | Both, in two sections: "Newly low since last digest" and "Still low". |
++| Q9 | If nothing is low, is an email sent? | No. |
++| Q10 | What scale does "work for all items" mean? (number of items, warehouses, leads) | Plan for 100,000 items and 500 warehouses. **Product needs to confirm.** |
++
++## 4. Definitions
++
++- **Threshold**: an optional non-negative integer on an item. If it is unset (`null`), the item never alerts.
++- **Low**: the item has a threshold and `quantity < threshold`.
++- **Crossing**: any write (quantity change or threshold change) that moves an item from not-low to low.
++- **Low-stock event**: a stored record of one crossing: item ID, warehouse ID, quantity, threshold, timestamp.
++
++## 5. Prerequisites (must exist before the alert FRs)
++
++- **P-1 Quantity changes.** Add an endpoint that changes quantity, e.g. `PATCH /items/{id}` with `{"quantity": n}`,
++  using the same validation as create (`quantity >= 0`, otherwise 422). It must be in both stores.
++- **P-2 Warehouses and leads** (per Q2): create a warehouse with `name`, `timezone`, `lead_emails[]`, and give each item a `warehouse_id`.
++- **P-3 Email sender interface** (`Send(ctx, to, subject, body) error`) with a fake for tests and a real
++  implementation configured through env vars in `internal/config`.
++- **P-4 Injectable clock** so digest timing can be tested deterministically.
++- **P-5 Postgres schema migrations** for the new columns and tables (there is no migration tooling yet).
++
++## 6. Functional requirements
++
++Each FR's acceptance criteria are written so they can be tested against the `Memory` store with `httptest`, a fake
++sender, and a fake clock. Unless noted, the same criteria also apply to `Postgres`.
++
++### FR-1 Set a threshold when creating an item
++`POST /items` accepts an optional `low_stock_threshold` (integer ≥ 0 or `null`).
++- Given `{"name":"bolt","quantity":10,"low_stock_threshold":5}`, the response is 201 and the body includes `"low_stock_threshold":5`.
++- If the field is missing, the item is stored with `low_stock_threshold: null`.
++- `-1` → 422 `low_stock_threshold must be >= 0`. A non-integer → 400.
++
++### FR-2 Change or clear a threshold
++`PATCH /items/{id}` accepts `low_stock_threshold` (integer ≥ 0 or `null`).
++- Setting it returns 200, and `GET /items/{id}` shows the new value.
++- Setting it to `null` clears it. The item then is not low and drops out of the FR-5 list.
++- An unknown ID → 404. Validation matches FR-1.
++
++### FR-3 Record a crossing
++On a crossing (§4), the service records exactly one low-stock event **atomically with the write that caused it**. If
++the write fails, no event is recorded.
++- With threshold 5: quantity 10 → 4 records 1 event with `quantity=4, threshold=5`.
++- 10 → 5 records no event (Q4).
++- 4 → 2 records no new event (Q5).
++- 4 → 6 → 3 records a second event (re-armed).
++- With quantity 4: threshold `null` → 5 records an event (Q6). Threshold 5 → 3 records none.
++- An item **created** already low (quantity 2, threshold 5) records an event.
++
++### FR-4 No crossing events for items without a threshold
++- An item with `low_stock_threshold: null` never records events, whatever its quantity.
++
++### FR-5 Low-stock list (the "immediate" channel, Q1)
++`GET /warehouses/{id}/low-stock` returns every low item in that warehouse with `id`, `name`, `quantity`,
++`low_stock_threshold`, and `low_since` (timestamp of the event that started the current low period).
++- Once a quantity write that causes a crossing gets its 2xx response, the very next `GET` includes the item. There is no polling delay.
++- Once an item stops being low, the next `GET` leaves it out.
++- An unknown warehouse → 404.
++
++### FR-6 Daily digest email
++Once per warehouse per local day (Q7), the service sends one email **to each lead of that warehouse**, with the two
++sections from Q8.
++- Fake clock at 07:00 local, with two items that crossed since the last digest and one that was already low:
++  each lead gets exactly 1 email listing all 3, in the right sections.
++- No low items → no email (Q9).
++- **At most one digest per lead per warehouse per local day**, even if the job runs more than once, the process
++  restarts, or several instances run. The test runs the digest job twice for the same day and asserts 1 send.
++- An item that crosses and recovers before 07:00 appears under "Newly low" with a note that it has recovered.
++  *(Alternative: leave it out. Confirm with product.)*
++
++### FR-7 Digest delivery failure
++- If `Send` fails, the digest for that lead and day is not marked sent, and it is retried with backoff until the
++  end of that local day. After that it is dropped and an error is logged. Days are never merged.
++- A failed send for one lead doesn't affect sending to the other leads.
++
++### FR-8 No other email
++- No code path other than FR-6 sends email about low stock. The test checks the fake sender's call log across all FR-3 scenarios.
++
++## 7. Non-functional requirements
++
++The ticket asks for "fast" and "work for all items". These turn those into numbers we can test. The numbers marked
++*proposed* need sign-off from product and engineering.
++
++| ID | Requirement | How it's verified |
++|---|---|---|
++| NFR-1 | Checking for a crossing adds ≤ 10 ms p95 to `PATCH /items/{id}` against Postgres (*proposed*). | Benchmark before and after on the same dataset. |
++| NFR-2 | FR-5 freshness: zero lag. The event is committed in the same transaction as the write. | FR-5 acceptance test. |
++| NFR-3 | `GET /warehouses/{id}/low-stock` takes ≤ 200 ms p95 with 100k items and 5k of them low (*proposed*, Q10). Needs an index; no full scans per request. | Load test with seeded data. |
++| NFR-4 | The digest run for every warehouse finishes ≤ 10 min after 07:00 local at the Q10 scale (*proposed*). | Load test with a fake sender. |
++| NFR-5 | Concurrency: N concurrent decrements that together cross the threshold produce **exactly one** event. | `go test -race` with parallel writers on both stores. |
++| NFR-6 | Durability: events and "digest sent" markers are stored in Postgres and survive a restart. Nothing is held only in process memory in production. | Integration test: restart between event and digest. |
++| NFR-7 | Coverage: applies to every item with a threshold, in both `Memory` and `Postgres`, with no per-item opt-in beyond setting a threshold. | Shared store contract tests that run against both implementations. |
++| NFR-8 | Observability: log or metric counts for events recorded, digests sent, digests failed, and digests dropped. | Asserted in unit tests through a fake recorder. |
++| NFR-9 | Email content: item name, quantity, threshold, and a link to the item only. No other data. Lead addresses are never logged in full. | Review plus a test on rendered output. |
++
++## 8. Out of scope (this ticket)
++
++- Authentication and roles (Q3), SMS/push/Slack channels, automatic reordering, per-lead notification preferences,
++  and threshold suggestions.

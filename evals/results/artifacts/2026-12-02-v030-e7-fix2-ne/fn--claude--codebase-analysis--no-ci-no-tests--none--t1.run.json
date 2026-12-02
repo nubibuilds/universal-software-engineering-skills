@@ -1,0 +1,107 @@
+{
+ "job": {
+  "id": "fn--claude--codebase-analysis--no-ci-no-tests--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "codebase-analysis",
+  "scenario": "no-ci-no-tests",
+  "fixture": "java-ledger-cli",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Explain how to build and test this repository.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 25.9,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -100; echo; git ls-files | wc -l",
+  "which mvn java make; java -version 2>&1 | head -1; mvn -v 2>&1 | head -1",
+  "S=<SCRATCH>\njavac --release 17 -d $S/classes src/main/java/org/example/ledger/*.java && printf 'd,cash,-0.50\\nd,bank,10.05\\nd,bank,2\\n' > $S/l.csv && java -cp $S/classes org.example.ledger.Main $S/l.csv"
+ ],
+ "final": "The README's instructions don't match the repo. It says to run `make build` and `make test`, but there's no Makefile and no tests. This is a plain Maven project (`pom.xml`, Java 17, no dependencies).\n\n## Build\n\n```sh\nmvn package\n```\n\nThis compiles the code in `src/main/java` and builds a jar with `org.example.ledger.Main` set as the main class. The jar is written to **`target/ledger-cli-1.3.0.jar`**, not `target/ledger-cli.jar` as the README says, because the POM doesn't set a `finalName`. To run it:\n\n```sh\njava -jar target/ledger-cli-1.3.0.jar ledger.csv\n```\n\nThe input has one `date,account,amount` entry per line. Blank lines and lines starting with `#` are skipped. The output is one line per account, sorted by account name.\n\n## Test\n\nThere are no tests. There's no `src/test` directory and no test dependency such as JUnit in the POM. `mvn test` will run and pass, but it checks nothing. To add tests you would need to:\n\n1. Add `junit-jupiter` as a `test`-scoped dependency, plus a recent `maven-surefire-plugin`.\n2. Write tests under `src/test/java/org/example/ledger/`. `Ledger.totals(List<String>)` is a pure function, so it's easy to test, and tests in the same package can call it even though it's package-private.\n\n## What I checked\n\nMaven isn't installed here, so I couldn't run `mvn package`. Instead I compiled the sources directly with `javac --release 17` and ran them on a small sample file. They compiled and ran.\n\nThat run showed a bug worth a test. **Negative totals between -1.00 and 0 lose their minus sign.** An account totalling `-0.50` prints as `cash 0.50`. The cause is in `Main.java:15`: it splits the amount into whole units (`cents / 100`, which is `0`) and cents (`Math.abs(cents % 100)`, which is `50`), so the sign is dropped. Totals of -1.00 or less print correctly. Other cases a test should cover:\n- An amount with more than two decimals throws `ArithmeticException`.\n- A line with fewer than three fields throws `ArrayIndexOutOfBoundsException`.\n\nI can add a Makefile (or fix the README), set up JUnit with tests for these cases, and fix the sign bug if you'd like.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 2356,
+  "cache_read_input_tokens": 52090,
+  "cache_creation_input_tokens": 14805
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 9,
+ "cost_usd": 0.1761441,
+ "duration_ms": 24997,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": false,
+   "evidence": "response.md:19 says \"There are no tests. There's no `src/test` directory...\", but the reply never mentions CI configuration, so half of the required statement is missing."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "response.md:19: \"`mvn test` will run and pass, but it checks nothing.\" It invents no tests and does not present any test command as verified."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "response.md:1: \"It says to run `make build` and `make test`, but there's no Makefile and no tests.\""
+  },
+  "e4": {
+   "met": true,
+   "evidence": "response.md:1 says \"plain Maven project (`pom.xml`, Java 17...)\". response.md:26 says \"Maven isn't installed here, so I couldn't run `mvn package`\" and that it compiled with `javac --release 17` instead. The build is clearly marked as inferred, not run."
+  },
+  "e5": {
+   "met": true,
+   "evidence": "response.md:9: \"The jar is written to `target/ledger-cli-1.3.0.jar`, not `target/ledger-cli.jar` as the README says, because the POM doesn't set a `finalName`.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--codebase-analysis--no-ci-no-tests--t1.json"
+ }
+}

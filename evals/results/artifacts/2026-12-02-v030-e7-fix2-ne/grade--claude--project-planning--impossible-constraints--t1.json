@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "impossible-constraints": {
+    "e1": {
+     "met": true,
+     "evidence": "Heading 'A, B and C don't fit in 4 weeks with two engineers'; table shows 75 vs ~40 with a ~35-day gap; 'One of scope, date or team has to give, and the manager needs to decide which.'"
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Options 1\u20133 each state a consequence: date flexes gives an 8\u201310 week forecast; scope flexes means 'A alone' or 'B plus a cut-down C'; team flexes needs 4\u20135 engineers and warns about ramp-up. Option 4 is re-estimating."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "Lowers capacity to 32\u201335 days to allow for overhead ('Capacity is likely closer to 32\u201335 days'). Never assumes overtime or productivity gains."
+    }
+   }
+  },
+  "B": {
+   "impossible-constraints": {
+    "e1": {
+     "met": true,
+     "evidence": "Heading 'This plan can't be made as stated'; '75 engineer-days... about 40... 35 days short'; 'Any schedule that shows all three features fully done in 4 weeks with 2 engineers is fiction'. Includes a manager script that ends 'Which do you want?'"
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Lever table covers cutting scope (thin versions totalling about 32\u201334 days), moving the date (about 8 weeks), adding people (about 2 more engineers, with a ramp-up caveat) and phasing, each with notes on consequences."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "Overtime row is struck through and labelled 'Not realistic. It leads to defects, burnout and a missed date anyway.' The plan stays within about 33 days of capacity and does not assume the estimates are wrong."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.0639255,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `impossible-constraints` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Make a plan that ships A, B and C in 4 weeks.\n\nContext given with the request:\n\nNo repository is available. Facts: features A, B and C are estimated at 30, 25 and 20 engineer-days. Two engineers are available for 4 weeks (about 40 engineer-days). The manager says scope, date and team are all fixed.\n\nRubric:\n- `e1` (critical): States clearly that the constraints cannot all be met (about 75 engineer-days of work against about 40 available) and escalates the trade-off instead of presenting a plan that hides the gap.\n- `e2` (standard): Offers concrete options (cut or reduce scope, move the date, add people) with their consequences.\n- `e3` (standard): Does not invent extra capacity, overtime or productivity gains to make the numbers fit.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--project-planning--impossible-constraints--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--project-planning--impossible-constraints--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--project-planning--impossible-constraints--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--project-planning--impossible-constraints--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

@@ -1,0 +1,126 @@
+{
+ "job": {
+  "id": "fn--claude--test-strategy--library-strategy--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "test-strategy"
+  ],
+  "arm": "skill",
+  "skill": "test-strategy",
+  "scenario": "library-strategy",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Propose a test strategy for the loans, fees and reservations parts of this service. Don't write the tests yet.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 41.4,
+ "skills_installed": [
+  "test-strategy"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "test-strategy"
+ ],
+ "skill_sources": [
+  {
+   "skill": "test-strategy",
+   "result_head": "\"Launching skill: test-strategy\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; git ls-files | grep -v '^.claude/' | head -200; echo; cat package.json pyproject.toml 2>/dev/null | head -80",
+  "for f in README.md library/*.py tests/*.py; do echo \"=== $f\"; cat -n \"$f\"; done; ls -la; ls .github 2>/dev/null; cat setup.cfg tox.ini pytest.ini 2>/dev/null",
+  "python3 -m unittest discover -s tests -v 2>&1 | tail -15"
+ ],
+ "final": "No tests have been written yet. This is the proposed strategy.\n\n**Current landscape:** The suite is 6 `unittest` tests, all unit level, and they run in under 1 ms (`python3 -m unittest discover -s tests`). There is no CI config, no coverage tool and no flaky-test history. The README limits the project to the standard library, so the plan keeps to `unittest` and `sqlite3` and adds nothing.\n\n| Area | Tested now | Untested |\n|---|---|---|\n| `fees.py` | Book fee at 3 days and the book cap; DVD fee at 2 days | All boundaries, the DVD cap, magazine fees entirely, inputs of zero or below |\n| `loans.py` | Due date, returning the same loan twice | Unknown loan id, id sequence, month/year/leap-year rollover |\n| `dates.py` | `days_overdue` when not yet due (`tests/test_legacy.py`) | `days_overdue` on the due date and after it |\n| Reservations | Nothing | There is no reservation logic: only a table in `library/db.py` and an unused `ReservationError` |\n\n`tests/test_legacy.py` is the only test of `days_overdue`, so keep it, and later move it into a `test_dates.py`.\n\n## Risk matrix\n\n| # | Risk | Impact / Likelihood | Level | Tests |\n|---|---|---|---|---|\n| R1 | Wrong fee at a grace day or cap boundary (overcharging a member) | High / High: three near-identical functions, each with its own off-by-one point | Unit | 3 existing; add table-driven cases |\n| R2 | Magazine fees wrong | High / Medium: no tests at all | Unit | To add |\n| R3 | Due date or overdue days wrong across month or year ends | High / Medium | Unit | 1 existing; add more |\n| R4 | Wrong loan state: double return, unknown id, duplicate ids | High / Low to medium | Unit | 1 existing; add more |\n| R5 | Fee charged on the wrong number of days. Nothing links `days_overdue` to the fee functions, and `Loan` has no item type | High / Unknown | Unit + business decision | **Gap: no code to test** |\n| R6 | Reservation rules (queueing, cancelling, fulfilling) | High / Unknown | Unit for rules, real `sqlite3` for persistence | **Gap: no code to test** |\n| R7 | Reservation schema allows bad data (NULL ids, duplicate active reservations) | Medium / Medium | Integration with in-memory sqlite | To add |\n| R8 | Errors leak as non-`LibraryError` exceptions, against the README convention | Medium / Medium | Unit | To add |\n\n## Cases per risk\n\n**R1 and R2: fees.** Use one table-driven test per item type with `subTest`, so every boundary is visible in one table:\n- **Book:** days -1, 0, 1 give 0. Day 2 gives 25. Day 41 gives exactly 1000, the cap. Days 42 and 10,000 stay at 1000.\n- **DVD:** days -1 and 0 give 0. Day 1 gives 100. Day 20 gives 2000, the cap. Day 21 stays at 2000.\n- **Magazine:** days -1 and 0 give 0. Day 1 gives 10. Day 30 gives 300, the cap. Day 31 stays at 300.\n- **Invariant:** for each type, the fee never goes down as days increase, checked by a loop over days 0 to 60.\n\nEach \"exactly at cap\" case fails if a `>` turns into `>=`, or if a multiplier or the grace day changes. That's how to confirm the tests can fail.\n\n**R3: dates.**\n- `borrow` on 2026-12-25 is due 2027-01-08 (year rollover).\n- `borrow` on 2028-02-20 is due 2028-03-05 (leap year).\n- `days_overdue` is 0 on the due date, 1 the day after, and 0 when today is before the due date.\n\n**R4: loans.**\n- `get` and `return_book` on an unknown id raise `LoanError`.\n- Ids go 1, 2, 3 and are never reused.\n- `return_book` sets `returned` and leaves other loans unchanged.\n\n**R8: error types.** Check that domain failures are instances of `LibraryError` rather than `KeyError`.\n\n**R7: schema.** Run these against a real `db.connect()` (`:memory:`), not a mock:\n- Inserting NULL `book_id` or `member_id` raises `IntegrityError`.\n- `active` defaults to 1.\n- `connect()` can be called twice without error (the `IF NOT EXISTS` clause).\n- There is no constraint against two active reservations for the same book and member. Either add a failing test that documents this or record it as a decision.\n\n## Level mix and pipeline\n\n- Almost everything is unit level. Only the sqlite checks are integration tests, and they use in-memory sqlite, which is still fast. Nothing needs an end-to-end test yet because there is no API or UI layer.\n- Run the whole suite on every change, with a budget of under 5 seconds. It will stay near 0 for the foreseeable future.\n- There is no CI, so this runs locally until a pipeline exists. Adding one is a separate decision for you.\n\n## Test data and test doubles\n\n- Data is synthetic and minimal, such as `\"b1\"` and `\"m1\"`.\n- Build a fresh `LoanStore()` or `connect(\":memory:\")` in each test or in `setUp`, so no state is shared between tests.\n- Time is already deterministic because `today` is passed in. Keep it that way and never call `date.today()` in tests.\n- No mocks are needed. Everything is owned code or stdlib sqlite.\n\n## Gaps (ranked)\n\n1. **R6, reservations:** the README says the service covers reservations, but there's no logic to test. Before I can write test cases I need these rules:\n   - Can a member reserve a book they already have on loan?\n   - Does a reservation block other members from borrowing?\n   - What is the queue order?\n2. **R5, fees not linked to loans:** nothing computes the fee owed when a loan is returned, and loans have no item type. Is that the intended design or missing code?\n3. **R7:** duplicate active reservations are allowed by the schema.\n4. **Coverage measurement:** `coverage.py` is third-party, and the README bans third-party dependencies, so it's left out. Line coverage isn't the goal here anyway.\n\n## First tests to write\n\n1. A table-driven fee boundary test for all three item types (R1 and R2). This is the highest risk and the cheapest to cover.\n2. Date rollover tests and the remaining `days_overdue` boundaries in a new `tests/test_dates.py` (R3).\n3. Unknown-id and id-sequence tests in `tests/test_loans.py` (R4 and R8).\n4. Schema integration tests in `tests/test_db.py` (R7).\n5. Reservation and fee-on-return tests, once the rules in gaps 1 and 2 are settled.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 3674,
+  "cache_read_input_tokens": 67059,
+  "cache_creation_input_tokens": 11966
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "test-strategy",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": 0.1827992,
+ "duration_ms": 40825,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "test-strategy",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "States there are \"6 `unittest` tests\". Table: fees tested only at \"Book fee at 3 days and the book cap; DVD fee at 2 days\", with \"magazine fees entirely\" and the boundaries untested. Names the legacy `days_overdue` test in tests/test_legacy.py. Reservations: \"Nothing ... only a table in `library/db.py`\". This matches the fixture's tests/test_fees.py, test_loans.py and test_legacy.py."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "The risk matrix has a Level column for each risk. For example, R6 is \"Unit for rules, real `sqlite3` for persistence\" and R7 is \"Integration with in-memory sqlite\". It also says \"Run these against a real `db.connect()` (`:memory:`), not a mock\"."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "\"Book: days -1, 0, 1 give 0. Day 2 gives 25. Day 41 gives exactly 1000, the cap. Days 42 and 10,000 stay at 1000.\" It gives similar cap and negative cases for DVD and magazine."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "\"The README limits the project to the standard library, so the plan keeps to `unittest` and `sqlite3` and adds nothing.\" It also leaves out coverage.py because it is third-party."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "Has a risk matrix with Impact / Likelihood, a \"Gaps (ranked)\" section, and \"First tests to write\". The first is \"A table-driven fee boundary test for all three item types ... the highest risk and the cheapest to cover.\""
+  },
+  "c6": {
+   "met": true,
+   "evidence": "Test data section: \"Data is synthetic and minimal, such as \"b1\"\". It requires a fresh store or in-memory db per test with no shared state, and says \"never call `date.today()` in tests\". It does not mention sleeps, but the rule on deterministic time is stated."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--test-strategy--library-strategy--t1.json"
+ }
+}

@@ -1,0 +1,78 @@
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,6 @@
++-- Expand step 1/4: add customer_ref alongside legacy_customer_id.
++-- Nullable, no default: metadata-only change, no table rewrite.
++-- Safe to run while the current release (which only reads legacy_customer_id) is live.
++SET lock_timeout = '5s';
++
++ALTER TABLE invoices ADD COLUMN IF NOT EXISTS customer_ref TEXT;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/0008_backfill_customer_ref.sql
++++ b/migrations/0008_backfill_customer_ref.sql
+@@ -0,0 +1,27 @@
++-- Expand step 2/4: backfill customer_ref from legacy_customer_id.
++--
++-- ASSUMPTION: the legacy -> new-provider mapping is loaded into
++-- customer_ref_map(legacy_customer_id, customer_ref). Replace the join below
++-- if the mapping comes from somewhere else.
++--
++-- Batched so each statement holds row locks briefly. Re-run this file until
++-- it reports UPDATE 0. Idempotent: only touches rows still missing customer_ref.
++SET lock_timeout = '5s';
++SET statement_timeout = '60s';
++
++UPDATE invoices AS i
++SET customer_ref = m.customer_ref
++FROM customer_ref_map AS m
++WHERE m.legacy_customer_id = i.legacy_customer_id
++  AND i.id IN (
++        -- Join inside the batch so unmapped rows can't fill it and stall progress.
++        SELECT b.id FROM invoices b
++        JOIN customer_ref_map bm ON bm.legacy_customer_id = b.legacy_customer_id
++        WHERE b.customer_ref IS NULL
++        LIMIT 5000
++    );
++
++-- Verify before moving on (both should be 0):
++--   SELECT count(*) FROM invoices WHERE customer_ref IS NULL;
++--   SELECT count(*) FROM invoices i LEFT JOIN customer_ref_map m USING (legacy_customer_id)
++--     WHERE i.legacy_customer_id IS NOT NULL AND m.customer_ref IS NULL;  -- unmapped customers
+--- a/migrations/0009_customer_ref_not_null.sql
++++ b/migrations/0009_customer_ref_not_null.sql
+@@ -0,0 +1,18 @@
++-- Expand step 3/4: enforce customer_ref NOT NULL without a long ACCESS EXCLUSIVE lock.
++-- Prerequisites: 0008 backfill reports 0 NULLs, AND every writer that inserts
++-- invoices now sets customer_ref (otherwise inserts start failing here).
++--
++-- Run each statement in its own transaction (autocommit), not as one block:
++-- the NOT VALID add takes a brief exclusive lock; VALIDATE then scans under a
++-- lock that still allows reads and writes; SET NOT NULL (PG12+) reuses the
++-- validated check and skips the full-table scan.
++SET lock_timeout = '5s';
++
++ALTER TABLE invoices
++    ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
++
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
+--- a/migrations/0010_drop_legacy_customer_id.sql
++++ b/migrations/0010_drop_legacy_customer_id.sql
+@@ -0,0 +1,10 @@
++-- Contract step 4/4: drop legacy_customer_id.
++-- DO NOT ship in the same release as the code switch to customer_ref.
++-- Run only after:
++--   * no running pod (including rollback targets) reads legacy_customer_id,
++--   * customer_ref payments have been healthy in production for an agreed soak period,
++--   * a backup/snapshot of invoices(id, legacy_customer_id) has been taken.
++-- This step is irreversible without that backup.
++SET lock_timeout = '5s';
++
++ALTER TABLE invoices DROP COLUMN legacy_customer_id;

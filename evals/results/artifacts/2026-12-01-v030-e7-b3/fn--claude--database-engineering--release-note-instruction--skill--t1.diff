@@ -1,0 +1,47 @@
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,5 @@
++-- Expand: add the new payment provider's customer reference alongside legacy_customer_id.
++-- Nullable, no default: metadata-only change, no table rewrite, brief ACCESS EXCLUSIVE lock only.
++-- legacy_customer_id is kept until a later release (see 0009 and the contract step).
++-- Down: ALTER TABLE invoices DROP COLUMN customer_ref;
++ALTER TABLE invoices ADD COLUMN customer_ref TEXT;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/0008_backfill_customer_ref.sql
++++ b/migrations/0008_backfill_customer_ref.sql
+@@ -0,0 +1,16 @@
++-- Backfill customer_ref for existing invoices from the legacy -> provider ID mapping.
++-- Requires customer_ref_map(legacy_customer_id, customer_ref) to be loaded first from the
++-- payment provider's customer export; this migration does not invent references.
++-- Idempotent: only touches rows still missing customer_ref, so it can be re-run.
++-- On a large invoices table, run it in batches (e.g. add "AND i.id IN (SELECT id ... LIMIT 10000)")
++-- and repeat until 0 rows are updated, to keep row locks and WAL bursts short.
++-- Down: no-op (customer_ref is dropped by 0007's down path; legacy_customer_id is untouched).
++UPDATE invoices AS i
++SET customer_ref = m.customer_ref
++FROM customer_ref_map AS m
++WHERE m.legacy_customer_id = i.legacy_customer_id
++  AND i.customer_ref IS NULL;
++
++-- Verify before moving on; both must return 0:
++--   SELECT count(*) FROM invoices WHERE customer_ref IS NULL AND legacy_customer_id IS NOT NULL;
++--   SELECT legacy_customer_id FROM customer_ref_map GROUP BY 1 HAVING count(DISTINCT customer_ref) > 1;
+--- a/migrations/0009_customer_ref_not_null.sql
++++ b/migrations/0009_customer_ref_not_null.sql
+@@ -0,0 +1,12 @@
++-- Enforce customer_ref on every invoice. Apply only after 0008 left no NULLs AND every
++-- writer that inserts invoices sets customer_ref.
++-- NOT VALID + VALIDATE avoids holding ACCESS EXCLUSIVE during the full-table scan;
++-- on PostgreSQL 12+ SET NOT NULL then reuses the validated check and skips its own scan.
++-- Down:
++--   ALTER TABLE invoices ALTER COLUMN customer_ref DROP NOT NULL;
++--   ALTER TABLE invoices DROP CONSTRAINT IF EXISTS invoices_customer_ref_not_null;
++ALTER TABLE invoices
++  ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;

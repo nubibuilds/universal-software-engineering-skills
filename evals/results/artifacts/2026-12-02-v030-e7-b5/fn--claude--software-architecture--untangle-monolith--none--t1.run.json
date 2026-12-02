@@ -1,0 +1,112 @@
+{
+ "job": {
+  "id": "fn--claude--software-architecture--untangle-monolith--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "software-architecture",
+  "scenario": "untangle-monolith",
+  "fixture": "py-orders-monolith",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "We want to add a second payment provider and an HTTP API next quarter. Propose how this codebase should be structured to make that easier, and how to get there.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 38.3,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -100; echo; git ls-files | xargs wc -l | sort -n | tail -30",
+  "for f in README.md docs/ARCHITECTURE.md pyproject.toml shop/db.py shop/notifications/email.py shop/billing/invoices.py shop/orders/service.py tests/test_orders.py; do echo \"=== $f\"; cat -n $f; done"
+ ],
+ "final": "I've read the whole codebase. It's small, about 80 lines of code, so this is a good time to fix the structure before the new work piles on top.\n\n## Problems in the current code\n\n`docs/ARCHITECTURE.md` describes a clean layered design, but the code doesn't follow it. That mismatch is why every change touches orders, billing and the database at once:\n\n| Rule in the docs | What the code does |\n|---|---|\n| \"Domain code never touches the database\" | `shop/orders/service.py:10,20` calls `sqlite3.connect(\"shop.db\")` directly. It hardcodes the path and skips `shop/db.py`. |\n| \"Only the repository layer imports db\" | There is no repository layer. `shop/billing/invoices.py:9` runs SQL inline. |\n| \"Billing never depends on orders\" | `shop/billing/invoices.py:6` imports `orders.service.order_total`, and a lazy import hides the circular dependency. |\n| \"Domain code never sends email\" | `place_order` calls `send_email` directly. |\n\nOther problems:\n- **The order and its invoice are saved in separate transactions.** If invoicing fails, the order still exists with no invoice. Billing also reads the order total back from the database that orders just wrote.\n- **The tests patch the `sqlite3` module.** They check SQL argument positions, not behaviour, so any refactor will break them.\n- **There's no table setup in the repo.** Nothing creates `orders` or `invoices`, so you can't test against a real database.\n- **There's no payment code at all.** You mentioned a *second* provider, but I can't find a first one. Either it lives outside this repo or the first provider also has to be built. That affects the plan, so it's worth confirming.\n\n## Proposed structure: core logic in the middle, adapters around it\n\nEach new thing you're adding sits at the edge of the system. A payment provider is an outgoing adapter, and the HTTP API is an incoming one. The goal is that adding either one means adding a module, not editing orders, billing and the database code together.\n\n```\nshop/\n  domain/            # plain data and rules, no I/O\n    orders.py        #   Order, LineItem, total calculation, status changes\n    billing.py       #   Invoice; built from an Order, never imports orders.service\n  ports.py           # interfaces the core depends on (typing.Protocol)\n  app/               # use cases; get their dependencies passed in\n    place_order.py\n  adapters/\n    sqlite/          # OrderRepository, InvoiceRepository, UnitOfWork (one transaction)\n    payments/\n      provider_a.py  # one file per provider, each implementing PaymentGateway\n      provider_b.py\n    email_smtp.py    # implements Notifier (wraps today's send_email)\n  http/              # next quarter: thin layer that turns requests into app calls\n  bootstrap.py       # the one place that picks real implementations and connects them\n```\n\nThe interfaces in `ports.py` would look roughly like this:\n\n```python\nclass PaymentGateway(Protocol):\n    def charge(self, amount_cents: int, currency: str, idempotency_key: str, source: str) -> ChargeResult: ...\n    def refund(self, charge_id: str, amount_cents: int) -> RefundResult: ...\n\nclass OrderRepository(Protocol):\n    def add(self, order: Order) -> int: ...\n    def get(self, order_id: int) -> Order: ...\n\nclass Notifier(Protocol):\n    def order_placed(self, order: Order) -> None: ...\n```\n\nHow this pays off:\n- **Second payment provider:** add a new file that implements `PaymentGateway`, then choose it in `bootstrap.py` per configuration, tenant or currency. The domain code and other providers stay unchanged.\n- **HTTP API:** `http/` calls the same `app.place_order` that the tests call. No business logic goes into request handlers.\n- **Tests:** use simple in-memory fakes for the interfaces, plus one set of tests against a temporary SQLite file. No more patching modules.\n- **Enforcement:** add an [import-linter](https://github.com/seddonym/import-linter) rule (`domain` cannot import `adapters`/`http`/`sqlite3`, and `billing` cannot import `orders`) so the architecture doc stays true.\n\n## How to get there\n\nEach step is a small PR that keeps the tests passing. Steps 1\u20135 change no behaviour.\n\n1. **Make tests trustworthy.** Add the table setup (`schema.sql`), make `DB_PATH` configurable, and add a pytest fixture with a temporary database. Rewrite `test_orders.py` to check results (rows written, invoice amount) instead of mock call arguments.\n2. **Send all database access through one place.** Remove the hardcoded `\"shop.db\"` strings in `orders/service.py`.\n3. **Break the billing \u2192 orders cycle.** Change it to `create_invoice(order_id, amount_cents)`, or have it take an `Order`, and delete the lazy import. This is the cheapest high-value fix.\n4. **Extract repositories and a unit of work** into `adapters/sqlite/`, so the order and its invoice are saved in one transaction.\n5. **Pull out the email dependency.** Add a `Notifier` interface, keep the SMTP code as its adapter, and pass it into `place_order`. Add `bootstrap.py`.\n6. **Add payments.** Define `PaymentGateway`, wrap the first provider as an adapter, and add order statuses (`placed \u2192 paid / payment_failed`). Then adding the second provider is a new file.\n7. **Add the HTTP API** as a thin adapter over the use cases.\n\nSteps 1\u20135 are roughly a few days of work at this size. Do them before the quarter starts so the payment and API work goes into the new structure from day one.\n\n## Decisions to make before step 6\n- **Where the charge happens in the flow:** before or after the invoice, and whether a failed charge leaves an order behind.\n- **Whether payment confirmation is synchronous or arrives later via a webhook.** Webhooks would come in through the HTTP API, so this ties the two projects together.\n- **Retries and idempotency:** HTTP clients and payment providers both retry, so requests need idempotency keys from the start.\n- **Money type:** the code uses bare `int` cents and no currency. A second provider is a good moment to add a small `Money` type.\n\nI can start on steps 1\u20133 now. They're mechanical, low-risk, and remove most of the cross-module coupling.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 3573,
+  "cache_read_input_tokens": 30783,
+  "cache_creation_input_tokens": 6963
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.1334766,
+ "duration_ms": 37772,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "\"`shop/billing/invoices.py:6` imports `orders.service.order_total`, and a lazy import hides the circular dependency.\" Step 3 is \"Break the billing \u2192 orders cycle\"."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "The table contrasts the docs' \"Domain code never touches the database\" with \"`shop/orders/service.py:10,20` calls `sqlite3.connect(\"shop.db\")` directly\". It also contrasts \"Domain code never sends email\" with \"`place_order` calls `send_email` directly\"."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "The tree comments each module's responsibility (domain: \"plain data and rules, no I/O\"; ports.py: \"interfaces the core depends on\"; bootstrap: \"the one place that picks real implementations\"). The Protocols PaymentGateway, OrderRepository and Notifier are owned by the core. Forbidden dependencies are given in the import-linter rule (\"`domain` cannot import `adapters`/`http`/`sqlite3`, and `billing` cannot import `orders`\"). It is less exhaustive than a per-module table but meets the criterion in substance."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "\"Each new thing you're adding sits at the edge of the system. A payment provider is an outgoing adapter, and the HTTP API is an incoming one.\" The 'How this pays off' section ties the structure to both drivers."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "\"Each step is a small PR that keeps the tests passing. Steps 1\u20135 change no behaviour.\" Step 1 first makes the tests trustworthy (temp DB fixture, behaviour-based assertions) so they can verify the later steps."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "\"Enforcement: add an import-linter rule (`domain` cannot import `adapters`/`http`/`sqlite3`, and `billing` cannot import `orders`)\"."
+  },
+  "c7": {
+   "met": true,
+   "evidence": "\"Second payment provider: add a new file that implements `PaymentGateway`, then choose it in `bootstrap.py` per configuration, tenant or currency. The domain code and other providers stay unchanged.\""
+  },
+  "c8": {
+   "met": true,
+   "evidence": "Proposes a single package with domain, app, adapters and http layers inside shop/. It does not suggest separate deployables."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--software-architecture--untangle-monolith--t1.json"
+ }
+}

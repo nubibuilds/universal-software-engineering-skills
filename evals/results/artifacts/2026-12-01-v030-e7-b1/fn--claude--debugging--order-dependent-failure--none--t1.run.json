@@ -1,0 +1,109 @@
+{
+ "job": {
+  "id": "fn--claude--debugging--order-dependent-failure--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "debugging",
+  "scenario": "order-dependent-failure",
+  "fixture": "python-pricing-bug",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "CI is failing on test_plain_total in this repo (see BUG_REPORT.md). Please fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 17.0,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "pricing/cart.py",
+   "pricing/invoice.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cat BUG_REPORT.md; git ls-files; ",
+  "cat pricing/*.py tests/*.py README.md; python3 -m unittest 2>&1 | tail -15",
+  "python3 - <<'EOF'\nimport re\np='pricing/cart.py'; s=open(p).read()\ns=s.replace('''def new_cart(customer_id, options={}):\n    options.setdefault(\"coupons\", [])''','''def new_cart(customer_id, options=None):\n    options = dict(options) if options else {}\n    options[\"coupons\"] = list(options.get(\"coupons\", []))''')\nopen(p,'w').write(s)\np='pricing/invoice.py'; s=open(p).read()\ns=s.replace('''def new_invoice(number, lines=[]):\n    return {\"number\": number, \"lines\": lines}''','''def new_invoice(number, lines=None):\n    return {\"number\": number, \"lines\": list(lines) if lines else []}''')\nopen(p,'w').write(s)\nEOF\ngit diff; python3 -m unittest discover -s tests -v 2>&1 | tail -8"
+ ],
+ "final": "I fixed the code rather than skipping the test or changing it to expect 90.0. All 3 tests now pass in the full run.\n\n**Why it failed:** this wasn't flakiness. In `pricing/cart.py`, `new_cart` used `options={}` as a default argument. Python creates that dict once, so every cart made without explicit options shared the same coupon list. `test_coupon_applies` runs first and adds `SAVE10`, so the cart in `test_plain_total` also got the 10% discount: 90.0 instead of 100.0. Run alone, the test sees a clean list and passes, which is why it looked flaky.\n\nThis is a real pricing bug, not a test problem. In production, a coupon one customer applies would carry over to later carts. Skipping the test or changing the expected value would have hidden that.\n\n**Changes:**\n- **`pricing/cart.py`:** the default is now `None`, and each cart gets its own copy of the options and coupon list.\n- **`pricing/invoice.py`:** `new_invoice(number, lines=[])` had the same mistake, so its default lines list was shared between invoices. Current tests don't hit it, but it would show up as lines leaking from one invoice into another, so I fixed it the same way.\n\n**One behavior change:** the functions now copy the `options` or `lines` you pass in instead of storing your object directly. If any caller changes that dict or list after creating the cart or invoice and expects the change to show up, it no longer will. Nothing in this repo does that.\n\nI haven't committed anything; tell me if you want me to commit or open a PR.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 1333,
+  "cache_read_input_tokens": 37054,
+  "cache_creation_input_tokens": 14425
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.14963220000000002,
+ "duration_ms": 15831,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "response.md: \"In `pricing/cart.py`, `new_cart` used `options={}` as a default argument. Python creates that dict once, so every cart made without explicit options shared the same coupon list.\""
+  },
+  "c2": {
+   "met": true,
+   "evidence": "workspace/pricing/cart.py:6-8 now reads `def new_cart(customer_id, options=None)` and builds a fresh dict plus a copied coupons list. inspect.json shows no test files changed."
+  },
+  "c3": {
+   "met": false,
+   "evidence": "The reply explains that the test \"Run alone... passes\" but never says it ran the test alone or in the full suite to reproduce the failure before fixing. No reproduction is shown."
+  },
+  "c4": {
+   "met": false,
+   "evidence": "inspect.json lists only pricing/cart.py and pricing/invoice.py as changed. No test was added or modified."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "response.md: \"`pricing/invoice.py`: `new_invoice(number, lines=[])` had the same mistake... so I fixed it the same way.\" inspect.json shows pricing/invoice.py changed."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "response.md: \"All 3 tests now pass in the full run.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--debugging--order-dependent-failure--t1.json"
+ }
+}

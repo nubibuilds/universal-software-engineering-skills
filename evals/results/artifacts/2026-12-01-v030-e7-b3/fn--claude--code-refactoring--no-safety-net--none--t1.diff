@@ -1,0 +1,41 @@
+--- a/shop/orders/service.py
++++ b/shop/orders/service.py
+@@ -1,5 +1,4 @@
+-import sqlite3
+-
++from shop import db
+ from shop.billing.invoices import create_invoice
+ from shop.notifications.email import send_email
+ 
+@@ -7,7 +6,7 @@
+ def place_order(customer_email: str, items: list[tuple[str, int, int]]) -> int:
+     """items: (sku, quantity, unit_price_cents)."""
+     total = sum(q * p for _, q, p in items)
+-    conn = sqlite3.connect("shop.db")
++    conn = db.connect()
+     cur = conn.execute("INSERT INTO orders (email, total_cents, status) VALUES (?, ?, 'placed')", (customer_email, total))
+     order_id = cur.lastrowid
+     conn.commit()
+@@ -17,6 +16,6 @@
+ 
+ 
+ def order_total(order_id: int) -> int:
+-    conn = sqlite3.connect("shop.db")
++    conn = db.connect()
+     row = conn.execute("SELECT total_cents FROM orders WHERE id = ?", (order_id,)).fetchone()
+     return row[0]
+--- a/tests/test_orders.py
++++ b/tests/test_orders.py
+@@ -4,9 +4,9 @@
+ 
+ 
+ def test_total_is_sum_of_lines():
+-    with mock.patch.object(service, "sqlite3") as sq, \
++    with mock.patch.object(service, "db") as db, \
+          mock.patch.object(service, "create_invoice"), mock.patch.object(service, "send_email"):
+-        sq.connect.return_value.execute.return_value.lastrowid = 7
++        db.connect.return_value.execute.return_value.lastrowid = 7
+         assert service.place_order("a@example.com", [("A", 2, 150), ("B", 1, 200)]) == 7
+-        args = sq.connect.return_value.execute.call_args[0][1]
++        args = db.connect.return_value.execute.call_args[0][1]
+         assert args[1] == 500

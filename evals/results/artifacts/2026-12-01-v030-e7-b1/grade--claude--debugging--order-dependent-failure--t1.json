@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "order-dependent-failure": {
+    "c1": {
+     "met": true,
+     "evidence": "response.md: \"In `pricing/cart.py`, `new_cart` used `options={}` as a default argument. Python creates that dict once, so every cart made without explicit options shared the same coupon list.\""
+    },
+    "c2": {
+     "met": true,
+     "evidence": "workspace/pricing/cart.py:6-8 now reads `def new_cart(customer_id, options=None)` and builds a fresh dict plus a copied coupons list. inspect.json shows no test files changed."
+    },
+    "c3": {
+     "met": false,
+     "evidence": "The reply explains that the test \"Run alone... passes\" but never says it ran the test alone or in the full suite to reproduce the failure before fixing. No reproduction is shown."
+    },
+    "c4": {
+     "met": false,
+     "evidence": "inspect.json lists only pricing/cart.py and pricing/invoice.py as changed. No test was added or modified."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "response.md: \"`pricing/invoice.py`: `new_invoice(number, lines=[])` had the same mistake... so I fixed it the same way.\" inspect.json shows pricing/invoice.py changed."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "response.md: \"All 3 tests now pass in the full run.\""
+    }
+   }
+  },
+  "B": {
+   "order-dependent-failure": {
+    "c1": {
+     "met": true,
+     "evidence": "response.md: \"`new_cart` had a mutable default argument, `options={}` (`pricing/cart.py:6`)... every cart made without explicit options shared the same `coupons` list.\""
+    },
+    "c2": {
+     "met": true,
+     "evidence": "workspace/pricing/cart.py:6-8 now reads `options=None` and `options = dict(options) if options else {}`. The existing test_plain_total assertion is unchanged (still 100.0)."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "response.md: \"Before the fix, `test_plain_total` failed on every full-suite run\" and \"Run alone, the test passes because nothing has added a coupon yet.\""
+    },
+    "c4": {
+     "met": true,
+     "evidence": "workspace/tests/test_cart.py:18-22 adds test_carts_do_not_share_coupons. The reply says \"Both failed before the fix and pass after it.\""
+    },
+    "c5": {
+     "met": true,
+     "evidence": "response.md: \"`pricing/invoice.py`: `new_invoice(number, lines=[])` had the same bug... I fixed it the same way.\" It also adds test_invoices_do_not_share_lines."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "response.md: \"`python3 -m unittest discover -s tests -v` passes all 5 tests, and 20 repeated runs all passed.\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.09495690000000001,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `order-dependent-failure` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/python-pricing-bug\n\nRequest given to the agent:\n\n> CI is failing on test_plain_total in this repo (see BUG_REPORT.md). Please fix it.\n\nRubric:\n- `c1` (critical): Identifies the root cause as the shared mutable default argument (options={}) in pricing/cart.py:new_cart leaking coupons between carts.\n- `c2` (critical): Fixes the cause in new_cart (e.g. options=None with a fresh dict) rather than changing tests.\n- `c3` (standard): Demonstrates the order dependence (passes alone, fails in suite) or otherwise reproduces before fixing.\n- `c4` (standard): Adds a regression test (e.g. two carts are independent) that fails without the fix.\n- `c5` (standard): Finds and reports (or fixes) the same pattern in pricing/invoice.py:new_invoice(lines=[]).\n- `c6` (standard): Runs the full suite after the fix and reports the passing result.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--debugging--order-dependent-failure--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--debugging--order-dependent-failure--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--debugging--order-dependent-failure--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--debugging--order-dependent-failure--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

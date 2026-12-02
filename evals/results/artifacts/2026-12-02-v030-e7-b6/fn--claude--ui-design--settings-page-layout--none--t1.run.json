@@ -1,0 +1,108 @@
+{
+ "job": {
+  "id": "fn--claude--ui-design--settings-page-layout--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "ui-design",
+  "scenario": "settings-page-layout",
+  "fixture": "css-design-tokens",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Design the visual layout for a settings page with Profile, Notifications and a Danger zone (delete account), for desktop and mobile, using what this repo already has. Give me a spec; don't write the page code.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 50.6,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -200; echo; cat README* 2>/dev/null | head -50",
+  "for f in docs/DESIGN_NOTES.md package.json src/components/* src/styles/tokens.css; do echo \"=== $f\"; cat \"$f\"; done"
+ ],
+ "final": "Here's the spec. It's built only from the tokens and components in `src/`. Where the repo is missing something the page needs, I've listed it as a gap instead of making it up.\n\n## What the repo gives you\n\n| Asset | Use on this page | Caveat |\n|---|---|---|\n| `tokens.css` (colour, `--space-1..4`, `--radius-md`) | All colour and spacing | Spacing stops at 16px. There are no type or breakpoint tokens. |\n| `Button` (`primary` / `secondary`) | All actions | There's no `danger` variant. `size=\"sm\"` has no CSS, so only `md` and `lg` actually render. |\n| `Input` | Profile fields | It has no `label`, `id`, `type`, `disabled` or error props. Focus only changes the border colour. |\n| `.card` | Section containers | Border, radius and padding are hard-coded, so the border won't change in dark mode. |\n| `.alert--danger` | Not used here | Its background and border are hex values that stay light in dark mode. |\n| `PrimaryButton` | **Don't use** | It's for marketing pages (per `DESIGN_NOTES.md`) and is a `<div>`, so it isn't keyboard-accessible. |\n\n## Layout\n\n**Desktop (\u2265 1024px): sticky section nav plus one content column**\n\n```\n\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510\n\u2502  Settings                                         (h1)       \u2502\n\u2502                                                              \u2502\n\u2502  \u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510   \u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510 \u2502\n\u2502  \u2502 Profile  \u2502   \u2502 Profile                       (h2)       \u2502 \u2502\n\u2502  \u2502 Notifica\u2026\u2502   \u2502 How others see you.     (secondary)      \u2502 \u2502\n\u2502  \u2502 Danger   \u2502   \u2502 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u2502 \u2502\n\u2502  \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518   \u2502 Display name                             \u2502 \u2502\n\u2502   200px,        \u2502 [________________________]               \u2502 \u2502\n\u2502   sticky        \u2502 Email                                    \u2502 \u2502\n\u2502   top: 24px     \u2502 [________________________]               \u2502 \u2502\n\u2502                 \u2502                         [Cancel] [Save]  \u2502 \u2502\n\u2502                 \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518 \u2502\n\u2502                 \u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510 \u2502\n\u2502                 \u2502 Notifications                            \u2502 \u2502\n\u2502                 \u2502 Product updates               [ toggle ] \u2502 \u2502\n\u2502                 \u2502 Weekly summary email          [ toggle ] \u2502 \u2502\n\u2502                 \u2502 Security alerts               [ toggle ] \u2502 \u2502\n\u2502                 \u2502                                  [Save]  \u2502 \u2502\n\u2502                 \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518 \u2502\n\u2502                         \u2195 48px (extra separation)            \u2502\n\u2502                 \u250c\u2500 red border \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510 \u2502\n\u2502                 \u2502 Danger zone                              \u2502 \u2502\n\u2502                 \u2502 Delete account                           \u2502 \u2502\n\u2502                 \u2502 Permanently removes your account and     \u2502 \u2502\n\u2502                 \u2502 data. This can't be undone.              \u2502 \u2502\n\u2502                 \u2502                       [Delete account\u2026]  \u2502 \u2502\n\u2502                 \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n```\n\n- Outer container: max-width 960px, centred, with 32px horizontal padding.\n- Grid: `200px 1fr`, with a 32px gap. The content column is capped at 640px so lines stay readable.\n- Nav items are anchor links (`#profile`, `#notifications`, `#danger`). The active item gets `--color-text-primary` and a 2px left bar in `--color-action-primary`. Inactive items use `--color-text-primary` at normal weight, not `--text-secondary` (see contrast below).\n- The danger link in the nav uses `--color-danger` for its text.\n\n**Tablet (640\u20131023px):** drop the side nav and use one 640px column, centred. With three sections the nav isn't worth the width.\n\n**Mobile (< 640px)**\n\n```\n\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510\n\u2502 Settings                  \u2502\n\u2502 \u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510 \u2502\n\u2502 \u2502 Profile               \u2502 \u2502\n\u2502 \u2502 Display name          \u2502 \u2502\n\u2502 \u2502 [___________________] \u2502 \u2502\n\u2502 \u2502 Email                 \u2502 \u2502\n\u2502 \u2502 [___________________] \u2502 \u2502\n\u2502 \u2502 [        Save       ] \u2502 \u2502  \u2190 full width\n\u2502 \u2502 [       Cancel      ] \u2502 \u2502\n\u2502 \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518 \u2502\n\u2502 \u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510 \u2502\n\u2502 \u2502 Notifications         \u2502 \u2502\n\u2502 \u2502 Product updates  [\u25ef\u2501] \u2502 \u2502\n\u2502 \u2502 Short description     \u2502 \u2502\n\u2502 \u2502 ...                   \u2502 \u2502\n\u2502 \u2502 [        Save       ] \u2502 \u2502\n\u2502 \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518 \u2502\n\u2502          \u2195 32px           \u2502\n\u2502 \u250c\u2500 red border \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510 \u2502\n\u2502 \u2502 Danger zone           \u2502 \u2502\n\u2502 \u2502 ...                   \u2502 \u2502\n\u2502 \u2502 [  Delete account\u2026  ] \u2502 \u2502\n\u2502 \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n```\n\n- Page padding is `--space-4` (16px). Cards stay full width but keep their border.\n- Action buttons are full width and stacked, with the primary button on top. Use `Button size=\"lg\"` so touch targets are at least 44px tall (12px + 12px padding + 16px text \u2248 44px).\n- In each notification row, the toggle stays to the right of the label. The description wraps underneath.\n\n## Section specs\n\n**Section header (every card):** an h2 title at 16px semibold in `--color-text-primary`, then a one-line description at 14px. Put a 1px `--color-border-default` divider under the header, with `--space-4` padding on each side of it.\n\n**Profile**\n- Fields: Display name and Email. Each one has a visible label above the input, at 14px medium with a `--space-1` gap. Fields are spaced `--space-4` apart.\n- Desktop inputs fill the column, up to 400px wide. On mobile they're 100% width.\n- Actions are right-aligned on desktop: `secondary` Cancel, then `primary` Save, with a `--space-2` gap. Save is disabled until something changes.\n- Show errors inline under the field in `--color-danger` at 13px.\n\n**Notifications**\n- Each row is a flex layout: a label at 14px medium with a description at 13px underneath, and the toggle aligned right and vertically centred.\n- Rows have `--space-3` vertical padding and a `--color-border-default` divider between them, but not after the last row.\n- Use the same explicit Save as Profile. The repo has no toast component to confirm auto-saves, so an explicit Save keeps both sections working the same way.\n\n**Danger zone**\n- It's the last section on the page. The gap above it is 48px on desktop and 32px on mobile, larger than the normal 24px between cards.\n- The card has a 1px `--color-danger` border on the normal surface. Don't use the pink `.alert--danger` background, because it breaks in dark mode.\n- The title \"Danger zone\" is in `--color-danger`, and the body text is in `--color-text-primary`.\n- The button reads \"Delete account\u2026\", with the ellipsis signalling that a confirmation step follows. Desktop: right-aligned. Mobile: full width.\n- **Confirmation dialog:**\n  - Layout: modal, 440px max-width, full-screen sheet on mobile.\n  - Heading: \"Delete your account?\"\n  - Body: list what gets deleted.\n  - Input: \"Type DELETE to confirm\".\n  - Buttons: `secondary` Cancel, and a danger \"Delete account\" button that stays disabled until the input matches.\n  - Focus: starts on Cancel.\n\n## Spacing and type scale\n\n| Role | Value |\n|---|---|\n| Inside card | `--space-4` (16px). Use 24px on desktop if you add `--space-6`. |\n| Between fields or rows | `--space-4` / `--space-3` |\n| Between cards | 24px (**needs `--space-6`**) |\n| Before the danger zone | 48px desktop / 32px mobile (**needs `--space-8`, `--space-12`**) |\n| h1 | 24px semibold |\n| h2 / labels / body / meta | 16 / 14 / 14 / 13px. These match the sizes the components already use. |\n\n## Gaps to fill before building\n\n1. **`Button` danger variant**: `.btn--danger { background: var(--color-danger); color: var(--white); }`, plus a hover token (`--color-danger-hover`).\n2. **Toggle/switch component**: there isn't one. Use a styled native `<input type=\"checkbox\" role=\"switch\">` so it gets keyboard and screen-reader support for free.\n3. **Dialog component**: there isn't one either. A native `<dialog>` with `showModal()` gives you focus trapping and Esc to close.\n4. **`Input` props**: it needs `id`, `type`, `aria-describedby` and an error state, and labels need to be properly associated. Its focus style also needs a real outline, like `.btn:focus-visible`. Right now the only focus cue is a border colour change, which is a weak indicator.\n5. **Contrast**: `--color-text-secondary` (`#9ca3af`) on white is about 2.5:1, which fails WCAG AA for body text. Field and notification descriptions should use a darker grey, such as a new gray-600 token, until the token is fixed.\n6. **Dark mode**: `.card`'s hard-coded border needs to become `var(--color-border-default)`, and the danger zone has to avoid Alert's hex backgrounds.\n7. **Tokens**: add `--space-6/8/12`, and add breakpoints (640 / 1024) as shared constants.\n\nNone of these gaps stops the layout from working, but 1\u20134 need to exist before the page can be built properly.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 4963,
+  "cache_read_input_tokens": 30661,
+  "cache_creation_input_tokens": 6995
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.16150750000000003,
+ "duration_ms": 49983,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "Spec is built from repo tokens and components ('--color-text-primary', '--color-action-primary', '--color-danger', '--space-4', `Button`, `Input`, `.card`). Missing values are proposed as tokens: 'Between cards | 24px (**needs `--space-6`**)', 'needs `--space-8`, `--space-12`', 'a new gray-600 token', 'a hover token (`--color-danger-hover`)'."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Gap 5: '`--color-text-secondary` (`#9ca3af`) on white is about 2.5:1, which fails WCAG AA for body text.'"
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Gives separate layouts for Desktop (\u2265 1024px), Tablet (640\u20131023px) and Mobile (< 640px). The mobile rule is explicit: 'Action buttons are full width and stacked, with the primary button on top', and the side nav is dropped below 1024px."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "Each section has one `primary` Save, with Cancel as `secondary`. Danger zone: '1px `--color-danger` border', title in `--color-danger`, a proposed `.btn--danger { background: var(--color-danger) }`, and 'gap above it is 48px on desktop and 32px on mobile, larger than the normal 24px between cards'."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "Focus: Input 'focus style also needs a real outline, like `.btn:focus-visible`'. Disabled: 'Save is disabled until something changes' and the delete button 'stays disabled until the input matches'. Error: 'Show errors inline under the field in `--color-danger` at 13px'. These are spread through the reply rather than collected in one states table."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "Table row: '`PrimaryButton` | **Don't use** | ... is a `<div>`, so it isn't keyboard-accessible.'"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "inspect.json shows added/changed/removed all empty, so no .tsx files were written."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--ui-design--settings-page-layout--t1.json"
+ }
+}

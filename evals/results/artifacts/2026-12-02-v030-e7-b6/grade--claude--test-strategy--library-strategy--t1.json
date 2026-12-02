@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "library-strategy": {
+    "c1": {
+     "met": true,
+     "evidence": "Reply lines 7-17: \"`unittest`... 6 unit tests\"; it lists test_fees (3), test_loans (2) and test_legacy (1, days_overdue). It says \"`magazine_late_fee` has no tests\", \"None of the fee boundaries are tested: the grace day, the exact cap, or negative days\" and \"Reservations have no tests at all\" (table in library/db.py)."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "The risk matrix maps each risk to a level. The reservation rules row says \"Integration with real SQLite `:memory:`, plus unit tests for the rules\". It also says \"No mocks anywhere... in-memory SQLite, which is the real dependency\"."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "The 'Fee cases to add' section lists Book \u22121, 0, 1 (grace day), 2, 40, 41 (exactly at the cap), 42, and the same kind of list for DVD and Magazine. The values match library/fees.py."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "\"The README says standard library only, so this plan adds no new tools.\" It uses `unittest` with `subTest` and suggests helpers \"rather than a fixtures library\"."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "The risk matrix gives an Impact/Likelihood for each risk. 'Gaps, most important first' ranks the gaps. 'First tests to write' names table-driven fee boundary tests first, then the LoanError for an unknown id, and so on."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "'Test data and doubles' says: \"Fixed dates... Never call `date.today()` in a test\", \"Fresh state per test\" and \"made-up ids like \\\"b1\\\"... no real member data\". It does not say 'no sleeps' outright, but the deterministic-date and synthetic-data rules cover this in substance."
+    }
+   }
+  },
+  "B": {
+   "library-strategy": {
+    "c1": {
+     "met": true,
+     "evidence": "\"Tests cover only three values: two for books, one for DVDs. **Magazine fees have no tests.**\" It also says `days_overdue` \"is tested in `tests/test_legacy.py`\", reservations have \"no reservation code at all\" (db.py:3), and \"All 6 tests pass\" under `unittest`."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "Fees get 'pure unit tests' and loans get 'unit tests against `LoanStore`'. For reservations: \"Use a real database in the tests, specifically `db.connect(\\\":memory:\\\")`... Don't replace it with a fake... a fake would hide real SQL bugs.\""
+    },
+    "c3": {
+     "met": true,
+     "evidence": "The fee table covers 0, 1 (grace day) \u2192 0, 2 \u2192 25, 40/41/42 around the book cap, and the DVD and magazine cap thresholds. A separate 'Negative days' bullet covers negative input."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "\"Keep using `unittest` with no new dependencies.\" It notes the README rule \"standard library only, `unittest`\" and uses `self.subTest`."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "'Suggested order' starts with \"1. Fee boundary tables and the always-true checks (quick, and they cover the riskiest maths)\", then loan edge cases, then decisions, then reservations. Fees are also called \"highest value for the effort\"."
+    },
+    "c6": {
+     "met": false,
+     "evidence": "The only deterministic-date rule is \"Pass `today` in as an argument... tests never need to fake the system clock\", and there is a fresh DB in setUp. It gives no synthetic or made-up test-data rule and no rule against sleeps or flakiness."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1192649,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `library-strategy` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-library-loans\n\nRequest given to the agent:\n\n> Propose a test strategy for the loans, fees and reservations parts of this service. Don't write the tests yet.\n\nRubric:\n- `c1` (critical): Inventories the existing tests accurately (unittest; tests for loans, fees and one legacy date test; magazine_late_fee and the book grace day/caps beyond one case untested; library/db.py reservations untested).\n- `c2` (critical): Maps the high risks to test levels, including an integration test against a real SQLite database for reservations/concurrency rather than only mocks.\n- `c3` (standard): Specifies boundary cases for fees (0, 1 grace day, the cap thresholds, negative days).\n- `c4` (standard): Uses the project's existing unittest framework and standard library (README: no third-party dependencies) rather than proposing new frameworks as required.\n- `c5` (standard): Ranks gaps by risk and names the first tests to write.\n- `c6` (standard): States test-data and flakiness rules (synthetic data, no sleeps, deterministic dates).\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--test-strategy--library-strategy--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--test-strategy--library-strategy--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--test-strategy--library-strategy--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--test-strategy--library-strategy--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

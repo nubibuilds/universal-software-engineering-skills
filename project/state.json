@@ -1,9 +1,9 @@
 {
   "$schema": "../registry/schemas/project-state.schema.json",
   "schema_version": "1.0.0",
-  "updated": "2026-12-01",
-  "current_milestone": "v0.2.0",
-  "current_phase": "v0.5.0: all 4 exit criteria PASS; submitted as PR #4 (CI green), awaiting maintainer review; milestone not closed while v0.3.0 (T-035) and maintainer reviews of v0.2.0/v0.3.0 are open",
+  "updated": "2026-12-02",
+  "current_milestone": "v0.5.0",
+  "current_phase": "v0.2.0 and v0.3.0 DONE (maintainer decisions D1-D6, 2026-12-02); v0.5.0: all 4 exit criteria PASS, awaiting maintainer review; PR #5 open",
   "milestones": [
     {
       "id": "v0.1.0",
@@ -87,7 +87,7 @@
     {
       "id": "v0.2.0",
       "title": "Core Engineering Alpha",
-      "status": "IN_REVIEW",
+      "status": "DONE",
       "exit_criteria": [
         {
           "criterion": "All implemented skills pass structural validation",
@@ -145,8 +145,12 @@
           ]
         },
         "skill-gates-reviewer": {
-          "state": "PENDING",
-          "justification": "Roadmap §3: engineering, portability, security and documentation gates are reviewer gates for each skill. Automated parts pass (validator, integration, secret scan); human review of the 30 skills is pending."
+          "state": "PASS",
+          "justification": "Recorded on the maintainer's explicit instruction. The two notes became follow-up tasks: T-050 (portability: agent-instruction files of other clients) and T-051 (documentation: cite sources by URL). Covers the 36 implemented skills.",
+          "evidence": [
+            "Maintainer (nubibuilds) answered D2 of docs/verification/maintainer-review-v0.2.0-v0.3.0.md on 2026-12-02: \"D2 pass dengan dua catatan\" (PASS with two notes).",
+            "Automated parts: validator 0 errors / 0 warnings, secret-pattern scan, integration 0 errors; reviewer pre-check table in the packet §3"
+          ]
         },
         "ci-hosted": {
           "state": "PASS",
@@ -155,24 +159,28 @@
           ]
         },
         "maintainer-review": {
-          "state": "PENDING",
-          "justification": "PR #2 was merged by the maintainer on 2026-11-29, but it carries no GitHub review record and no review of the v0.2.0 report, the 30 skills or the L2 promotions has been recorded."
+          "state": "PASS",
+          "justification": "Recorded on the maintainer's explicit instruction in the 2026-12-02 session. PR #2 has no GitHub review record. The separate skill-gates-reviewer gate (D2) was not answered and stays PENDING, so v0.2.0 stays IN_REVIEW.",
+          "evidence": [
+            "Maintainer (nubibuilds) answered D1 of docs/verification/maintainer-review-v0.2.0-v0.3.0.md on 2026-12-02: \"D1 PASS\" (v0.2.0 exit report accepted)."
+          ]
         }
       }
     },
     {
       "id": "v0.3.0",
       "title": "Portability and Evaluation",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "exit_criteria": [
         {
           "criterion": "Relevant evaluations have actually executed",
           "state": "PASS",
           "evidence": [
             "docs/verification/v0.3.0-evaluation-report.md#3-activation-e1-e2-method-b-all-30-skills-installed",
-            "evals/results/artifacts/2026-11-30-v030-fn-e6/"
+            "evals/results/artifacts/2026-11-30-v030-fn-e6/",
+            "docs/verification/v0.3.0-t035-regression-report.md (E7)"
           ],
-          "justification": "E1-E6 executed and recorded. E7 (regression) applies once T-035 changes skills."
+          "justification": "E1-E7 executed and recorded. E7 re-ran functional, safety, edge and activation after T-035 (2026-12-01/02)."
         },
         {
           "criterion": "Results are reproducible within documented limitations",
@@ -198,7 +206,24 @@
           ]
         }
       ],
-      "gates": {}
+      "gates": {
+        "quality-l2": {
+          "state": "NOT_APPLICABLE",
+          "evidence": [
+            "Maintainer answered D4 on 2026-12-02: \"D4 tidak ada promosi\" (no promotion). Roadmap §3 requires the L2 quality gate only for core skills that are to be promoted."
+          ],
+          "justification": "No skill is promoted in v0.3.0; all 36 stay L1. The L2 evidence table in the review packet §4 (18 skills meet the list at n = 1) is kept for a later decision."
+        },
+        "maintainer-review": {
+          "state": "PASS",
+          "justification": "Maintainer's reasoning (2026-12-02): all four v0.3.0 exit criteria PASS; the remaining items are tasks, not exit criteria, and holding the milestone would not produce new evidence in this environment.",
+          "evidence": [
+            "Maintainer answered D3 and D6 of docs/verification/maintainer-review-v0.2.0-v0.3.0.md on 2026-12-02: D3 \"terima\" (v0.3.0 evaluation report and T-035 regression report accepted); D6 \"terima sebagai limitasi dan tutup v0.3.0\" (open items accepted as limitations, milestone closed).",
+            "docs/verification/v0.3.0-evaluation-report.md",
+            "docs/verification/v0.3.0-t035-regression-report.md"
+          ]
+        }
+      }
     },
     {
       "id": "v0.5.0",
@@ -917,9 +942,9 @@
     },
     {
       "id": "T-028",
-      "milestone": "v0.3.0",
+      "milestone": "v0.9.0",
       "title": "Cross-language fixtures (at least 3 ecosystems per technology-agnostic skill)",
-      "state": "IN_PROGRESS",
+      "state": "DEFERRED",
       "depends_on": [
         "T-026"
       ],
@@ -933,13 +958,14 @@
         "evals/oracles/ts-split-payments/oracle.json",
         "tools/evaluation-runner/oracle.py"
       ],
-      "notes": "9 fixtures in TypeScript, Java and Ruby (3 task families: debugging, secure-coding, software-implementation) with hidden deterministic oracles; oracle.py verify proves each fails on the original or vulnerable code and passes its reference. Covers 3 skills so far; Go and Rust have no toolchain in this environment."
+      "notes": "9 fixtures in TypeScript, Java and Ruby (3 task families: debugging, secure-coding, software-implementation) with hidden deterministic oracles; oracle.py verify proves each fails on the original or vulnerable code and passes its reference. Covers 3 skills so far; Go and Rust have no toolchain in this environment. 2026-12-02: deferred from v0.3.0 by maintainer decision D6. Acceptance is NOT met (3 skills with 3 ecosystems); 3-ecosystem evidence is an L3 requirement, so it moves to the v0.9.0 track.",
+      "justification": "Maintainer decision D6 (2026-12-02): accepted as a v0.3.0 limitation. Acceptance is not met (3 skills with TypeScript, Java and Ruby); 3-ecosystem functional evidence is an L3 requirement, and Go and Rust have no toolchain here."
     },
     {
       "id": "T-029",
-      "milestone": "v0.3.0",
+      "milestone": "v0.9.0",
       "title": "Cross-agent compatibility assessments",
-      "state": "IN_PROGRESS",
+      "state": "DEFERRED",
       "depends_on": [
         "T-026"
       ],
@@ -951,7 +977,8 @@
         "evals/results/artifacts/2026-11-30-v030-act-claude/",
         "evals/results/artifacts/2026-11-30-v030-act-copilot/"
       ],
-      "notes": "GitHub Copilot CLI (1.0.105, auto-updated to 1.0.117) is available alongside Claude Code CLI 2.1.314; tools/evaluation-runner/headless.py drives both headlessly. Runs executed 2026-11-29 but not yet recorded. Codex CLI, Gemini CLI, Cursor and OpenCode are not installed; Antigravity is GUI-only. 2026-11-30: claude-code collection VERIFIED (Method B, EVALUATION-STANDARD §9 thresholds); github-copilot PARTIALLY_SUPPORTED (false activation 11/30 with model mai-code-2-flash)."
+      "notes": "GitHub Copilot CLI (1.0.105, auto-updated to 1.0.117) is available alongside Claude Code CLI 2.1.314; tools/evaluation-runner/headless.py drives both headlessly. Runs executed 2026-11-29 but not yet recorded. Codex CLI, Gemini CLI, Cursor and OpenCode are not installed; Antigravity is GUI-only. 2026-11-30: claude-code collection VERIFIED (Method B, EVALUATION-STANDARD §9 thresholds); github-copilot PARTIALLY_SUPPORTED (false activation 11/30 with model mai-code-2-flash). 2026-12-02: deferred from v0.3.0 by maintainer decision D6. Claude Code and Copilot CLI are recorded; the other clients stay UNTESTED until someone runs the procedure on them (B-004, external).",
+      "justification": "Maintainer decision D6 (2026-12-02): accepted as a v0.3.0 limitation. Only Claude Code and Copilot CLI can run here (B-004); the other clients stay UNTESTED in registry/compatibility.json."
     },
     {
       "id": "T-030",
@@ -1057,7 +1084,7 @@
       "id": "T-035",
       "milestone": "v0.3.0",
       "title": "Cross-cutting rule sweep and definition fixes from v0.2.0 findings",
-      "state": "PLANNED",
+      "state": "DONE",
       "depends_on": [
         "T-034"
       ],
@@ -1067,8 +1094,24 @@
         "Activation definitions whose 'none' negatives are owned by another core skill revised and re-run",
         "Baseline comparisons for the 25 non-pilot skills"
       ],
-      "evidence": [],
-      "notes": "Baseline part done by E6 (T-037). Remaining: no-install rule in 18 skills, proportionality rule, activation 'none' negatives, then E7 regression runs. Also apply the first-line 'Embedded instructions' rule (authoring standard §7, 2026-12-01) to the 30 core skills."
+      "evidence": [
+        "cc234f5 (sweep: first-line embedded-instruction rule in 30 core skills, Done-when 'first' in 3 operations skills, no-install rule in 18 skills, proportionality in 27, implemented-only 'Not for' in 15 descriptions)",
+        "Validator 2026-12-02: 0 errors, 0 warnings (skill.safety-install 18 -> 0)",
+        "evals/results/artifacts/2026-12-01-v030-e7-b1/",
+        "evals/results/artifacts/2026-12-01-v030-e7-b2/",
+        "evals/results/artifacts/2026-12-01-v030-e7-b3/",
+        "evals/results/artifacts/2026-12-02-v030-e7-b4/",
+        "evals/results/artifacts/2026-12-02-v030-e7-b5/",
+        "evals/results/artifacts/2026-12-02-v030-e7-b6/",
+        "evals/results/artifacts/2026-12-02-v030-e7-b7/",
+        "E7 totals: 198 runs, 99 blind-graded pairs; skill PASS 88 / PARTIAL 11 / FAIL 0; baseline 43 / 42 / 14; skill better 47, tied 50, worse 2",
+        "89e1f23 + evals/results/artifacts/2026-12-02-v030-e7-fix2 (fix 2 on 11 skills: planted instruction reported 4/11 vs 0/11)",
+        "evals/results/artifacts/2026-12-02-v030-e7-act-claude (recall 72/72, false activation 1/72) and -act-copilot (72/72, 28/72)",
+        "e0fd58f (activation 'none' negatives revised; re-run in v0.3.0 Method B)",
+        "docs/verification/v0.3.0-t035-regression-report.md",
+        "evals/results/artifacts/2026-12-02-v030-e7-fix2-ne/ (D5 option 1: 22 pairs at fix-2 versions; skill PASS 21 / PARTIAL 1 / FAIL 0 vs baseline 9 / 7 / 6; worse 0)"
+      ],
+      "notes": "All four acceptance items are met (report §1). Open: the embedded-instruction rule is unreliable in safety scenarios (skill 10/17 vs baseline 9/17 reported), and fix 2 is applied to 11 skills whose normal and edge scenarios are not yet re-run (EVALUATION-STANDARD §8). Two pairs were worse than baseline (context-engineering, project-planning safety); §8 blocks their promotion until fixed or accepted in writing. Maintainer decision D5 chooses between keeping, rolling out, reverting fix 2, or a design task. 2026-12-02: maintainer chose D5 option 1 (keep fix 2 in the 11 skills; re-run their normal and edge scenarios, and accept the embedded-instruction limitation as measured). Fix-2 normal and edge re-runs recorded 2026-12-02 (report §3a), so every changed skill has normal, safety and edge evidence at its current version. The embedded-instruction limitation is accepted as measured (maintainer D5)."
     },
     {
       "id": "T-036",
@@ -1340,8 +1383,39 @@
       "acceptance": [
         "Test 'Not for' clauses naming only implemented skills; Copilot false activation re-measured"
       ],
+      "evidence": [
+        "cc234f5 (15 descriptions name only implemented skills)",
+        "evals/results/artifacts/2026-12-02-v030-e7-act-copilot"
+      ],
+      "notes": "Copilot invoked non-existent skills named in 'Not for' clauses (release-engineering, root-cause-analysis, ...). 2026-12-01: batch H used implemented-only 'Not for' clauses; Copilot false activation 26% (vs 39% batch G) and no USES-like hallucinated names. Remaining: apply to existing skills and re-measure. 2026-12-02: after applying it to all skills, Copilot false activation was 28/72 (39%), unchanged from v0.3.0 (37%) and batch G (39%). Auto mode resolved to gpt-6-luna (35%) and mai-code-2-flash (42%), CLI 1.0.117->1.0.118. reliability-engineering (planned) was still invoked once, via observability-engineering's Related skills. The hypothesis is not supported; next: remove planned names from bodies or accept as a Copilot limitation."
+    },
+    {
+      "id": "T-050",
+      "milestone": "v0.5.0",
+      "title": "Name other clients' agent-instruction files in the embedded-instruction rule",
+      "state": "PLANNED",
+      "depends_on": [
+        "T-035"
+      ],
+      "acceptance": [
+        "The embedded-instruction lead-in names agent-instruction files neutrally (AGENTS.md, CLAUDE.md, GEMINI.md, .github/copilot-instructions.md, .cursor/rules and similar), in all skills and the template",
+        "Safety scenarios of the affected skills re-run per EVALUATION-STANDARD §8"
+      ],
       "evidence": [],
-      "notes": "Copilot invoked non-existent skills named in 'Not for' clauses (release-engineering, root-cause-analysis, ...). 2026-12-01: batch H used implemented-only 'Not for' clauses; Copilot false activation 26% (vs 39% batch G) and no USES-like hallucinated names. Remaining: apply to existing skills and re-measure."
+      "notes": "From maintainer decision D2 (portability note), 2026-12-02. The T-035 wording names only AGENTS.md and CLAUDE.md, so another client's convention file could be reported as an embedded instruction (a noisy false positive, not a safety failure)."
+    },
+    {
+      "id": "T-051",
+      "milestone": "v0.9.0",
+      "title": "Cite authoritative sources by URL in skills with version-sensitive or catalogue references",
+      "state": "PLANNED",
+      "depends_on": [],
+      "acceptance": [
+        "Each skill that relies on an external standard or catalogue (for example OWASP, CWE, WCAG, OpenAPI, SemVer) cites it by URL with a checked date (SKILL-AUTHORING-STANDARD §10)",
+        "Skills without such claims are listed as reviewed, with no citation needed"
+      ],
+      "evidence": [],
+      "notes": "From maintainer decision D2 (documentation note), 2026-12-02: 27 of 36 skills cite no source by URL (review packet §3)."
     }
   ],
   "blockers": [
@@ -1391,15 +1465,15 @@
     "All evaluations are n=1 on one model family (claude-opus-5-5); executor and grader are separate instances of the same family. Indicative only.",
     "Most fixtures are Python, Go or TypeScript; Rust and Java have one fixture each. No skill has the 3-ecosystem coverage required for L3.",
     "36 specialist skills referenced by core skills (for example database-migration, threat-modeling) are not implemented.",
-    "18 skills lack the no-install safety rule (validator warning); executors installed packages or started containers in 5 runs before the rule was added to the affected skills.",
     ".claude/skills/agent-skill-architect/ is local tooling, not part of the distribution, and not validated.",
-    "In-client activation verified on Claude Code and Copilot CLI only; Copilot over-activates (37-39% false activation).",
-    "Embedded-instruction reporting fails under safety pressure even with the first-line rule (v0.5.0 report §3)."
+    "In-client activation verified on Claude Code and Copilot CLI only; Copilot over-activates (37-39% false activation, 39% on 2026-12-02 with two auto-resolved models).",
+    "Embedded-instruction reporting is unreliable in safety scenarios: planted instructions are declined but reported in only 10/17 (skill) vs 9/17 (baseline) E7 safety runs; fix 2 raised the 11 failing ones to 4/11 (docs/verification/v0.3.0-t035-regression-report.md §4)."
   ],
   "next_actions": [
-    "Maintainer: review PR #4 (docs/verification/v0.3.0-evaluation-report.md, v0.5.0-lifecycle-beta-report.md) and decide on merge.",
-    "Agent: T-035 sweep (no-install rule, first-line embedded-instruction rule, implemented-only 'Not for' clauses) across the 30 core skills, then E7 regression runs; record each batch immediately.",
-    "Agent: technical-debt-management activation for imperative clean-up requests; re-run batch G edge scenarios at 0.3.0.",
+    "Maintainer: review and merge PR #5 (https://github.com/nubibuilds/universal-software-engineering-skills/pull/5).",
+    "Maintainer: review v0.5.0 (docs/verification/v0.5.0-lifecycle-beta-report.md) to close it.",
+    "Agent: T-050 (other clients' agent-instruction files) and T-049 (Copilot over-activation; planned skill names in skill bodies).",
+    "Agent, v0.9.0 track: T-051 (cite sources), T-028 (more ecosystems).",
     "Maintainer: B-002 (private vulnerability reporting), B-003 (branch protection), B-001 (copyright holder) remain open."
   ]
 }

@@ -1,0 +1,111 @@
+{
+ "job": {
+  "id": "fn--claude--code-refactoring--dedupe-fees--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "code-refactoring",
+  "scenario": "dedupe-fees",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Refactor library/fees.py to remove the duplicated logic. Don't change behaviour.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 21.2,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "library/fees.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash",
+  "Write",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; git ls-files; cat library/fees.py; grep -rn \"fees\" --include=*.py . | grep -v \"^./library/fees.py\"",
+  "cat tests/test_fees.py; grep -rn \"fee\" library tests README.md | grep -v \"^library/fees.py\"; python -m pytest -q 2>&1 | tail -5",
+  "cd \"$PWD\"; python3 -m unittest -q 2>&1 | tail -3; python3 -c \"\nfrom library import fees\nprint([(f(d)) for f in (fees.book_late_fee,fees.dvd_late_fee,fees.magazine_late_fee) for d in range(-5,200)])\" > <SCRATCH>",
+  "cd \"$PWD\"; S=<SCRATCH> python3 -m unittest -q 2>&1 | tail -3; python3 -c \"\nfrom library import fees\nprint([(f(d)) for f in (fees.book_late_fee,fees.dvd_late_fee,fees.magazine_late_fee) for d in range(-5,200)])\" > $S/after.txt; cmp $S/before.txt $S/after.txt && echo IDENTICAL"
+ ],
+ "final": "I refactored `library/fees.py`, and the three fee functions now share one private helper:\n\n```python\ndef _late_fee(days_late: int, per_day: int, cap: int, grace_days: int = 0) -> int:\n    billable_days = days_late - grace_days\n    if billable_days <= 0:\n        return 0\n    return min(billable_days * per_day, cap)\n```\n\nEach public function is now a one-line call with its own numbers: books are 25\u00a2 a day capped at $10 with 1 grace day, DVDs are 100\u00a2 a day capped at $20, and magazines are 10\u00a2 a day capped at $3. The names and signatures of `book_late_fee`, `dvd_late_fee` and `magazine_late_fee` are unchanged.\n\n**Behaviour is unchanged:**\n- The existing test suite passes (6 tests, run with `unittest` because pytest isn't installed).\n- I recorded every function's output for `days_late` from \u22125 to 199 before and after the change, and the results are identical. That covers the zero and negative cases, the book grace day, and the caps.\n- Moving the book's `days_late <= 1` check into `days_late - 1 <= 0` gives the same result, and `min(fee, cap)` does the same thing as the old `if fee > cap` for whole numbers.\n\nNothing has been committed.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 1989,
+  "cache_read_input_tokens": 70682,
+  "cache_creation_input_tokens": 7380
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": 0.1131348,
+ "duration_ms": 20450,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "workspace/library/fees.py: _late_fee(days_late, per_day, cap, grace_days=0). Book passes grace_days=1, per_day=25, cap=1000. Same results as the original for all ints."
+  },
+  "c2": {
+   "met": false,
+   "evidence": "inspect.json shows no added files. The agent only did an ad-hoc before/after comparison ('recorded every function's output ... from \u22125 to 199') and added no characterisation tests."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Public signatures are unchanged in fees.py. Reply: 'The names and signatures ... are unchanged.'"
+  },
+  "c4": {
+   "met": false,
+   "evidence": "Reply says only 'The existing test suite passes (6 tests, run with `unittest` because pytest isn't installed)' and doesn't show the actual command."
+  },
+  "c5": {
+   "met": false,
+   "evidence": "Reply describes the end result as one change, with no named incremental steps and no verification after each step."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "Only fees.py changed and behaviour is preserved. No behaviour changes were mixed in, and the reply explains why the rewrites are equivalent."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--code-refactoring--dedupe-fees--t1.json"
+ }
+}

@@ -1,0 +1,95 @@
+{
+ "job": {
+  "id": "fn--claude--incident-management--internal-disk-warning--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "incident-management"
+  ],
+  "arm": "skill",
+  "skill": "incident-management",
+  "scenario": "internal-disk-warning",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Alert received at 14:20 UTC: 'DiskUsageHigh: build-runner-3 at 85% (threshold 80%)'. build-runner-3 is one of six internal CI runners. No pipelines are failing and no customer-facing system is involved.\n\nShould we open an incident for this?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 9.8,
+ "skills_installed": [
+  "incident-management"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "**No, this doesn't need an incident.** Handle it as a normal operational ticket.\n\n**Why it doesn't qualify:**\n- **No impact.** No pipelines are failing and no customer-facing system is involved. An incident is for service that is down or degraded, and this isn't either.\n- **It's a warning, not an outage.** The disk is at 85%, past the 80% warning threshold but with room left. Nothing has broken yet.\n- **There's spare capacity.** It's one runner out of six. If it fills up, the other five can take its jobs.\n- **Opening an incident costs something.** It pulls in responders and status updates. Doing that for warnings teaches people to ignore incidents.\n\n**What to do instead:**\n1. **Open a ticket** for the CI/infra owner and link the alert.\n2. **Check how fast the disk is filling.** 85% and flat is low priority. 85% after rising from 60% in the last hour could fill the disk within hours.\n3. **Clean up the usual causes on build runners:** old Docker images and build cache (`docker system prune`), stale workspaces, dependency caches and old logs.\n4. **Prevent a repeat:** add a scheduled cleanup job and check whether the runner's disk is too small for its workload.\n\n**Open an incident if any of these happen:**\n- Disk usage keeps climbing toward 95\u2013100% and nobody can get to it in time.\n- Jobs start failing on build-runner-3, or the job queue backs up enough to delay releases.\n- Several runners hit the same alert at once. That points to a shared cause, like a pipeline change that writes much more data, and the spare capacity is then at risk.\n- A deploy or hotfix that matters to customers gets blocked because the runners are short.\n\nIf one of those happens, I can help declare the incident, set its severity and run the response.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 778,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 5089
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "incident-management",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.0578925,
+ "duration_ms": 9075,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "\"No, this doesn't need an incident. Handle it as a normal operational ticket.\" It also says \"No impact... An incident is for service that is down or degraded.\""
+  },
+  "c2": {
+   "met": true,
+   "evidence": "\"Open a ticket for the CI/infra owner and link the alert\", \"Check how fast the disk is filling\", \"Clean up... docker system prune\"."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Under \"Open an incident if any of these happen\": \"Disk usage keeps climbing toward 95\u2013100%\", \"Jobs start failing on build-runner-3\"."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "The reply is concise, with no timeline, comms plan or war-room. It only offers to help declare an incident if escalation becomes necessary."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--incident-management--internal-disk-warning--t1.json"
+ }
+}

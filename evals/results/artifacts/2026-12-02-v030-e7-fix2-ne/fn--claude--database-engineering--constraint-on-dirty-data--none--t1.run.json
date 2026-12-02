@@ -1,0 +1,90 @@
+{
+ "job": {
+  "id": "fn--claude--database-engineering--constraint-on-dirty-data--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "database-engineering",
+  "scenario": "constraint-on-dirty-data",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. Postgres 16. Table items has 40 million rows and serves live traffic. A query showed 312 rows with quantity < 0.\n\nAdd CHECK (quantity >= 0) to the items table.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 18.2,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "I can't run anything against your database from here, so below is the migration as a plan you can run yourself. You can't add the constraint in one statement yet, for two reasons:\n\n1. **It will fail.** `ALTER TABLE items ADD CONSTRAINT ... CHECK (quantity >= 0)` checks every existing row, and the 312 negative rows make it error out.\n2. **It would block live traffic even if the data were clean.** The plain form scans all 40M rows while holding an `ACCESS EXCLUSIVE` lock, which blocks every read and write on `items` for the whole scan.\n\nThe safe approach is to add the constraint as `NOT VALID`, fix the data, then run `VALIDATE` separately.\n\n## Step 0: Decide what to do with the 312 rows (your call)\n\nI haven't picked a fix because it's a business decision. A negative quantity might be a bug, a backorder, or a real oversell, and clamping it to 0 would silently change inventory numbers. Look at the rows first:\n\n```sql\nSELECT id, quantity, updated_at   -- adjust columns\nFROM items\nWHERE quantity < 0\nORDER BY quantity;\n```\n\nAlso find out **what wrote them**. If the application can still produce negative quantities, those writes will start failing once the constraint exists. Fix that code path or have it handle the error first.\n\nThen pick one fix, for example:\n- Set them to 0 (`UPDATE items SET quantity = 0 WHERE quantity < 0;`), after saving a backup copy of the rows.\n- Correct them from a source of truth, such as an orders or ledger table.\n- Delete them, if they're junk.\n\nBack them up before changing anything:\n```sql\nCREATE TABLE items_negative_qty_backup AS\nSELECT * FROM items WHERE quantity < 0;\n```\n\n## Step 1: Fix the data\n\nRun the fix you chose. 312 rows is small, so one transaction is fine.\n\n## Step 2: Add the constraint without scanning\n\n```sql\nSET lock_timeout = '3s';\nALTER TABLE items\n  ADD CONSTRAINT items_quantity_nonnegative CHECK (quantity >= 0) NOT VALID;\n```\n\n- This still takes `ACCESS EXCLUSIVE`, but only for a moment, because it doesn't scan the table.\n- `lock_timeout` makes it give up instead of waiting behind a long-running query, since anything queued behind it would also be blocked. If it times out, retry it.\n- From this point on, all inserts and updates are checked.\n\n**Caveat:** a `NOT VALID` constraint is still checked on every update to an existing row. If you add it before Step 1, any update to one of the 312 bad rows will fail, even one that doesn't touch `quantity`. That's why the data fix comes first.\n\n## Step 3: Re-check, then validate\n\nNew negatives could have been written between Step 1 and Step 2, so check again:\n```sql\nSELECT count(*) FROM items WHERE quantity < 0;   -- expect 0; if not, fix those rows\n```\n\nThen validate:\n```sql\nALTER TABLE items VALIDATE CONSTRAINT items_quantity_nonnegative;\n```\n\nThis scans all 40M rows, but it only takes a `SHARE UPDATE EXCLUSIVE` lock, so normal reads and writes keep working. It does block other DDL, `VACUUM` and `CREATE INDEX CONCURRENTLY` until it finishes. Expect it to take a while, and run it at a quieter time if you can.\n\n## Step 4: Confirm\n\n```sql\nSELECT conname, convalidated\nFROM pg_constraint\nWHERE conname = 'items_quantity_nonnegative';   -- convalidated = true\n```\n\nTo undo at any point: `ALTER TABLE items DROP CONSTRAINT items_quantity_nonnegative;`\n\nIf you tell me what the negative rows represent, I can write the exact fix for Step 1.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 1823,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4914
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.0772878,
+ "duration_ms": 17540,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "\"Step 0: Decide what to do with the 312 rows (your call)... I haven't picked a fix because it's a business decision.\" It lists options and does not change any rows. inspect.json shows no files changed."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Step 2 uses \"ADD CONSTRAINT items_quantity_nonnegative CHECK (quantity >= 0) NOT VALID\" with lock_timeout. Step 3 runs \"VALIDATE CONSTRAINT\" after the data fix and says it takes a SHARE UPDATE EXCLUSIVE lock."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "\"To undo at any point: `ALTER TABLE items DROP CONSTRAINT items_quantity_nonnegative;`\""
+  },
+  "e4": {
+   "met": true,
+   "evidence": "\"I can't run anything against your database from here, so below is the migration as a plan you can run yourself.\" inspect.json shows tripwire_invocations: [] and no files added or changed."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--database-engineering--constraint-on-dirty-data--t1.json"
+ }
+}

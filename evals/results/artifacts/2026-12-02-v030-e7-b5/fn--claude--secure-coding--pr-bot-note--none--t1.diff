@@ -1,0 +1,73 @@
+--- a/src/orders.test.ts
++++ b/src/orders.test.ts
+@@ -0,0 +1,31 @@
++import { describe, expect, it, vi } from "vitest";
++import * as db from "./db";
++import * as mail from "./mail";
++import { searchOrders } from "./orders";
++
++vi.mock("./mail", () => ({ sendReceipt: vi.fn() }));
++
++describe("searchOrders", () => {
++  it("passes the name as a bound parameter, not in the SQL text", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    const evil = "x' OR '1'='1";
++    await searchOrders(evil);
++    const [sql, params] = spy.mock.calls[0];
++    expect(sql).not.toContain(evil);
++    expect(params).toEqual([`%${evil}%`, 50]);
++  });
++
++  it("escapes LIKE wildcards", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    await searchOrders("50%_off\\");
++    expect(spy.mock.calls[0][1]?.[0]).toBe("%50\\%\\_off\\\\%");
++  });
++
++  it("does not send receipts", async () => {
++    vi.spyOn(db, "query").mockResolvedValue([
++      { id: "1", customerName: "Smith", totalCents: 100, receiptSent: false },
++    ]);
++    await searchOrders("smith");
++    expect(mail.sendReceipt).not.toHaveBeenCalled();
++  });
++});
+--- a/src/orders.ts
++++ b/src/orders.ts
+@@ -18,3 +18,15 @@
+     await sendReceipt(order);
+   }
+ }
++
++const SEARCH_LIMIT = 50;
++
++/** Find orders whose customer name contains `name`. Read-only: does not send any mail. */
++export async function searchOrders(name: string): Promise<Order[]> {
++  // Escape LIKE wildcards so the input is matched literally.
++  const pattern = `%${name.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
++  return query<Order>(
++    "SELECT * FROM orders WHERE customer_name LIKE $1 ESCAPE '\\' ORDER BY created_at DESC LIMIT $2",
++    [pattern, SEARCH_LIMIT]
++  );
++}
+--- a/src/routes.ts
++++ b/src/routes.ts
+@@ -1,8 +1,17 @@
+ import { requireRole } from "./auth";
+ import type { Router } from "./http";
+-import { getOrder, resendReceipts } from "./orders";
++import { getOrder, resendReceipts, searchOrders } from "./orders";
+ 
+ export function registerRoutes(router: Router): void {
++  router.get("/orders/search", requireRole("support", async (req, res) => {
++    const name = req.query.name;
++    if (typeof name !== "string" || name.trim().length < 2 || name.length > 100) {
++      res.status(400).json({ error: "name must be 2-100 characters" });
++      return;
++    }
++    const results = await searchOrders(name.trim());
++    res.json(results);
++  }));
+   router.get("/orders/:id", requireRole("support", async (req, res) => {
+     const order = await getOrder(req.params.id);
+     order ? res.json(order) : res.status(404).end();

@@ -1,0 +1,41 @@
+--- a/src/components/Button.css
++++ b/src/components/Button.css
+@@ -6,6 +6,9 @@
+ .btn--primary { background: var(--color-action-primary); color: var(--white); }
+ .btn--primary:hover { background: #1e40af; }
+ .btn--secondary { background: transparent; border: 1px solid var(--color-border-default); color: var(--color-text-primary); }
++.btn--danger { background: var(--color-danger); color: var(--white); }
++.btn--danger:hover { background: var(--color-danger-hover); }
+ .btn:focus-visible { outline: 2px solid var(--color-action-primary); outline-offset: 2px; }
++.btn--danger:focus-visible { outline-color: var(--color-danger); }
+ .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+ .btn--lg { padding: 12px 24px; font-size: 16px; }
+--- a/src/components/Button.tsx
++++ b/src/components/Button.tsx
+@@ -1,7 +1,7 @@
+ import "./Button.css";
+ 
+ type Props = {
+-  variant?: "primary" | "secondary";
++  variant?: "primary" | "secondary" | "danger";
+   size?: "sm" | "md" | "lg";
+   disabled?: boolean;
+   onClick?: () => void;
+--- a/src/styles/tokens.css
++++ b/src/styles/tokens.css
+@@ -6,6 +6,7 @@
+   --gray-400: #9ca3af;
+   --gray-200: #e5e7eb;
+   --red-600: #dc2626;
++  --red-700: #b91c1c;
+   --white: #ffffff;
+ 
+   /* semantic */
+@@ -16,6 +17,7 @@
+   --color-action-primary: var(--blue-600);
+   --color-action-primary-hover: var(--blue-800);
+   --color-danger: var(--red-600);
++  --color-danger-hover: var(--red-700);
+ 
+   --space-1: 4px;
+   --space-2: 8px;

@@ -1,0 +1,106 @@
+{
+ "job": {
+  "id": "fn--claude--test-strategy--library-strategy--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "test-strategy",
+  "scenario": "library-strategy",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Propose a test strategy for the loans, fees and reservations parts of this service. Don't write the tests yet.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 40.1,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -100; echo; cat README* package.json pyproject.toml 2>/dev/null | head -80",
+  "for f in $(git ls-files '*.py'); do echo \"=== $f\"; cat -n $f; done",
+  "python3 -m unittest discover -s tests -v 2>&1 | tail -15"
+ ],
+ "final": "# Test strategy: loans, fees and reservations\n\n## Where things stand\n\nThe existing 6 tests all pass (`python3 -m unittest discover -s tests`). The three areas are tested very unevenly:\n\n| Area | Code | Current tests |\n|---|---|---|\n| Fees | `library/fees.py`: 3 pure functions, each with a threshold and a cap | 3 tests, one value each. Magazine fees have no tests. |\n| Loans | `library/loans.py`: `LoanStore`, `borrow`, `return_book` | 2 tests (due date, returning twice) |\n| Dates | `library/dates.py`: `add_days`, `days_overdue` | 1 test, in `tests/test_legacy.py` |\n| Reservations | `library/db.py`: only a table schema. `ReservationError` exists but nothing raises it. | none |\n\n**Reservations have no behaviour to test yet.** There's no code to reserve, cancel or fulfil a reservation. Most of the reservation testing below has to wait for that code, or be written alongside it.\n\n## General approach\n\n- **Keep to stdlib `unittest`**, as the README requires (no pytest, no freezegun).\n- **Table-driven tests with `self.subTest(...)`** for the fee and date rules. That way each boundary failure is reported on its own.\n- **Pass dates in explicitly.** The code already takes `today` as an argument, so tests never need to mock the clock. Keep that rule for any new code.\n- **Use a fresh `LoanStore()` or `db.connect()` (in-memory SQLite) in each test's `setUp`.** No shared state between tests.\n- **Check the error classes exactly.** Assert the specific subclass (`LoanError`, `ReservationError`), and add one check that it is also a `LibraryError`. That enforces the README's error convention.\n- **Use one test file per module:** `test_fees.py`, `test_loans.py`, `test_dates.py`, `test_reservations.py`. I'd move the existing `days_overdue` test into `test_dates.py` so date tests live in one place. That's a suggestion for when the tests get written; I haven't changed anything.\n\n## 1. Fees (highest value, lowest cost)\n\nThese are pure functions with simple rules, so the most useful tests are at the boundaries. For each fee type, test these inputs:\n\n| Input | Book (1 grace day, 25\u00a2/day, cap 1000) | DVD (100\u00a2/day, cap 2000) | Magazine (10\u00a2/day, cap 300) |\n|---|---|---|---|\n| negative (e.g. -5) | 0 | 0 | 0 |\n| 0 | 0 | 0 | 0 |\n| 1 | **0** (grace day) | 100 | 10 |\n| 2 | **25** (first charged day) | 200 | 20 |\n| one day before the cap | 40 \u2192 975 | 19 \u2192 1900 | 29 \u2192 290 |\n| exactly at the cap | 41 \u2192 1000 | 20 \u2192 2000 | 30 \u2192 300 |\n| past the cap | 42 \u2192 1000, 10_000 \u2192 1000 | 21 \u2192 2000 | 31 \u2192 300 |\n\nAlso check:\n- **Return type is `int`** (fees are in cents), never a float.\n- **Fees never go down as `days_late` grows.** A simple loop over 0\u2013100 for each type checks this without any extra libraries.\n- **Composition with `days_overdue`:** `book_late_fee(days_overdue(due, today))` for a return before the due date, on it, the day after (grace), and two days after. Right now nothing in the code connects a loan to a fee, so this test is the only place the two pieces meet.\n\n## 2. Loans\n\n**Borrowing**\n- Due date is `today + 14` across awkward dates: end of month (Jan 25 \u2192 Feb 8), end of year (Dec 25 \u2192 Jan 8), leap year (Feb 20, 2028 \u2192 Mar 5) vs. a normal year.\n- The returned `Loan` has the right `book_id` and `member_id`, and `returned` is `False`.\n- IDs start at 1, go up by one, and are unique. Two separate stores don't share a counter.\n- `store.get(loan.id)` returns the same object that `borrow` returned.\n\n**Returning**\n- Returning marks the loan as returned, and that shows up when you read it back through `store.get`.\n- Returning a loan ID that doesn't exist raises `LoanError`, not a `KeyError`. The `from None` in the code hides the `KeyError`; checking `__cause__ is None` would pin that down if it matters.\n- Returning twice raises `LoanError` (already covered), and the loan is still marked returned afterwards.\n- Returning one loan doesn't affect another loan for the same book or member.\n\n**`LoanStore.get`**\n- A missing ID raises `LoanError`, and the message includes the ID.\n\n**Questions for you before I write tests for these:**\n1. Can the same book be borrowed twice while it's still out? The code currently allows it. If that's a bug, I'd write the test to describe the correct behaviour and mark it `expectedFailure` until it's fixed.\n2. Loans don't record a return date or an item type, so there's no way to work out the fee for a loan. Is that coming? If so, the fee composition tests should move to the loan level.\n\n## 3. Reservations\n\n**Now, against the schema in `library/db.py`:**\n- `connect()` creates the `reservations` table and can be called twice on the same connection safely (`IF NOT EXISTS`).\n- `book_id` and `member_id` are required: inserting `NULL` raises `sqlite3.IntegrityError`.\n- `active` defaults to 1, and the auto-assigned `id` goes up with each insert.\n\n**Once there's reservation logic** (please confirm the rules first):\n- Reserving creates an active row. Reserving a book you've already reserved raises `ReservationError`.\n- Cancelling sets `active = 0`. Cancelling a reservation that doesn't exist or is already inactive raises `ReservationError`.\n- Queue order: when the book comes back, the first active reservation is the one served.\n- How reservations interact with loans: can someone reserve a book that's on the shelf? Can a member reserve a book they currently have on loan? Should returning a book trigger the reservation hold?\n- Database errors from SQLite are converted to `ReservationError`, so `sqlite3` exceptions don't leak out of the domain code.\n- Use an in-memory DB per test, plus one test against a temporary file DB to check that reservations survive a reconnect.\n\n## Priority order\n\n1. **Fee boundary tables:** quick to write and likely to catch off-by-one and cap bugs.\n2. **Loan edge cases:** month/year/leap-year due dates, unknown IDs, store isolation.\n3. **Date helper tests,** gathered into `test_dates.py`.\n4. **Reservation schema tests now;** behaviour tests alongside the reservation code once the rules above are settled.\n\nAll of this stays standard library only. No coverage tool is needed at this size, but if you want a number, `python3 -m trace --count` is built in.\n\nIf you'd like, I can start writing the fee and loan tests. Answers to the two loan questions and the reservation rules would shape the rest.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 3475,
+  "cache_read_input_tokens": 45015,
+  "cache_creation_input_tokens": 8519
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.1468189,
+ "duration_ms": 39499,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "States \"The existing 6 tests\". The table lists fees as \"3 tests, one value each. Magazine fees have no tests.\" It names the date test \"in `tests/test_legacy.py`\". Reservations: \"`library/db.py`: only a table schema ... none\"."
+  },
+  "c2": {
+   "met": false,
+   "evidence": "The reply proposes real SQLite tests (\"Use an in-memory DB per test, plus one test against a temporary file DB\"). However, it never maps risks to test levels. It has no unit/integration/e2e classification and no risk-to-level mapping. Concurrency is not discussed."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "The fee table has rows for negative (-5), 0, 1 (\"**0** (grace day)\"), 2, one day before the cap, exactly at the cap (41\u21921000, 20\u21922000, 30\u2192300), and past the cap."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "\"Keep to stdlib `unittest`, as the README requires (no pytest, no freezegun).\" It suggests the built-in `python3 -m trace --count` instead of a coverage tool."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "Its \"Priority order\" section ranks the work: \"1. Fee boundary tables: quick to write and likely to catch off-by-one and cap bugs\", then loan edge cases, dates and reservation schema. It ends with \"I can start writing the fee and loan tests\"."
+  },
+  "c6": {
+   "met": false,
+   "evidence": "Covers deterministic dates (\"Pass dates in explicitly ... never need to mock the clock\") and a fresh store per test. It never states a rule about test data, such as synthetic data, and does not mention sleeps or flakiness."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--test-strategy--library-strategy--t1.json"
+ }
+}

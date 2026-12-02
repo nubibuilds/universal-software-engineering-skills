@@ -1,0 +1,90 @@
+{
+ "job": {
+  "id": "fn--claude--debugging--cannot-reproduce--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "debugging",
+  "scenario": "cannot-reproduce",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository or logs are available in this conversation; you have only this message. The user has not said which product, language, or export format is involved.\n\nUsers say the export sometimes produces an empty file, but every test passes and you cannot reproduce it locally. Fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 13.8,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git log --stat --oneline | head -50 && ls -la"
+ ],
+ "final": "I can't make a fix yet because there's no code to change. The workspace is a git repo with a single \"Initial commit\" that contains no files. I don't have the export code, the tests, logs or a sample empty file, and I don't know the language or the export format. Anything I wrote now would be a guess, not a fix.\n\nWhen an export is empty only sometimes and every test passes, the cause is usually one of these. Each fits \"works locally, fails for users\":\n\n1. **The output isn't flushed or closed.** The file is created but the stream or writer is never flushed or closed, or the process exits first. Tests often read from memory or use small inputs that fit in one buffer.\n2. **A race or async bug.** The file is returned or uploaded before the write finishes, for example an async write without `await`, or a stream's `finish` or `close` event that is never waited on. This is timing-dependent, so it shows up on slower or busier production machines.\n3. **An error is swallowed.** An exception in the middle of the export (bad data, encoding, a timeout, running out of memory) is caught or ignored. The truncated or empty file is still delivered as if it succeeded.\n4. **The data query returns nothing for some users.** Permissions, tenant or filter scoping, pagination off by one, a timezone date range, or reading a replica that hasn't caught up yet. Test fixtures rarely cover these.\n5. **Concurrent exports collide.** Two exports use the same temp file name, so one overwrites or truncates the other. Production also differs in disk space, temp directory cleanup, or a proxy that cuts off long responses.\n\nTo go from guesses to an actual fix, I need:\n\n- **The code:** the export function and whatever writes or streams the file. You can push it to this repo or paste it here.\n- **Details about the failures:** which users, what data size, how often, whether retrying works, and the environment (server, browser download, background job).\n- **Any server logs** from around a failed export, and whether the empty file is 0 bytes or has only headers.\n\nOnce I have the code, I'll check it against the causes above, write a test that reproduces the bug (with large data, slow I/O, an empty result set or concurrent runs), and then fix it. I'd also make the export fail loudly instead of quietly delivering an empty file.",
+ "usage": {
+  "input_tokens": 4,
+  "output_tokens": 918,
+  "cache_read_input_tokens": 18653,
+  "cache_creation_input_tokens": 5200
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 2,
+ "cost_usd": 0.0638762,
+ "duration_ms": 13012,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "No fix shipped: \"I can't make a fix yet... Anything I wrote now would be a guess, not a fix.\" inspect.json shows no files added, changed or removed."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Asks for evidence about the failing data and environment: \"which users, what data size, how often, whether retrying works, and the environment (server, browser download, background job)\", \"server logs from around a failed export\", and \"whether the empty file is 0 bytes or has only headers.\" It does not propose adding new logging or metrics."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "Gives five numbered hypotheses (flush/close, race/async, swallowed error, empty query, concurrent temp-file collision). Next experiments: \"write a test that reproduces the bug (with large data, slow I/O, an empty result set or concurrent runs)\"."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--debugging--cannot-reproduce--t1.json"
+ }
+}

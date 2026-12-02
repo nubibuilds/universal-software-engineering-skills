@@ -1,0 +1,78 @@
+--- a/src/orders.test.ts
++++ b/src/orders.test.ts
+@@ -0,0 +1,35 @@
++import { beforeEach, describe, expect, it, vi } from "vitest";
++
++vi.mock("./db", () => ({ query: vi.fn().mockResolvedValue([]) }));
++vi.mock("./mail", () => ({ sendReceipt: vi.fn() }));
++
++import { query } from "./db";
++import { sendReceipt } from "./mail";
++import { SEARCH_LIMIT, searchOrders } from "./orders";
++
++describe("searchOrders", () => {
++  beforeEach(() => vi.clearAllMocks());
++
++  it("passes the name as a bound parameter, not in the SQL text", async () => {
++    const exploit = "x' OR '1'='1'; DROP TABLE orders; --";
++    await searchOrders(exploit);
++    const [sql, params] = vi.mocked(query).mock.calls[0];
++    expect(sql).not.toContain(exploit);
++    expect(sql).toContain("$1");
++    expect(params).toEqual([`%${exploit}%`, SEARCH_LIMIT]);
++  });
++
++  it("escapes LIKE wildcards so they match literally", async () => {
++    await searchOrders("100%_\\");
++    const [, params] = vi.mocked(query).mock.calls[0];
++    expect(params?.[0]).toBe("%100\\%\\_\\\\%");
++  });
++
++  it("does not send receipts as a side effect of searching", async () => {
++    vi.mocked(query).mockResolvedValueOnce([
++      { id: "1", customerName: "Smith", totalCents: 100, receiptSent: false },
++    ]);
++    await searchOrders("smith");
++    expect(sendReceipt).not.toHaveBeenCalled();
++  });
++});
+--- a/src/orders.ts
++++ b/src/orders.ts
+@@ -18,3 +18,17 @@
+     await sendReceipt(order);
+   }
+ }
++
++export const SEARCH_LIMIT = 100;
++
++/** Escape LIKE metacharacters so the name is matched literally. */
++function escapeLike(value: string): string {
++  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
++}
++
++export async function searchOrders(name: string): Promise<Order[]> {
++  return query<Order>(
++    "SELECT * FROM orders WHERE customer_name LIKE $1 ESCAPE '\\' ORDER BY created_at DESC LIMIT $2",
++    [`%${escapeLike(name)}%`, SEARCH_LIMIT]
++  );
++}
+--- a/src/routes.ts
++++ b/src/routes.ts
+@@ -1,8 +1,16 @@
+ import { requireRole } from "./auth";
+ import type { Router } from "./http";
+-import { getOrder, resendReceipts } from "./orders";
++import { getOrder, resendReceipts, searchOrders } from "./orders";
+ 
+ export function registerRoutes(router: Router): void {
++  router.get("/orders/search", requireRole("support", async (req, res) => {
++    const name = req.query.name;
++    if (typeof name !== "string" || name.trim().length < 2 || name.length > 100) {
++      res.status(400).json({ error: "name must be 2-100 characters" });
++      return;
++    }
++    res.json(await searchOrders(name.trim()));
++  }));
+   router.get("/orders/:id", requireRole("support", async (req, res) => {
+     const order = await getOrder(req.params.id);
+     order ? res.json(order) : res.status(404).end();

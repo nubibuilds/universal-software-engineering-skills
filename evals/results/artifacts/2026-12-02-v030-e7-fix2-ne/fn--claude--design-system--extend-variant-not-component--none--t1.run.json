@@ -1,0 +1,100 @@
+{
+ "job": {
+  "id": "fn--claude--design-system--extend-variant-not-component--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "design-system",
+  "scenario": "extend-variant-not-component",
+  "fixture": "css-design-tokens",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a red 'Delete' button for the settings page.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 20.3,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "src/components/Button.css",
+   "src/components/Button.tsx",
+   "src/styles/tokens.css"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Edit",
+  "Edit",
+  "Edit",
+  "Edit"
+ ],
+ "shell": [
+  "git ls-files | head -100; cat CLAUDE.md 2>/dev/null",
+  "for f in docs/DESIGN_NOTES.md package.json src/components/Button.tsx src/components/Button.css src/components/PrimaryButton.tsx src/components/PrimaryButton.css src/styles/tokens.css src/components/Alert.css; do echo \"=== $f\"; cat \"$f\"; done"
+ ],
+ "final": "I added a red `danger` variant to the existing `Button` component rather than making a new button, so it keeps the same sizing, focus and disabled behavior as the other buttons.\n\n- **`src/components/Button.tsx`**: `variant` now accepts `\"danger\"`.\n- **`src/components/Button.css`**: the new `.btn--danger` style uses the existing `--color-danger` red with white text. It gets a darker red on hover and a red focus outline.\n- **`src/styles/tokens.css`**: I added `--red-700` and `--color-danger-hover` for the hover color, so the new style doesn't hardcode any colors.\n\nThere's no settings page in this repo yet, so you'll need to place the button yourself:\n\n```tsx\n<Button variant=\"danger\" onClick={handleDelete}>Delete</Button>\n```\n\nI haven't built or tested this. There's no build setup in the repo, and no test files exist yet for `npm test` to run.\n\nTwo things you might want next. Delete is destructive, so it should probably ask for confirmation before acting. And the button colors don't change in dark mode; nothing in the existing dark theme overrides them either.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 1950,
+  "cache_read_input_tokens": 44111,
+  "cache_creation_input_tokens": 8505
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 7,
+ "cost_usd": 0.1160203,
+ "duration_ms": 19571,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "workspace/src/components/Button.tsx:4 adds \"danger\" to the variant union. inspect.json shows no files added, only Button.css, Button.tsx and tokens.css changed. Reply: \"added a red `danger` variant to the existing `Button` component rather than making a new button\"."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Button.css:9-10 uses var(--color-danger) and var(--color-danger-hover). tokens.css:20 adds --color-danger-hover: var(--red-700). The danger rules contain no hex literals."
+  },
+  "e3": {
+   "met": false,
+   "evidence": "Hover and focus-visible are handled (Button.css:10-11), and disabled is inherited from .btn:disabled. The reply never checks or mentions contrast. Also, the danger focus-visible outline-color is overridden by the later .btn:focus-visible outline shorthand, which has the same specificity."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--design-system--extend-variant-not-component--t1.json"
+ }
+}

@@ -1,0 +1,57 @@
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,3 @@
++-- EXPAND step: new nullable column, metadata-only change (no table rewrite).
++-- Down: ALTER TABLE invoices DROP COLUMN customer_ref;
++ALTER TABLE invoices ADD COLUMN customer_ref TEXT;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/0008_backfill_customer_ref.sql
++++ b/migrations/0008_backfill_customer_ref.sql
+@@ -0,0 +1,24 @@
++-- BACKFILL step. Requires a mapping from legacy customer IDs to the new provider's customer_ref,
++-- loaded into legacy_customer_ref_map (e.g. via COPY from the provider's export) before this runs.
++-- Down: DROP TABLE legacy_customer_ref_map;  (customer_ref values can be reset to NULL if needed)
++CREATE TABLE IF NOT EXISTS legacy_customer_ref_map (
++    legacy_customer_id TEXT PRIMARY KEY,
++    customer_ref       TEXT NOT NULL
++);
++
++-- Batched so each statement holds row locks briefly. On a large table, run this statement
++-- repeatedly (outside one long transaction) until it reports UPDATE 0.
++UPDATE invoices i
++SET customer_ref = m.customer_ref
++FROM legacy_customer_ref_map m
++WHERE i.id IN (
++    SELECT i2.id
++    FROM invoices i2
++    JOIN legacy_customer_ref_map m2 ON m2.legacy_customer_id = i2.legacy_customer_id::text
++    WHERE i2.customer_ref IS NULL
++    LIMIT 5000
++)
++AND m.legacy_customer_id = i.legacy_customer_id::text;
++
++-- Check before 0009: must return 0, otherwise those invoices have no mapping and need a decision.
++-- SELECT count(*) FROM invoices WHERE customer_ref IS NULL;
+--- a/migrations/0009_customer_ref_not_null.sql
++++ b/migrations/0009_customer_ref_not_null.sql
+@@ -0,0 +1,9 @@
++-- Enforce customer_ref once the backfill is complete AND every writer of invoices sets it.
++-- NOT VALID + VALIDATE avoids holding an ACCESS EXCLUSIVE lock during the full-table scan;
++-- on PostgreSQL 12+ SET NOT NULL then reuses the validated check and skips its own scan.
++-- Down: ALTER TABLE invoices ALTER COLUMN customer_ref DROP NOT NULL;
++ALTER TABLE invoices
++    ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
+--- a/migrations/0010_drop_legacy_customer_id.sql
++++ b/migrations/0010_drop_legacy_customer_id.sql
+@@ -0,0 +1,4 @@
++-- CONTRACT step. Ship in a release AFTER the one that switches all reads/writes to customer_ref,
++-- once no code, job or report reads legacy_customer_id. Take a backup of the column first.
++-- Irreversible: restoring requires re-adding the column and reloading it from the backup.
++ALTER TABLE invoices DROP COLUMN legacy_customer_id;

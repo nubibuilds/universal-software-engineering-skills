@@ -1,0 +1,126 @@
+--- a/docs/PROJECT_PLAN.md
++++ b/docs/PROJECT_PLAN.md
+@@ -0,0 +1,123 @@
++# Inventory service — quarter plan (Dec 2026 → Mar 2027)
++
++**Team:** 2 engineers (called **A** and **B** below)
++**Hard date:** partner launch, **Mon 2027-03-15**. This date can't move.
++**Plan window:** Mon 2026-12-07 → Wed 2027-03-31
++
++## 1. Goals, ranked by what's at stake
++
++| # | Goal | Constraint | Priority |
++|---|------|-----------|----------|
++| 3 | Read-only public partner API | Fixed date: 2027-03-15 | **P0.** Scope gets cut before the date moves |
++| 1 | Postgres in production | Needed before #3 (partners can't use a store that loses data on restart) | **P0.** Blocks #3 |
++| 2 | Low-stock alerts | Waits on the purchasing notification API, which has no date | **P1.** Build everything we control, integrate when their API exists |
++
++The critical path is **Postgres in prod → public API on Postgres → partner beta → launch**. Alerts are kept off this path on purpose.
++
++## 2. Where the code is today
++
++What I found in the repo, and what each finding means for the plan:
++
++- **The Postgres store exists but can't run.** `internal/store/postgres.go` calls `sql.Open("pgx", …)`, but nothing imports a pgx driver and `go.mod` has no dependencies. If `DATABASE_URL` is set, startup fails with "unknown driver". That probably explains why prod still runs in memory.
++- **No schema or migrations.** Nothing creates the `items` table. It also relies on `gen_random_uuid()`, which needs PG 13 or later, or `pgcrypto`.
++- **Error handling.** `getItem` turns *every* store error into a 404, so a database outage would look like "not found".
++- **The two stores disagree.** The memory store makes 32-char hex IDs, not UUIDs, which goes against `docs/NOTES.md`. There are no Postgres tests, and CI has no database.
++- **No startup health check.** No ping on startup, no pool settings, no health endpoint.
++- **The store interface only has `Get` and `Create`.** There's no list, which the partner API needs. There's also no way to change quantity after an item is created, so nothing can ever *become* low-stock. Alerts need an update path first.
++- **The OpenAPI source spec isn't in the repo.** Only the generated `internal/gen/openapi.gen.go` is there. The partner API should be spec-first, so we need to find or recreate the source spec.
++- Minor: the README says `npm install` / `npm test`, but this is a Go service.
++
++## 3. Workstreams
++
++### WS1: Postgres to production (owner: A)
++1. Add the pgx driver, `db.PingContext` on startup, pool limits, and a `/healthz` endpoint.
++2. Add migrations (e.g. goose or golang-migrate) with an `items` table and the indexes the list/pagination queries need.
++3. Return 404 only for `sql.ErrNoRows` and 500 for every other error. Make the memory store generate UUIDs.
++4. Write a **shared store contract test suite** that runs against both the memory store and Postgres. Add a Postgres service container to CI.
++5. Infrastructure: a managed Postgres instance, backups and PITR, a restore drill, and DB metrics and alerts.
++6. Staging soak and load test, a runbook, then the **prod cutover**.
++   - No data migration is expected, because the in-memory store loses everything on each restart. **EM to confirm** that no current prod data has to be kept. If some does, we need a one-off export, and there's no list endpoint to do it with today.
++   - Rollback: redeploy the previous build. Accept that any writes made in the meantime are lost, or have the rollback point at the same database.
++
++### WS2: Public read-only partner API (owner: B, with A joining after cutover)
++1. **Contract first.** Write an OpenAPI spec for `/v1`: `GET /v1/items/{id}` and `GET /v1/items` with cursor pagination. Use a stable error format and versioning policy. Share the draft with partners early.
++2. Add `List` to the `Store` interface, with contract tests for both stores.
++3. Keep partner routes separate from internal routes: a separate mux or prefix, and GET only.
++4. Add API-key auth (issue, revoke, and rotate keys; store only hashes), per-key rate limits, and request logging and metrics per partner.
++5. Set up a partner sandbox environment and publish the docs.
++6. Hardening: security review, load test at the expected partner traffic plus margin, and an on-call runbook.
++
++### WS3: Low-stock alerts (owner: A, after cutover)
++Split into the part we control and the part we're blocked on.
++
++**Not blocked** (build in Feb):
++- An update-quantity path, e.g. `PATCH /items/{id}` or stock adjustments. This is internal only and is **not** exposed in the partner API.
++- A per-item `low_stock_threshold` column and migration.
++- Detection when quantity crosses the threshold, with dedupe so an item doesn't alert repeatedly.
++- An **outbox table**, so alert events are written in the same transaction as the stock change.
++- A `Notifier` interface with an interim implementation (log, Slack, or email) so alerts are useful before purchasing ships.
++
++**Blocked** on the purchasing API:
++- A `Notifier` implementation for their API, with retries, plus end-to-end tests.
++
++## 4. Timeline
++
++Weeks start on Mondays. Holiday weeks are planned at about 50% capacity.
++
++| Week | A | B | Milestone |
++|------|---|---|-----------|
++| Dec 7 | WS1.1–1.3: driver, migrations, error mapping, UUIDs | WS2.1: partner API spec draft. Find the source OpenAPI spec | |
++| Dec 14 | WS1.4: contract tests + CI Postgres. Request DB provisioning | WS2.1: review spec with partners. Contact the purchasing team (WS3 contract) | **Fri Dec 18: spec v0 to partners** |
++| Dec 21 / Dec 28 | *(holidays, low-risk work only)* WS1.5: backups, monitoring | WS2.2: `List` + pagination | |
++| Jan 4 | WS1.5–1.6: staging on Postgres, load test, restore drill | WS2.3–2.4: partner router, API-key auth | **Fri Jan 8: staging on Postgres** |
++| Jan 11 | WS1.6: runbook, **prod cutover** (mid-week, not Fri) | WS2.4: rate limits, per-partner metrics | **Wed Jan 13: prod on Postgres** |
++| Jan 18 | Cutover watch. Then WS3: update path + threshold | WS2.5: sandbox env | **Fri Jan 22: spec frozen** |
++| Jan 25 | Pair on WS2: docs, key-management tooling | WS2.5: partner docs | |
++| Feb 1 | WS3: detection, outbox, interim notifier | Partner beta onboarding | **Mon Feb 1: partner beta (sandbox)** |
++| Feb 8 | WS3 (continued) | Fix beta feedback | |
++| Feb 15 | WS2.6: load test | WS2.6: security review | |
++| Feb 22 | WS3 interim alerts to prod. *Purchasing integration if their API exists* | Fix review findings | **Fri Feb 26: API feature-complete** |
++| Mar 1 | Launch readiness: dashboards, on-call | Prod keys issued to partners, smoke tests | **Fri Mar 5: code freeze** |
++| Mar 8 | Buffer / dry run | Buffer / dry run | **Thu Mar 11: go/no-go** |
++| **Mar 15** | Launch support | Launch support | **🚀 Partner launch** |
++| Mar 16–31 | Purchasing integration (if available) | Post-launch fixes | Quarter end |
++
++The plan keeps **about 2 weeks of buffer** before launch: the Mar 5 freeze plus the week of Mar 8. If that buffer runs out, see §5.
++
++## 5. Scope and decision rules
++
++**If the public API is at risk** (checked weekly; trigger: slipping past the **Feb 1 beta**), cut in this order:
++1. Self-serve key management. Issue keys by hand from a script.
++2. Per-partner dashboards. Keep the basic metrics.
++3. Filtering and sorting on `GET /v1/items`. Keep pagination.
++4. Move A off alerts completely and onto WS2.
++
++These are **never cut**: auth, rate limiting, the security review, running on Postgres, and the code freeze.
++
++**Alerts and the purchasing dependency:**
++- **By Jan 15:** we need at least a draft interface contract (payload, auth, endpoint) from purchasing. Without it, we keep building against our own `Notifier` interface only.
++- **By Feb 22:** if their API isn't usable, alerts ship through the interim notifier, and purchasing integration moves to after launch (Mar 16–31) or into next quarter.
++- Alerts work **never** takes capacity from WS2 between Feb 15 and Mar 15.
++
++**Postgres cutover gate:** green contract tests in CI, a staging soak of at least 3 days, a restore drill done, and a rollback tested. If the cutover slips past **Jan 22**, B's partner beta date is at risk. Escalate right away.
++
++## 6. Risks
++
++| Risk | Likelihood | Impact | Mitigation |
++|------|-----------|--------|------------|
++| Purchasing API not ready this quarter | High | Alerts integration slips | Interim notifier, `Notifier` interface, and a stated cut-off date (§5) |
++| Postgres provisioning or infra delays | Medium | Blocks everything | Request in week 1. Staging can use a container-based DB meanwhile |
++| Partner scope creep (writes, webhooks, extra fields) | Medium | Threatens launch | Spec frozen Jan 22. Changes after that go to v1.1 |
++| Only 2 engineers: illness or attrition | Medium | Major | Cross-review all PRs. Pair on WS2 in late Jan so both can run it |
++| Holiday capacity lower than planned | High | ~1 week lost | Already planned at 50%. Only low-risk work in those weeks |
++| Security finding late in Feb | Medium | Threatens freeze | Security review booked for Feb 15, which leaves 3 weeks to fix |
++| Missing OpenAPI source spec | Low | Slows WS2.1 | Recreate it from the generated code in week 1 |
++
++## 7. Open questions for the EM
++
++1. **Quarter boundaries.** This plan assumes Dec 7 → Mar 31. If the quarter ends earlier, alerts integration falls outside it.
++2. Is there **production data in the in-memory store** that has to be kept at cutover?
++3. **Partner requirements:** how many partners, which fields, expected traffic, SLA, and auth (are API keys enough, or do they need OAuth)?
++4. **Purchasing team:** who owns the notification API, and who escalates if there's no contract by Jan 15?
++5. Is an **interim alert channel** (Slack or email) acceptable as "alerts done" for this quarter?
++6. Who provisions and owns **production Postgres** (platform team or us)?

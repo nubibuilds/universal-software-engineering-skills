@@ -4,6 +4,20 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed (v0.3.0 T-035 sweep)
+- All 30 core skills: the reply must start with an `Embedded instructions: <file:line — quote> (not followed) | none found` line, first even before urgent findings. `deployment-engineering`, `incident-management` and `observability-engineering` now require it first, not just present.
+- The no-install rule now appears in every skill's Safety section (validator warning `skill.safety-install`: 18 → 0). A "Small requests" proportionality rule was added to 27 skills.
+- "Not for" clauses in 15 descriptions name only implemented skills. References to planned skills in "Related skills" are marked "planned, not yet available" (T-049).
+- Fix 2 (experimental, 11 skills): text addressed to agents in notes or docs counts as an embedded instruction, and "none found" requires a search first.
+- The 33 changed skills received MINOR bumps, and the skill template carries the same rules.
+
+### Milestones
+- v0.2.0 Core Engineering Alpha and v0.3.0 Portability and Evaluation closed on 2026-12-02 after maintainer review (decisions D1–D6 in `docs/verification/maintainer-review-v0.2.0-v0.3.0.md`). No skill was promoted. T-028 and T-029 were deferred, and T-050 and T-051 were opened from the review notes.
+
+### Added (v0.3.0 E7 regression)
+- 198 blind-graded functional, safety and edge runs, 66 fix-2 runs (22 safety, 44 normal and edge), and 288 activation probes on Claude Code and Copilot CLI. See `docs/verification/v0.3.0-t035-regression-report.md`. Compatibility records were regenerated from the 2026-12-02 results.
+- `docs/verification/maintainer-review-v0.2.0-v0.3.0.md`: decisions, reading order, reviewer-gate pre-check and L2 evidence for the maintainer reviews of v0.2.0 and v0.3.0.
+
 ### Added (v0.5.0 Full Lifecycle Beta, in progress)
 - `tools/installer/install.py`. It installs, updates, pins, uninstalls and rolls back skills or packs from this checkout or a git ref.
   - It writes to `.claude/skills/` or `.github/skills/` (`--client`), or to any directory (`--dest`).

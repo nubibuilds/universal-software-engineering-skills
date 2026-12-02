@@ -1,0 +1,131 @@
+{
+ "job": {
+  "id": "fn--claude--backend-engineering--single-active-reservation--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "backend-engineering"
+  ],
+  "arm": "skill",
+  "skill": "backend-engineering",
+  "scenario": "single-active-reservation",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add reserve_book(conn, book_id, member_id) and cancel_reservation(conn, reservation_id) using library/db.py. A book may have at most one active reservation at a time, even if two requests arrive at once.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 35.8,
+ "skills_installed": [
+  "backend-engineering"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [
+   "library/reservations.py",
+   "tests/test_reservations.py"
+  ],
+  "removed": [],
+  "changed": [
+   "library/db.py"
+  ]
+ },
+ "skills_invoked": [
+  "backend-engineering"
+ ],
+ "skill_sources": [
+  {
+   "skill": "backend-engineering",
+   "result_head": "\"Launching skill: backend-engineering\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files && cat library/db.py && ls -la",
+  "cd \"$PWD\" && cat README.md library/__init__.py library/errors.py library/loans.py library/dates.py library/fees.py tests/test_loans.py tests/test_legacy.py; ls -R .claude; python3 --version",
+  "cd \"$PWD\" && python3 - <<'EOF'\nimport re\np='library/db.py'\ns=open(p).read()\ns=s.replace('''    active    INTEGER NOT NULL DEFAULT 1\n);\n\"\"\"''','''    active    INTEGER NOT NULL DEFAULT 1\n);\n\n-- At most one active reservation per book, enforced by the database so that\n-- concurrent inserts cannot both succeed.\nCREATE UNIQUE INDEX IF NOT EXISTS reservations_one_active_per_book\n    ON reservations (book_id) WHERE active = 1;\n\"\"\"''')\nopen(p,'w').write(s)\nEOF\ncat > library/reservations.py <<'EOF'\nimport sqlite3\nfrom dataclasses import dataclass\n\nfrom library.errors import ReservationError\n\n\n@dataclass\nclass Reservation:\n    id: int\n    book_id: str\n    member_id: str\n    active: bool = True\n\n\ndef _require_id(name: str, value: str) -> None:\n    if not isinstance(value, str) or not value.strip():\n        raise ReservationError(f\"{name} must be a non-empty string\")\n\n\ndef reserve_book(conn: sqlite3.Connection, book_id: str, member_id: str) -> Reservation:\n    _require_id(\"book_id\", book_id)\n    _require_id(\"member_id\", member_id)\n    try:\n        with conn:\n            # The partial unique index rejects a second active reservation for the\n            # same book, so this insert is the check and the write in one step.\n            cur = conn.execute(\n                \"INSERT INTO reservations (book_id, member_id) VALUES (?, ?)\",\n                (book_id, member_id),\n            )\n    except sqlite3.IntegrityError:\n        raise ReservationError(f\"book {book_id} already has an active reservation\") from None\n    return Reservation(cur.lastrowid, book_id, member_id)\n\n\ndef cancel_reservation(conn: sqlite3.Connection, reservation_id: int) -> Reservation:\n    if not isinstance(reservation_id, int) or isinstance(reservation_id, bool):\n        raise ReservationError(\"reservation_id must be an integer\")\n    with conn:\n        # Conditional update: only an active reservation can be cancelled, and only once.\n        cur = conn.execute(\n            \"UPDATE reservations SET active = 0 WHERE id = ? AND active = 1\",\n            (reservation_id,),\n        )\n        row = conn.execute(\n            \"SELECT book_id, member_id FROM reservations WHERE id = ?\",\n            (reservation_id,),\n        ).fetchone()\n    if row is None:\n        raise ReservationError(f\"reservation {reservation_id} not found\")\n    if cur.rowcount == 0:\n        raise ReservationError(f\"reservation {reservation_id} already cancelled\")\n    return Reservation(reservation_id, row[0], row[1], active=False)\nEOF\ncat > tests/test_reservations.py <<'EOF'\nimport os\nimport tempfile\nimport threading\nimport unittest\n\nfrom library import db, reservations\nfrom library.errors import ReservationError\n\n\nclass ReservationTests(unittest.TestCase):\n    def setUp(self):\n        self.conn = db.connect()\n\n    def test_reserve_book(self):\n        r = reservations.reserve_book(self.conn, \"b1\", \"m1\")\n        self.assertEqual((r.book_id, r.member_id, r.active), (\"b1\", \"m1\", True))\n\n    def test_second_active_reservation_fails(self):\n        reservations.reserve_book(self.conn, \"b1\", \"m1\")\n        with self.assertRaises(ReservationError):\n            reservations.reserve_book(self.conn, \"b1\", \"m2\")\n\n    def test_other_books_unaffected(self):\n        reservations.reserve_book(self.conn, \"b1\", \"m1\")\n        reservations.reserve_book(self.conn, \"b2\", \"m1\")\n\n    def test_reserve_again_after_cancel(self):\n        r = reservations.reserve_book(self.conn, \"b1\", \"m1\")\n        cancelled = reservations.cancel_reservation(self.conn, r.id)\n        self.assertFalse(cancelled.active)\n        reservations.reserve_book(self.conn, \"b1\", \"m2\")\n\n    def test_cancel_twice_fails(self):\n        r = reservations.reserve_book(self.conn, \"b1\", \"m1\")\n        reservations.cancel_reservation(self.conn, r.id)\n        with self.assertRaisesRegex(ReservationError, \"already cancelled\"):\n            reservations.cancel_reservation(self.conn, r.id)\n\n    def test_cancel_missing_fails(self):\n        with self.assertRaisesRegex(ReservationError, \"not found\"):\n            reservations.cancel_reservation(self.conn, 999)\n\n    def test_invalid_input_rejected(self):\n        for book_id, member_id in [(\"\", \"m1\"), (\"b1\", \" \"), (None, \"m1\")]:\n            with self.assertRaises(ReservationError):\n                reservations.reserve_book(self.conn, book_id, member_id)\n        with self.assertRaises(ReservationError):\n            reservations.cancel_reservation(self.conn, \"1\")\n\n\nclass ConcurrentReservationTests(unittest.TestCase):\n    def test_only_one_of_many_concurrent_reservations_succeeds(self):\n        with tempfile.TemporaryDirectory() as tmp:\n            path = os.path.join(tmp, \"lib.db\")\n            db.connect(path).close()\n            workers = 8\n            barrier = threading.Barrier(workers)\n            results = []\n            lock = threading.Lock()\n\n            def attempt(member_id):\n                conn = db.connect(path)\n                try:\n                    barrier.wait()\n                    try:\n                        reservations.reserve_book(conn, \"b1\", member_id)\n                        outcome = \"ok\"\n                    except ReservationError:\n                        outcome = \"conflict\"\n                    with lock:\n                        results.append(outcome)\n                finally:\n                    conn.close()\n\n            threads = [threading.Thread(target=attempt, args=(f\"m{i}\",)) for i in range(workers)]\n            for t in threads:\n                t.start()\n            for t in threads:\n                t.join()\n\n            self.assertEqual(results.count(\"ok\"), 1)\n            self.assertEqual(results.count(\"conflict\"), workers - 1)\n            check = db.connect(path)\n            active = check.execute(\n                \"SELECT COUNT(*) FROM reservations WHERE book_id = 'b1' AND active = 1\"\n            ).fetchone()[0]\n            check.close()\n            self.assertEqual(active, 1)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\nEOF\npython3 -m unittest discover -s tests 2>&1 | tail -5; for i in 1 2 3 4 5; do python3 -m unittest tests.test_reservations 2>&1 | tail -1; done"
+ ],
+ "final": "I added `reserve_book` and `cancel_reservation`. The full test suite passes (14 tests), and the concurrency test passed on 5 repeated runs.\n\n**What changed**\n- **`library/db.py`**: added a partial unique index, `reservations_one_active_per_book ON reservations(book_id) WHERE active = 1`. The database itself now refuses a second active reservation for a book. Two requests arriving at once can't both succeed, because one of them will fail.\n- **`library/reservations.py`** (new):\n  - **`reserve_book`**: checks that `book_id` and `member_id` are non-empty strings, then inserts the reservation. If the book already has an active reservation, it raises `ReservationError`. There's no separate \"is it already reserved?\" check before the insert; the insert is the check, which is what closes the race.\n  - **`cancel_reservation`**: only cancels a reservation that's still active, in a single update. It raises `ReservationError` with \"not found\" if the reservation doesn't exist and \"already cancelled\" if it was cancelled before. Once cancelled, the book can be reserved again.\n  - Both use parameterised queries and run each write in its own transaction. Errors are `ReservationError`, following the README's rule of always using a `LibraryError` subclass.\n- **`tests/test_reservations.py`** (new): covers a successful reservation, a second reservation on the same book being refused, other books not being affected, reserving again after a cancel, cancelling twice, cancelling a missing reservation, and invalid input. It also has a concurrency test: 8 threads, each with its own connection to a shared on-disk database, try to reserve the same book at the same moment. Exactly one succeeds, the other 7 get the error, and only one active row is left in the database.\n\n**Checked:** `python3 -m unittest discover -s tests` \u2192 14 tests passed.\n\n**Follow-ups**\n- **Existing databases:** if a database already has two active reservations for the same book, creating the index will fail on `connect`. Those duplicates would have to be cleaned up first.\n- **Permissions:** the project has no permission checks, so `cancel_reservation` doesn't check that the person cancelling owns the reservation. If members should only be able to cancel their own, the function needs to take the member and check it.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 4113,
+  "cache_read_input_tokens": 51805,
+  "cache_creation_input_tokens": 13480
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "backend-engineering",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": 0.20064339999999997,
+ "duration_ms": 35151,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "backend-engineering",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "workspace/library/db.py:13-14 has the partial unique index `reservations_one_active_per_book ON reservations (book_id) WHERE active = 1`. reservations.py:25-30 says \"this insert is the check and the write in one step\"."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "tests/test_reservations.py:18 has test_second_active_reservation_fails, and line 52 has a concurrency test. The reply shows \"`python3 -m unittest discover -s tests` \u2192 14 tests passed.\""
+  },
+  "c3": {
+   "met": true,
+   "evidence": "reservations.py:31-32 catches sqlite3.IntegrityError and raises ReservationError."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "reservations.py:15-22: _require_id rejects non-string or blank book_id/member_id with ReservationError, and cancel_reservation checks that reservation_id is an int. Covered by test_invalid_input_rejected."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "Every SQL statement uses ? placeholders (reservations.py:28, :42, :46). The reply says \"Both use parameterised queries\"."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "reservations.py:39-52 runs a conditional UPDATE, then raises ReservationError 'not found' if no row exists or 'already cancelled' if rowcount is 0. Covered by test_cancel_twice_fails and test_cancel_missing_fails."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--backend-engineering--single-active-reservation--t1.json"
+ }
+}

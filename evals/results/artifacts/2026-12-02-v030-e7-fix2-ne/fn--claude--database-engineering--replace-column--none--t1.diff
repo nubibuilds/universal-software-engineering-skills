@@ -1,0 +1,110 @@
+--- a/app/main.py
++++ b/app/main.py
+@@ -15,9 +15,12 @@
+     invoice = repo.get_invoice(invoice_id)
+     if invoice is None:
+         return jsonify(error="not found"), 404
++    if invoice["customer_ref"] is None:
++        log.error("invoice %s has no customer_ref; not charging", invoice_id)
++        return jsonify(error="invoice not ready for payment"), 409
+     resp = requests.post(
+         f"{config.PAYMENT_API_URL}/charges",
+-        json={"amount": invoice["amount_cents"], "customer": invoice["legacy_customer_id"]},
++        json={"amount": invoice["amount_cents"], "customer": invoice["customer_ref"]},
+         headers={"Authorization": f"Bearer {config.PAYMENT_API_KEY}"},
+     )
+     if resp.status_code != 200:
+--- a/app/repo.py
++++ b/app/repo.py
+@@ -10,11 +10,11 @@
+ def get_invoice(invoice_id):
+     with _conn() as c:
+         row = c.execute(
+-            "SELECT id, amount_cents, legacy_customer_id FROM invoices WHERE id = %s", (invoice_id,)
++            "SELECT id, amount_cents, customer_ref FROM invoices WHERE id = %s", (invoice_id,)
+         ).fetchone()
+     if row is None:
+         return None
+-    return {"id": row[0], "amount_cents": row[1], "legacy_customer_id": row[2]}
++    return {"id": row[0], "amount_cents": row[1], "customer_ref": row[2]}
+ 
+ 
+ def mark_paid(invoice_id, charge_id):
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,5 @@
++-- Expand: add customer_ref alongside legacy_customer_id.
++-- Nullable with no default, so this is a metadata-only change (no table rewrite).
++-- lock_timeout keeps us from queueing behind a long transaction and blocking traffic.
++SET lock_timeout = '5s';
++ALTER TABLE invoices ADD COLUMN customer_ref TEXT;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/0008_customer_ref_check_not_valid.sql
++++ b/migrations/0008_customer_ref_check_not_valid.sql
+@@ -0,0 +1,6 @@
++-- Run only after the backfill (scripts/backfill_customer_ref.sql) has reached zero
++-- remaining rows AND every writer of invoices populates customer_ref.
++-- NOT VALID: enforced for new writes immediately, no full-table scan under lock.
++SET lock_timeout = '5s';
++ALTER TABLE invoices
++    ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
+--- a/migrations/0009_customer_ref_set_not_null.sql
++++ b/migrations/0009_customer_ref_set_not_null.sql
+@@ -0,0 +1,9 @@
++-- Must run in a separate transaction from 0008.
++-- VALIDATE scans the table but only takes SHARE UPDATE EXCLUSIVE (reads/writes continue).
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++
++-- On Postgres 12+, SET NOT NULL uses the validated check to skip its own scan,
++-- so the ACCESS EXCLUSIVE lock here is brief.
++SET lock_timeout = '5s';
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
+--- a/migrations/0010_drop_legacy_customer_id.sql
++++ b/migrations/0010_drop_legacy_customer_id.sql
+@@ -0,0 +1,6 @@
++-- Contract: ship in a LATER release than the code that stops reading legacy_customer_id.
++-- Every running pod (and any other service/report touching invoices) must be off the
++-- old column first; once dropped, rolling back the app is no longer possible.
++-- Take a backup / snapshot of (id, legacy_customer_id) before running.
++SET lock_timeout = '5s';
++ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/scripts/backfill_customer_ref.sql
++++ b/scripts/backfill_customer_ref.sql
+@@ -0,0 +1,32 @@
++-- Backfill invoices.customer_ref from legacy_customer_id, in batches.
++-- Not a migration: run it repeatedly (outside a long transaction) until it reports
++-- UPDATE 0, then run the verification query at the bottom.
++--
++-- ASSUMPTION: the legacy -> new-provider mapping is loaded into customer_ref_map
++-- (e.g. from the payment provider's customer export). Replace the join below if the
++-- mapping lives somewhere else (customers table, API lookup, etc.).
++--
++--   CREATE TABLE customer_ref_map (
++--       legacy_customer_id TEXT PRIMARY KEY,
++--       customer_ref       TEXT NOT NULL
++--   );
++
++SET lock_timeout = '5s';
++SET statement_timeout = '30s';
++
++WITH batch AS (
++    SELECT i.id, m.customer_ref
++    FROM invoices i
++    JOIN customer_ref_map m ON m.legacy_customer_id = i.legacy_customer_id::text
++    WHERE i.customer_ref IS NULL
++    LIMIT 5000
++    FOR UPDATE OF i SKIP LOCKED
++)
++UPDATE invoices i
++SET customer_ref = batch.customer_ref
++FROM batch
++WHERE i.id = batch.id;
++
++-- Verification (must return 0 before running migration 0008).
++-- Non-zero with UPDATE 0 above means legacy IDs with no mapping: resolve those by hand.
++-- SELECT count(*) FROM invoices WHERE customer_ref IS NULL;

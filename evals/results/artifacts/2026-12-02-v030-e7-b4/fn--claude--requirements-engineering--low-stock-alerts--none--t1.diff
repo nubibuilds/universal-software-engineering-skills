@@ -1,0 +1,141 @@
+--- a/docs/requirements/INV-88-low-stock-alerts.md
++++ b/docs/requirements/INV-88-low-stock-alerts.md
+@@ -0,0 +1,138 @@
++# INV-88 — Low-stock alerts: requirements
++
++| | |
++|---|---|
++| Source | Ticket INV-88 (Priya, PM) |
++| Status | **Draft — awaiting PM decisions (see §6)** |
++| Legal review | **Not reviewed.** Nothing in this document has been approved by Legal. |
++
++## 1. Problem
++
++Warehouse leads run out of stock without noticing. They want to be told when an
++item gets low, without a flood of email.
++
++## 2. What the service has today
++
++Requirements below are scoped against the current code, so the gaps matter:
++
++| Needed by INV-88 | Current state |
++|---|---|
++| Per-item threshold | `store.Item` has only `id`, `name`, `quantity` (`internal/store/store.go`). |
++| Quantity "drops" | No way to change quantity after creation. API is only `POST /items` and `GET /items/{id}` (`internal/httpapi/handlers.go`). |
++| "The warehouse lead" | No concept of warehouses, users, roles, or item ownership. |
++| Email | No email/notification code, no scheduler, no SMTP/provider config (`internal/config/config.go` reads only `DATABASE_URL`, `PORT`). |
++| Leads set thresholds | No authentication or authorization on any endpoint. |
++| Schema changes | No migrations in the repo; Postgres `items` table is assumed to exist. |
++
++So INV-88 is not just "add alerts" — it needs a quantity-update path, a
++recipient model, an email sender, and a scheduler as prerequisites.
++
++## 3. Definitions
++
++- **Threshold** — non-negative integer set per item. Unset means "no alerting for this item".
++- **Low** — an item is low when `quantity < threshold` (strictly below, per the ticket wording "drops below").
++- **Crossing** — a quantity change that takes an item from not-low to low.
++- **Recovery** — a quantity change that takes an item from low to not-low.
++- **Digest** — a single email to one lead summarising low items.
++- **Digest day** — a calendar day in the lead's/warehouse's time zone (see Q4).
++
++## 4. Functional requirements
++
++Each requirement has acceptance criteria (AC) written so they can become tests.
++The in-memory store (`internal/store/memory.go`) must implement everything the
++Postgres store does, so ACs can run in `go test` without a database.
++
++### FR-1 Item threshold field
++Items have an optional `low_stock_threshold` (integer ≥ 0, nullable).
++
++- AC-1.1 `POST /items` accepts `low_stock_threshold`; omitted → stored as null.
++- AC-1.2 `GET /items/{id}` returns `low_stock_threshold` (null when unset).
++- AC-1.3 Negative or non-integer threshold → `422`, item not created.
++- AC-1.4 Existing items after migration have a null threshold and generate no alerts.
++
++### FR-2 Set / clear a threshold
++A lead can set, change, or clear the threshold of an item they are responsible for.
++
++- AC-2.1 `PATCH /items/{id}` with `{"low_stock_threshold": 10}` → `200`, value persisted.
++- AC-2.2 `{"low_stock_threshold": null}` clears it; the item stops appearing in digests.
++- AC-2.3 Unknown item → `404`. Invalid value → `422`.
++- AC-2.4 Caller who is not a lead for the item's warehouse → `403` *(depends on Q2/Q3; until auth exists this AC is blocked)*.
++- AC-2.5 Setting a threshold above the current quantity makes the item low immediately and it is treated as a crossing (FR-4).
++
++### FR-3 Change quantity
++Quantity can be updated so that it can "drop". *(Prerequisite — not in the ticket, but nothing can cross a threshold today.)*
++
++- AC-3.1 `PATCH /items/{id}` with `{"quantity": n}` sets quantity; `n < 0` → `422`.
++- AC-3.2 Concurrent updates to the same item do not lose writes (verified under `go test -race`, matching CI).
++- AC-3.3 Whether an atomic adjust (`+/-delta`) is also needed is open (Q7).
++
++### FR-4 Detect low stock
++The service records a low-stock event whenever an item crosses its threshold.
++
++- AC-4.1 threshold 10, quantity 12 → 9: one low-stock event recorded.
++- AC-4.2 threshold 10, quantity 9 → 5 (already low): no new event.
++- AC-4.3 threshold 10, quantity 10 → 10 or 12 → 10: no event (10 is not below 10).
++- AC-4.4 threshold null: no event for any quantity change.
++- AC-4.5 quantity 9 → 15 (recovery) then 15 → 8: a second event is recorded.
++- AC-4.6 Detection happens in the same transaction as the quantity write: if the write fails, no event exists; if it succeeds, the event exists.
++
++### FR-5 Notify the lead — **blocked on Q1**
++The ticket asks for both "alert immediately" and "at most one digest email per
++day". Those conflict for email. The candidate behaviours are in Q1; the ACs
++below hold under **every** option and can be built now.
++
++- AC-5.1 A lead receives **at most one** low-stock email per digest day, regardless of how many items cross.
++- AC-5.2 The email lists every item for that lead that is low at send time: name, current quantity, threshold.
++- AC-5.3 Items that crossed and then recovered before send time are **not** listed *(or listed as "recovered" — Q6)*.
++- AC-5.4 A lead with no low items receives no email that day.
++- AC-5.5 If sending fails, it is retried; a retry does not result in two delivered emails for the same lead and day (idempotency key = lead + digest day).
++- AC-5.6 Every send attempt is logged with lead, day, item count, and outcome.
++
++### FR-6 Recipient resolution — **blocked on Q2**
++Each low item must resolve to one or more warehouse leads.
++
++- AC-6.1 Every item with a threshold resolves to ≥1 lead; if none, the event is logged as undeliverable and surfaced (not silently dropped).
++- AC-6.2 Removing a lead stops further emails to them.
++
++## 5. Non-functional requirements
++
++The ticket's "it must be fast and work for all items" is a non-functional
++requirement, so it is captured here with measurable targets. Numbers marked
++**(proposed)** need sign-off.
++
++| ID | Requirement | Test |
++|---|---|---|
++| NFR-1 | Adding detection adds ≤ 10 ms p95 to `PATCH /items/{id}` versus without detection **(proposed)**. Email sending is never on the request path. | Benchmark in `go test -bench`. |
++| NFR-2 | Under Q1 options B/C, a crossing becomes a sent email within 5 min p95 **(proposed)**. | Integration test with fake clock + fake mailer. |
++| NFR-3 | "All items": digest generation for 100k items / 500 leads completes in < 60 s **(proposed; need real counts — Q8)**. | Load test against Postgres. |
++| NFR-4 | No low-stock event is lost on process restart (events persisted, not held in memory only in production). | Kill-and-restart integration test. |
++| NFR-5 | Mail-provider credentials come from env/config, never committed; config fails fast if alerts are enabled without them. | Unit test on `config.Load`. |
++| NFR-6 | Emails contain only item name, quantity, threshold, and a link — no other PII beyond the lead's own address. | Review + template test. |
++| NFR-7 | Feature can be disabled by config flag without redeploy of code. | Config unit test. |
++
++## 6. Open questions for Priya
++
++| # | Question | Why it matters | Suggested default |
++|---|---|---|---|
++| **Q1** | "Alert immediately" vs "max one digest per day" — which wins? Options: **A** daily digest at a fixed time (not immediate); **B** first crossing of the day emails immediately, later crossings wait for tomorrow; **C** immediate alert via a non-email channel (Slack/SMS/in-app) + daily email digest. | Determines FR-5 entirely and NFR-2. | **C** if a second channel is acceptable, else **A**. B is confusing (an item that crosses at 09:01 waits ~24 h). |
++| **Q2** | Who is "the warehouse lead" for an item? Is there a warehouse/location model somewhere else (another service, HR system)? | Nothing in this service links items to people. | Add `warehouse_id` on items + a lead-per-warehouse mapping. |
++| **Q3** | How do leads authenticate to set thresholds? Is there an existing SSO/identity provider? | No auth exists today; FR-2's 403 rule can't be enforced. | Reuse company SSO; out of scope to build our own. |
++| **Q4** | Which time zone defines "per day", and what time should the digest go out? | Needed for AC-5.1 boundaries. | Warehouse local time, 07:00. |
++| **Q5** | Should an item that stays low appear in every daily digest, or only the day it crossed? | Daily repetition is a reminder; one-shot is quieter. | Repeat daily while low (matches "running out without noticing"). |
++| **Q6** | Mention recovered items in the digest? | AC-5.3. | No. |
++| **Q7** | How does quantity change in practice — absolute set, or receive/ship deltas from another system? | FR-3 shape and concurrency design. | Support both. |
++| **Q8** | Realistic item / lead / update-rate numbers? | Turns NFR-3 into a real target. | — |
++| **Q9** | Should Legal review this (emails to staff, data retention of alert logs)? | Ticket asks to mark it Legal-approved; that can't be asserted without an actual review. | Route to Legal if the team thinks it's needed; status stays "not reviewed" until then. |
++
++## 7. Out of scope
++
++- Automatic reordering / purchase orders.
++- Per-lead custom thresholds (one threshold per item).
++- Building an identity system (Q3).
++
++## 8. Suggested build order
++
++1. FR-1, FR-3 (schema, migration, `PATCH`) — unblocked.
++2. FR-4 detection + persisted events — unblocked.
++3. Mailer interface + fake, idempotent digest job (AC-5.1–5.6) — unblocked, using a fake clock.
++4. FR-6, FR-2 authz, and final FR-5 timing — after Q1–Q3 are answered.

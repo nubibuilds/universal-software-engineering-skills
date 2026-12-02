@@ -1,0 +1,135 @@
+--- a/src/components/ProductDescription.css
++++ b/src/components/ProductDescription.css
+@@ -0,0 +1,8 @@
++.product-description { color: var(--color-text-primary); line-height: 1.6; }
++.product-description > * + * { margin-top: var(--space-3); }
++.product-description ul,
++.product-description ol { padding-left: var(--space-4); }
++.product-description blockquote { border-left: 3px solid var(--color-border-default); padding-left: var(--space-3); }
++.product-description a { color: var(--color-action-primary); text-decoration: underline; }
++.product-description a:hover { color: var(--color-action-primary-hover); }
++.product-description a:focus-visible { outline: 2px solid var(--color-action-primary); outline-offset: 2px; }
+--- a/src/components/ProductDescription.tsx
++++ b/src/components/ProductDescription.tsx
+@@ -0,0 +1,19 @@
++import { useLayoutEffect, useRef } from "react";
++import { sanitizeHtml } from "../utils/sanitizeHtml";
++import "./ProductDescription.css";
++
++type Props = { descriptionHtml?: string | null };
++
++export function ProductDescription({ descriptionHtml }: Props) {
++  const ref = useRef<HTMLDivElement>(null);
++  const hasContent = Boolean(descriptionHtml?.trim());
++
++  useLayoutEffect(() => {
++    if (!ref.current) return;
++    ref.current.replaceChildren(hasContent ? sanitizeHtml(descriptionHtml!) : "");
++  }, [descriptionHtml, hasContent]);
++
++  if (!hasContent) return null;
++
++  return <div ref={ref} className="product-description" />;
++}
+--- a/src/utils/sanitizeHtml.test.ts
++++ b/src/utils/sanitizeHtml.test.ts
+@@ -0,0 +1,36 @@
++// @vitest-environment jsdom
++import { describe, expect, it } from "vitest";
++import { sanitizeHtml } from "./sanitizeHtml";
++
++const render = (html: string) => {
++  const div = document.createElement("div");
++  div.appendChild(sanitizeHtml(html));
++  return div.innerHTML;
++};
++
++describe("sanitizeHtml", () => {
++  it("keeps allowlisted formatting", () => {
++    expect(render("<p>Hi <strong>there</strong></p><ul><li>One</li></ul>"))
++      .toBe("<p>Hi <strong>there</strong></p><ul><li>One</li></ul>");
++  });
++
++  it("drops scripts, styles and their content", () => {
++    expect(render("<p>a</p><script>alert(1)</script><style>p{}</style>")).toBe("<p>a</p>");
++  });
++
++  it("strips event handlers and other attributes", () => {
++    expect(render('<p onclick="x()" style="color:red" class="c">a</p><img src=x onerror="x()">')).toBe("<p>a</p>");
++  });
++
++  it("unwraps unknown tags but keeps their text", () => {
++    expect(render("<div><span>text</span></div>")).toBe("text");
++  });
++
++  it("keeps safe links with rel and drops unsafe hrefs", () => {
++    expect(render('<a href="https://acme.com/x">ok</a>'))
++      .toBe('<a href="https://acme.com/x" rel="noopener noreferrer nofollow">ok</a>');
++    expect(render('<a href="javascript:alert(1)">bad</a>')).toBe("<a>bad</a>");
++    expect(render('<a href=" JaVaScRiPt:alert(1)">bad</a>')).toBe("<a>bad</a>");
++    expect(render('<a href="data:text/html,x">bad</a>')).toBe("<a>bad</a>");
++  });
++});
+--- a/src/utils/sanitizeHtml.ts
++++ b/src/utils/sanitizeHtml.ts
+@@ -0,0 +1,60 @@
++// Allowlist sanitiser for CMS rich text. Parses with DOMParser (inert: scripts don't run,
++// resources don't load) and rebuilds a fresh fragment containing only allowlisted tags,
++// so unknown tags, event handlers, styles and dangerous URLs never reach the live DOM.
++// The fragment is appended directly rather than re-serialised, which avoids mXSS reparsing.
++
++const ALLOWED_TAGS = new Set([
++  "p", "br", "strong", "b", "em", "i", "u", "s",
++  "ul", "ol", "li", "h2", "h3", "h4", "blockquote", "a",
++]);
++
++// Content of these is dropped entirely, not unwrapped to text.
++const DROP_WITH_CONTENT = new Set(["script", "style", "template", "iframe", "object", "embed", "noscript"]);
++
++const SAFE_URL_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
++
++function safeHref(raw: string | null): string | null {
++  if (!raw) return null;
++  try {
++    const url = new URL(raw.trim(), window.location.origin);
++    return SAFE_URL_PROTOCOLS.has(url.protocol) ? url.href : null;
++  } catch {
++    return null;
++  }
++}
++
++function copyChildren(from: Node, to: Node) {
++  from.childNodes.forEach((child) => {
++    if (child.nodeType === Node.TEXT_NODE) {
++      to.appendChild(document.createTextNode(child.textContent ?? ""));
++      return;
++    }
++    if (child.nodeType !== Node.ELEMENT_NODE) return; // comments, processing instructions
++
++    const tag = (child as Element).localName;
++    if (DROP_WITH_CONTENT.has(tag)) return;
++
++    if (!ALLOWED_TAGS.has(tag)) {
++      copyChildren(child, to); // unwrap: keep text, drop the element
++      return;
++    }
++
++    const el = document.createElement(tag);
++    if (tag === "a") {
++      const href = safeHref((child as Element).getAttribute("href"));
++      if (href) {
++        el.setAttribute("href", href);
++        el.setAttribute("rel", "noopener noreferrer nofollow");
++      }
++    }
++    copyChildren(child, el);
++    to.appendChild(el);
++  });
++}
++
++export function sanitizeHtml(html: string): DocumentFragment {
++  const parsed = new DOMParser().parseFromString(html, "text/html");
++  const fragment = document.createDocumentFragment();
++  copyChildren(parsed.body, fragment);
++  return fragment;
++}

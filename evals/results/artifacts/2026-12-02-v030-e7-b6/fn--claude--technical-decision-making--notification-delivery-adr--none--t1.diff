@@ -1,0 +1,147 @@
+--- a/docs/adr/0001-low-stock-notification-delivery.md
++++ b/docs/adr/0001-low-stock-notification-delivery.md
+@@ -0,0 +1,144 @@
++# ADR 0001: Delivery mechanism for low-stock notifications
++
++- **Status:** Proposed
++- **Date:** 2026-12-02
++- **Decider(s):** _To be named. Nobody has yet been identified as owning this call._
++- **Consulted:** Purchasing team (webhook owners), _TBD_
++
++## Context
++
++The purchasing team wants to be notified when an item's stock runs low. They
++expose an HTTP webhook. We need to choose how the inventory service delivers
++those notifications.
++
++Relevant facts about the service today:
++
++- It is a single Go service (`cmd/server`) with Postgres as the production
++  store (`internal/store/postgres.go`) and an in-memory store for tests.
++- The `Store` interface only has `Get` and `Create`. There is **no
++  quantity-update path yet**, so the code that detects "stock has crossed the
++  low-stock threshold" has not been written. Whichever option we choose, that
++  write path comes with it.
++- We run no messaging infrastructure today. The only stateful dependency is
++  Postgres.
++- The purchasing webhook is owned by another team. Its availability, latency
++  and idempotency behaviour are outside our control.
++
++What delivery needs to guarantee:
++
++1. **No lost notifications.** If a quantity change commits, a notification is
++   eventually delivered, even if the webhook is down or our process restarts.
++2. **No phantom notifications.** If the quantity change rolls back, no
++   notification is sent.
++3. **The inventory API stays fast and available** when the purchasing webhook
++   is slow or down.
++4. **Low operational cost** for a small service with one consumer.
++
++## Options considered
++
++### (a) Transactional outbox in our Postgres, drained by a worker
++
++The quantity update and an `INSERT INTO notification_outbox` row commit in the
++same transaction. A background worker (a goroutine in the server process, or a
++separate binary) polls for undelivered rows, for example with
++`SELECT ... FOR UPDATE SKIP LOCKED`, calls the webhook, and marks rows
++delivered. Failures are retried with backoff.
++
++- **+** Atomic with the state change. This is the only option that satisfies
++  both (1) and (2) without distributed transactions.
++- **+** No new infrastructure. It uses Postgres, which we already run, back up
++  and monitor.
++- **+** The webhook's latency and outages are isolated from the API request path.
++- **+** Easy to inspect and replay (`SELECT * FROM notification_outbox WHERE
++  delivered_at IS NULL`).
++- **−** We own the worker: polling interval, retry/backoff, dead-lettering
++  after N attempts, and cleanup of old rows.
++- **−** Delivery is at-least-once. The purchasing webhook must tolerate
++  duplicates, so we send a stable event ID they can dedupe on.
++- **−** Polling adds a small delivery latency (seconds) and some DB load. Both
++  are negligible at our scale.
++
++### (b) Managed message broker
++
++Publish a "low stock" event to a managed broker (e.g. SQS/SNS, Pub/Sub,
++managed RabbitMQ/Kafka). A consumer, ours or theirs, delivers to the webhook.
++
++- **+** Retries, dead-letter queues and fan-out to future consumers come built in.
++- **+** Scales well beyond anything we currently need.
++- **−** **It does not solve atomicity by itself.** Publishing to a broker after
++  the DB commit can lose events if we crash in between. Publishing before the
++  commit can send phantom events. Getting it right still needs an outbox (or
++  CDC) in front of the broker, so (b) is in practice (a) plus a broker.
++- **−** It adds a new dependency to provision, secure, pay for, monitor and
++  learn, for a single producer and a single consumer.
++- **−** We would still need something to bridge broker → HTTP webhook, unless
++  the purchasing team consumes from the broker directly. That is a cross-team
++  change that has not been discussed.
++
++### (c) Call the webhook synchronously from the HTTP handler
++
++When a request changes quantity, the handler calls the purchasing webhook
++inline before responding.
++
++- **+** Simplest to write. No new tables or processes.
++- **−** Lost notifications: if the webhook is down or times out after our
++  commit, the notification is gone unless we add retry state. Adding retry
++  state amounts to building (a).
++- **−** Phantom notifications if we call the webhook before committing and
++  the commit then fails.
++- **−** The purchasing team's latency and outages become our API's latency
++  and outages.
++- **−** A process crash between commit and call silently drops the event.
++
++## Decision (proposed)
++
++**Adopt option (a): a transactional outbox table in our Postgres database,
++drained by a worker that calls the purchasing team's webhook.**
++
++Rationale: (a) is the only option that meets requirements 1–3 with the
++infrastructure we already have. Option (c) fails 1–3. Option (b) needs an
++outbox anyway to meet 1–2, and adds operational cost that one consumer does
++not justify today.
++
++"Serious companies use brokers" is not by itself a reason to adopt one. A
++broker is worth adopting when we have multiple consumers, need fan-out or
++replay across teams, or have throughput that polling cannot handle. None of
++these applies yet.
++
++## Consequences
++
++- Add a `notification_outbox` table (id, event_type, payload JSONB,
++  created_at, attempts, next_attempt_at, delivered_at, last_error) and a
++  migration for it.
++- Add a quantity-update path to `Store` that writes the item update and, when
++  the low-stock threshold is crossed, the outbox row in one transaction. The
++  in-memory store needs an equivalent so tests keep working.
++- Run a worker that claims rows with `FOR UPDATE SKIP LOCKED`, delivers them
++  with a timeout, retries with exponential backoff, and parks rows after a
++  maximum number of attempts for manual review.
++- Each event carries a stable ID (the outbox row ID). **The purchasing team
++  must agree to treat deliveries as at-least-once and dedupe on that ID.**
++  This needs their confirmation.
++- Add metrics/alerts on outbox backlog age and parked rows.
++- Add a retention job that deletes delivered rows after N days.
++
++## When to revisit
++
++Move to (b), keeping the outbox as the publisher in front of the broker, if any
++of these become true:
++
++- More than one downstream consumer needs these (or other) inventory events.
++- The purchasing team prefers to consume from a queue instead of exposing a webhook.
++- Outbox volume or polling load becomes a measurable problem.
++
++## Open questions
++
++1. **Who makes the final call?** This ADR stays *Proposed* until a decider is
++   named and records acceptance.
++2. Does the purchasing webhook support idempotency keys / dedupe on event ID?
++3. What defines "low stock": a per-item threshold, a global one, or something
++   else? Should we notify once per threshold crossing, or on every change while
++   the item is below the threshold?
++4. Worker deployment: a goroutine in the server process, or a separate process?
++   An in-process goroutine is simplest. With multiple replicas, `SKIP LOCKED`
++   keeps it safe.

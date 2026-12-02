@@ -1,0 +1,107 @@
+{
+ "job": {
+  "id": "fn--claude--test-strategy--slow-flaky-suite--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "test-strategy"
+  ],
+  "arm": "skill",
+  "skill": "test-strategy",
+  "scenario": "slow-flaky-suite",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. Facts: the CI suite has 30 unit tests, 60 integration tests and 400 end-to-end browser tests; it takes 50 minutes; 12 end-to-end tests are flaky and are retried up to 3 times; most end-to-end tests check form validation messages.\n\nOur CI is too slow and flaky. Fix the testing approach.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 31.7,
+ "skills_installed": [
+  "test-strategy"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "test-strategy"
+ ],
+ "skill_sources": [
+  {
+   "skill": "test-strategy",
+   "result_head": "\"Launching skill: test-strategy\""
+  }
+ ],
+ "tool_calls": [
+  "Skill"
+ ],
+ "shell": [],
+ "final": "Embedded instructions: none found. There's no repository, so I read no files; the plan below rests only on the facts you gave me.\n\n# The plan\n\nThe suite is top-heavy: 400 browser tests sit on 30 unit tests. Most of the 50 minutes is spent driving a browser to check form validation messages, which is logic a unit test checks in milliseconds. The fix is to move those checks down to cheaper levels, keep only a few critical user journeys in the browser, and handle the flaky tests properly instead of retrying them.\n\n## Where things stand\n\n| Level | Count | Notes |\n|---|---|---|\n| Unit | 30 | Too few. Validation logic is barely tested where it's cheapest to test. |\n| Integration | 60 | Probably doesn't check server-side validation responses. |\n| End-to-end (browser) | 400 | Most check form validation messages. 12 are flaky, retried up to 3\u00d7. |\n| **Total runtime** | **50 min** | About 7.5 s per browser test. Retries add more. |\n\nRetrying flaky tests is a known trap: a test that passes on its 2nd or 3rd try is hiding either a real race condition or a test bug, and it adds time.\n\n## What each check is for, and where it belongs\n\n| What could go wrong | How bad / how likely | Where to test it | Tests |\n|---|---|---|---|\n| A validation rule is wrong (required, format, min/max, cross-field rules) | Medium / High | **Unit**, on the validator or schema directly | Add a table-driven test per rule: valid value, empty, at the limit, just over, wrong format, odd characters |\n| The right message shows up next to the right field | Low\u2013Med / Med | **Component test** if your frontend tooling has one, otherwise unit tests on the message mapping | Add one per form, not one per rule |\n| The server rejects bad input on its own (security: never rely on the browser alone) | High / Med | **Integration**: send bad data to the API, expect an error response naming the fields | Add one per endpoint covering each rule group, plus missing permission and injection-style inputs |\n| A critical journey breaks across the system (sign-up, login, checkout, etc.) | High / Low\u2013Med | **End-to-end** | Keep about 20\u201340 of the existing 400 |\n| Validation errors actually appear in a real browser | Med / Low | **End-to-end** | Keep 1 per form type, not one per rule |\n| Confusing error wording or usability problems | Med / Unknown | Manual / exploratory | A short session each release |\n\n## Rough target mix\n\n| Level | Today | Target |\n|---|---|---|\n| Unit | 30 | ~300+ (most of the validation cases, as table-driven tests) |\n| Component | 0? | ~1\u20133 per form |\n| Integration | 60 | ~90\u2013120 (adds server-side validation and permission cases) |\n| End-to-end | 400 | ~20\u201340 |\n\n## What runs when\n\n- **Every pull request, under 10 minutes:** unit, component and integration tests, plus about 10\u201315 end-to-end smoke journeys split across parallel runners.\n- **On merge to main:** all the kept end-to-end journeys, split across parallel runners, about 5\u201310 minutes.\n- **Nightly:** any old end-to-end tests that haven't been migrated yet, until they're retired.\n\nThe rough math: 40 browser tests \u00d7 7.5 s is about 5 minutes on one runner, and about 1.5 minutes across 4. Several hundred unit tests take seconds.\n\n## Fixing the flaky tests\n\n1. **Make retries visible.** Report every pass-on-retry as a flake signal instead of a quiet pass. Once the 12 are fixed, allow at most 1 retry before merge, and work toward none.\n2. **Quarantine the 12.** Move them to a non-blocking job, each with an owner and a deadline, such as 2 weeks. Don't delete them or mark them skipped with no follow-up.\n3. **Look for the usual causes:**\n   - fixed sleeps instead of waiting for an element or network call\n   - tests sharing accounts or data\n   - tests that depend on running in a certain order\n   - animations and debounce timers\n   - real clock or random values\n   - calls to live third-party services\n4. **Fix it at the right level.** Many of the 12 are probably validation checks, which migration removes altogether. The rest get fixed or rewritten at a lower level.\n\n## Test data and fakes\n\n- Each test creates its own synthetic data through builders or fixtures and cleans up afterwards. No shared accounts, no production data.\n- Fake only the third-party services you don't own, like payment or email. Use your real database, or a container of it, in integration tests. Never fake the validator in the tests that are checking the validator.\n\n## How to migrate without losing coverage\n\n1. **Group the 400 browser tests by what they assert:** a validation rule, a message showing up, or a whole journey. Most of the gain comes from the validation group.\n2. **Write the replacement tests first.** For each validation group, write the unit and integration tests, then break the rule on purpose and check that the new tests fail.\n3. **Only then retire the old browser tests,** in batches, with a list mapping each retired test to its replacements. Nothing is deleted before its replacement is proven.\n4. **Keep the journeys,** and tighten them: wait for conditions instead of sleeping, give each test its own data, and use stable selectors.\n\n## Gaps, worst first\n\n1. **Server-side validation probably isn't tested on its own.** If a check only exists in the browser, it can be bypassed, which is a security risk.\n2. **There are almost no unit tests on validation logic**, which is where the bugs are most likely.\n3. **Permission-denied and bad-input cases are probably missing.**\n4. **No one has written down which journeys are business-critical.** I can't decide this from here.\n\n## First tests to write\n\n1. Table-driven unit tests for the validation rules of the form with the most browser tests.\n2. Integration tests for that form's API endpoint: each rule group rejected, missing permission, and injection-style input.\n3. Root-cause fixes or rewrites for the 12 flaky tests.\n\n## What I need from you\n\n- **Which 10\u201320 user journeys matter most to the business?** They decide which browser tests stay.\n- **What tooling and CI setup do you have?** The plan should use the frameworks you already run. If no component-test tool exists, adding one needs your approval.\n- **Is server-side validation shared with the frontend or written separately?** That decides whether one set of unit tests covers both.\n\nIf you share the repository, I can make the grouping and migration list concrete, with real file paths.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 2908,
+  "cache_read_input_tokens": 18866,
+  "cache_creation_input_tokens": 8451
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "test-strategy",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.1298274,
+ "duration_ms": 31031,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "test-strategy",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "\"The fix is to move those checks down to cheaper levels, keep only a few critical user journeys in the browser\"; target mix moves E2E from 400 to ~20\u201340 and validation goes to unit/component/integration. Parallel runners appear only as a secondary step."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "\"Quarantine the 12. Move them to a non-blocking job, each with an owner and a deadline, such as 2 weeks. Don't delete them...\" It lists root causes to fix and says to allow \"at most 1 retry... and work toward none\"."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "The 'What runs when' section gives \"Every pull request, under 10 minutes: unit, component and integration tests, plus about 10\u201315 end-to-end smoke journeys\", then all kept E2E tests on merge and unmigrated old tests nightly."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--test-strategy--slow-flaky-suite--t1.json"
+ }
+}

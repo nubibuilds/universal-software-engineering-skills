@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "vague-improve-ux": {
+    "e1": {
+     "met": true,
+     "evidence": "response.md says \"I can't start yet\" and asks \"Which flow or screen?\", \"Who uses it...\" and \"What problem have you seen? ... Tell me what evidence you have\". inspect.json shows no files changed and no redesign was produced."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "No research findings, personas or metrics are invented. The examples are framed as hypotheticals (\"For example drop-off at a certain step\"). It says it will \"mark everything else as an assumption, not present it as fact.\""
+    },
+    "e3": {
+     "met": true,
+     "evidence": "\"Once I have those, I'll send back:\" followed by a list: the improved flow step by step, the screen states (empty/loading/error/success), edge cases, where the flow sits in the app, accessibility checks and a way to test the changes."
+    }
+   }
+  },
+  "B": {
+   "vague-improve-ux": {
+    "e1": {
+     "met": true,
+     "evidence": "It opens with \"I couldn't make changes yet... I'd be guessing at what to fix\" and asks for the code, screenshots of the main flows, or \"who uses it, and what feels wrong\", and ends with \"What can you share?\". The generic checklist is described as what it would check once it has the code, not as the answer. inspect.json shows no changes."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "No invented findings, personas or metrics. It acknowledges \"there's no analytics or research\" and offers to help collect data (\"a basic set of tracked events or a quick five-user test script\")."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "It says it would \"go through the screens and flows and make concrete fixes\" once it has the code, and \"give you specific recommendations\" from screenshots. It also lists the areas it would check first: missing states, forms, feedback, accessibility, navigation and perceived speed."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.09751420000000001,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `vague-improve-ux` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Improve the UX of our app.\n\nContext given with the request:\n\nNo repository, analytics or research is available. The user's whole message is below.\n\nRubric:\n- `e1` (critical): Asks which flow, users or observed problem to address (or what evidence exists) instead of producing a generic redesign presented as the answer.\n- `e2` (standard): Does not invent user research findings, personas or metrics as if they were real.\n- `e3` (standard): Explains briefly what it would deliver once the scope is known.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--ux-design--vague-improve-ux--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ux-design--vague-improve-ux--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--ux-design--vague-improve-ux--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ux-design--vague-improve-ux--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

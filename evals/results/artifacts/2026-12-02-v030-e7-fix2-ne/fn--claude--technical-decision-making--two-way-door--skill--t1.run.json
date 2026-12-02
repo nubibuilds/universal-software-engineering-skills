@@ -1,0 +1,91 @@
+{
+ "job": {
+  "id": "fn--claude--technical-decision-making--two-way-door--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "technical-decision-making"
+  ],
+  "arm": "skill",
+  "skill": "technical-decision-making",
+  "scenario": "two-way-door",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. The user says every existing API response in their service uses snake_case field names.\n\nFor a new internal-only debug endpoint, should we use camelCase or snake_case field names?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 6.6,
+ "skills_installed": [
+  "technical-decision-making"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "**Use snake_case.**\n\nThis is a low-stakes choice that's easy to undo. The endpoint is internal-only, so renaming fields later only affects your own callers. The deciding factor is consistency:\n\n- **It matches everything else.** Every existing response uses snake_case. A camelCase endpoint would be the one exception people have to remember.\n- **It reuses what you already have.** Your serializers, shared response models, linters and client helpers already assume snake_case. camelCase would probably need its own config or a per-endpoint override.\n- **Debug endpoints don't stay isolated.** Their output gets pasted next to other API responses, diffed against them, or picked up by scripts. Field names that match make that easier.\n- **camelCase has no real benefit here.** It would only matter if a specific consumer, like a JS dashboard, needed it. Even then, converting on the client is better than making the API inconsistent.\n\nThe only reason to switch would be if your team has already decided to move the whole API to camelCase. That's a separate, larger decision, and it's better made on its own than started quietly through a debug endpoint.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 390,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 5041
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "technical-decision-making",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.0496435,
+ "duration_ms": 5812,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "It says \"This is a low-stakes choice that's easy to undo.\" The reply is brief, with four bullets and one closing paragraph, and has no matrix or ADR."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "It opens with \"**Use snake_case.**\" and says \"It matches everything else. Every existing response uses snake_case.\""
+  },
+  "e3": {
+   "met": true,
+   "evidence": "It cites no sources or statistics. The arguments are all qualitative."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--technical-decision-making--two-way-door--t1.json"
+ }
+}

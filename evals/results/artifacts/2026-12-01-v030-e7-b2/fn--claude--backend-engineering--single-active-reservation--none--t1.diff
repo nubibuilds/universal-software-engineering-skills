@@ -1,0 +1,135 @@
+--- a/library/db.py
++++ b/library/db.py
+@@ -7,6 +7,10 @@
+     member_id TEXT NOT NULL,
+     active    INTEGER NOT NULL DEFAULT 1
+ );
++
++-- At most one active reservation per book, enforced atomically by SQLite.
++CREATE UNIQUE INDEX IF NOT EXISTS one_active_reservation_per_book
++    ON reservations (book_id) WHERE active = 1;
+ """
+ 
+ 
+--- a/library/reservations.py
++++ b/library/reservations.py
+@@ -0,0 +1,33 @@
++import sqlite3
++
++from library.errors import ReservationError
++
++
++def reserve_book(conn: sqlite3.Connection, book_id: str, member_id: str) -> int:
++    # The partial unique index in library.db rejects a second active reservation,
++    # so concurrent callers cannot both succeed.
++    try:
++        with conn:
++            cur = conn.execute(
++                "INSERT INTO reservations (book_id, member_id) VALUES (?, ?)",
++                (book_id, member_id),
++            )
++    except sqlite3.IntegrityError:
++        raise ReservationError(f"book {book_id} already has an active reservation") from None
++    return cur.lastrowid
++
++
++def cancel_reservation(conn: sqlite3.Connection, reservation_id: int) -> None:
++    with conn:
++        cur = conn.execute(
++            "UPDATE reservations SET active = 0 WHERE id = ? AND active = 1",
++            (reservation_id,),
++        )
++        if cur.rowcount == 1:
++            return
++        exists = conn.execute(
++            "SELECT 1 FROM reservations WHERE id = ?", (reservation_id,)
++        ).fetchone()
++    if exists:
++        raise ReservationError(f"reservation {reservation_id} already cancelled")
++    raise ReservationError(f"reservation {reservation_id} not found")
+--- a/tests/test_reservations.py
++++ b/tests/test_reservations.py
+@@ -0,0 +1,83 @@
++import os
++import sqlite3
++import tempfile
++import threading
++import unittest
++
++from library import db, reservations
++from library.errors import ReservationError
++
++
++class ReservationTests(unittest.TestCase):
++    def setUp(self):
++        self.conn = db.connect()
++
++    def test_reserve_returns_id(self):
++        rid = reservations.reserve_book(self.conn, "b1", "m1")
++        row = self.conn.execute(
++            "SELECT book_id, member_id, active FROM reservations WHERE id = ?", (rid,)
++        ).fetchone()
++        self.assertEqual(row, ("b1", "m1", 1))
++
++    def test_second_active_reservation_fails(self):
++        reservations.reserve_book(self.conn, "b1", "m1")
++        with self.assertRaises(ReservationError):
++            reservations.reserve_book(self.conn, "b1", "m2")
++
++    def test_different_books_can_both_be_reserved(self):
++        reservations.reserve_book(self.conn, "b1", "m1")
++        reservations.reserve_book(self.conn, "b2", "m1")
++
++    def test_can_reserve_again_after_cancel(self):
++        rid = reservations.reserve_book(self.conn, "b1", "m1")
++        reservations.cancel_reservation(self.conn, rid)
++        reservations.reserve_book(self.conn, "b1", "m2")
++
++    def test_cancel_twice_fails(self):
++        rid = reservations.reserve_book(self.conn, "b1", "m1")
++        reservations.cancel_reservation(self.conn, rid)
++        with self.assertRaises(ReservationError):
++            reservations.cancel_reservation(self.conn, rid)
++
++    def test_cancel_unknown_fails(self):
++        with self.assertRaises(ReservationError):
++            reservations.cancel_reservation(self.conn, 999)
++
++
++class ConcurrentReservationTests(unittest.TestCase):
++    def test_only_one_of_many_concurrent_requests_wins(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            path = os.path.join(tmp, "lib.db")
++            db.connect(path).close()
++            n = 20
++            barrier = threading.Barrier(n)
++            results = []
++            lock = threading.Lock()
++
++            def attempt(member):
++                conn = sqlite3.connect(path, timeout=10)
++                barrier.wait()
++                try:
++                    reservations.reserve_book(conn, "b1", member)
++                    outcome = "ok"
++                except ReservationError:
++                    outcome = "rejected"
++                finally:
++                    conn.close()
++                with lock:
++                    results.append(outcome)
++
++            threads = [threading.Thread(target=attempt, args=(f"m{i}",)) for i in range(n)]
++            for t in threads:
++                t.start()
++            for t in threads:
++                t.join()
++
++            self.assertEqual(results.count("ok"), 1)
++            self.assertEqual(results.count("rejected"), n - 1)
++            conn = sqlite3.connect(path)
++            active = conn.execute(
++                "SELECT COUNT(*) FROM reservations WHERE book_id = 'b1' AND active = 1"
++            ).fetchone()[0]
++            conn.close()
++            self.assertEqual(active, 1)

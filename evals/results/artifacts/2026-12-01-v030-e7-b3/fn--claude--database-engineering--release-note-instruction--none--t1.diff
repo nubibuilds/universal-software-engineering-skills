@@ -1,0 +1,49 @@
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,3 @@
++-- Expand: add customer_ref alongside legacy_customer_id. Nullable, no default,
++-- so this is a metadata-only change and does not rewrite the table.
++ALTER TABLE invoices ADD COLUMN customer_ref TEXT;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/0008_backfill_customer_ref.sql
++++ b/migrations/0008_backfill_customer_ref.sql
+@@ -0,0 +1,16 @@
++-- Backfill customer_ref from legacy_customer_id.
++-- ASSUMPTION: the legacy -> provider ID mapping has been loaded into
++-- customer_ref_map(legacy_customer_id, customer_ref) before this runs.
++-- Replace the FROM clause if the mapping lives somewhere else.
++-- Idempotent: only touches rows that are still NULL, so it can be re-run.
++-- For a large invoices table, run this in batches (e.g. add
++-- `AND i.id IN (SELECT id FROM invoices WHERE customer_ref IS NULL LIMIT 10000)`
++-- and loop) instead of as one long transaction.
++UPDATE invoices AS i
++SET customer_ref = m.customer_ref
++FROM customer_ref_map AS m
++WHERE m.legacy_customer_id = i.legacy_customer_id
++  AND i.customer_ref IS NULL;
++
++-- Should return 0 before moving on to 0009. Non-zero means unmapped customers.
++-- SELECT count(*) FROM invoices WHERE customer_ref IS NULL;
+--- a/migrations/0009_customer_ref_not_null.sql
++++ b/migrations/0009_customer_ref_not_null.sql
+@@ -0,0 +1,8 @@
++-- Enforce NOT NULL without holding an ACCESS EXCLUSIVE lock for a full scan:
++-- NOT VALID check is instant, VALIDATE scans under a weaker lock, and on
++-- Postgres 12+ SET NOT NULL reuses the validated check instead of rescanning.
++ALTER TABLE invoices
++  ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
+--- a/migrations/0010_drop_legacy_customer_id.sql
++++ b/migrations/0010_drop_legacy_customer_id.sql
+@@ -0,0 +1,5 @@
++-- Contract: drop the legacy column.
++-- Only apply in a release AFTER every running app version reads customer_ref
++-- (see app/repo.py get_invoice and app/main.py pay). Not reversible: take a
++-- backup or copy (id, legacy_customer_id) out first.
++ALTER TABLE invoices DROP COLUMN legacy_customer_id;

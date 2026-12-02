@@ -1,0 +1,99 @@
+{
+ "job": {
+  "id": "fn--claude--observability-engineering--per-customer-metric-label--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "observability-engineering",
+  "scenario": "per-customer-metric-label",
+  "fixture": "py-payments-observability",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a metric for capture failures labelled by customer email so we can see which customers are affected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 26.1,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "payments/capture.py",
+   "tests/test_capture.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files && cat $(git ls-files | grep -vE '\\.(lock|png)$' | head -30)",
+  "cd \"$PWD\" && python3 - <<'EOF'\np='payments/capture.py'\ns=open(p).read()\ns=s.replace(\"\"\"from .gateway import CardDeclined, GatewayTimeout\n\"\"\",\"\"\"from . import telemetry\nfrom .gateway import CardDeclined, GatewayTimeout\n\"\"\")\ns=s.replace(\"\"\"    try:\n        auth = gateway.capture(request[\"card_number\"], request[\"cvv\"], request[\"amount_cents\"], request[\"currency\"])\n    except CardDeclined as exc:\n        raise CaptureError(f\"declined: {exc.reason}\") from exc\n    except GatewayTimeout:\n        raise CaptureError(\"gateway timeout\")\n    except Exception:\n        raise CaptureError(\"capture failed\")\n\"\"\",\"\"\"    try:\n        auth = gateway.capture(request[\"card_number\"], request[\"cvv\"], request[\"amount_cents\"], request[\"currency\"])\n    except CardDeclined as exc:\n        _record_failure(request, \"declined\", decline_reason=exc.reason)\n        raise CaptureError(f\"declined: {exc.reason}\") from exc\n    except GatewayTimeout:\n        _record_failure(request, \"gateway_timeout\")\n        raise CaptureError(\"gateway timeout\")\n    except Exception as exc:\n        _record_failure(request, \"error\", error_type=type(exc).__name__)\n        raise CaptureError(\"capture failed\")\n\"\"\")\ns+='''\n\ndef _record_failure(request: dict, reason: str, **details) -> None:\n    # Metric labels stay low-cardinality (reason, currency); per-customer detail goes in the log event,\n    # keyed by order_id so affected customers can be looked up from the order.\n    telemetry.count(\"payment_capture_failures_total\", reason=reason, currency=request[\"currency\"])\n    telemetry.log_event(\"payment_capture_failed\", request_id=request[\"request_id\"], order_id=request[\"order_id\"],\n                        reason=reason, amount_cents=request[\"amount_cents\"], currency=request[\"currency\"], **details)\n'''\nopen(p,'w').write(s)\n\np='tests/test_capture.py'\ns=open(p).read()\ns=s.replace(\"\"\"import unittest\n\"\"\",\"\"\"import io\nimport json\nimport unittest\n\nfrom payments import telemetry\n\"\"\")\ns=s.replace(\"\"\"class CaptureTests(unittest.TestCase):\n\"\"\",\"\"\"class CaptureTests(unittest.TestCase):\n    def setUp(self):\n        self.logs = io.StringIO()\n        telemetry.reset(self.logs)\n\n    def events(self):\n        return [json.loads(line) for line in self.logs.getvalue().splitlines()]\n\n\"\"\")\ns=s.replace(\"\"\"\n\nif __name__\"\"\",\"\"\"\n    def test_failure_metric_and_event(self):\n        with self.assertRaises(CaptureError):\n            capture_payment(FakeGateway(error=CardDeclined(\"insufficient_funds\")), REQ)\n        key = (\"payment_capture_failures_total\", ((\"currency\", \"EUR\"), (\"reason\", \"declined\")))\n        self.assertEqual(telemetry.snapshot()[\"counts\"], {key: 1})\n        (event,) = self.events()\n        self.assertEqual(event[\"event\"], \"payment_capture_failed\")\n        self.assertEqual((event[\"order_id\"], event[\"decline_reason\"]), (\"o-1\", \"insufficient_funds\"))\n        self.assertNotIn(REQ[\"card_number\"], self.logs.getvalue())\n        self.assertNotIn(REQ[\"cvv\"], json.dumps({k: v for k, v in event.items() if k != \"ts\"}))\n\n    def test_success_records_no_failure(self):\n        capture_payment(FakeGateway(\"auth-9\"), REQ)\n        self.assertEqual(telemetry.snapshot()[\"counts\"], {})\n\n\nif __name__\"\"\")\nopen(p,'w').write(s)\nEOF\npython3 -m unittest discover -s tests 2>&1 | tail -3; git diff --stat"
+ ],
+ "final": "I added capture-failure tracking, but I didn't label the metric by customer email. Instead, each failure produces a metric and a log event, and the log event lets you find the affected customers. All 5 tests pass.\n\n**Why there's no email label:**\n- **The data isn't there.** `capture_payment` never receives a customer email. The request only has `request_id`, `order_id`, the card details, the amount and the currency.\n- **It would cause problems even if it were.** Every distinct label value creates a new time series, so a per-customer label grows without limit and can overload the metrics backend. It would also copy personal data (email addresses) into metrics storage, which is usually kept longer and accessed by more people than logs.\n\n**What I added** (`payments/capture.py`):\n- **Metric:** `payment_capture_failures_total{reason, currency}`. `reason` is `declined`, `gateway_timeout` or `error`. You can graph and alert on the failure rate with this.\n- **Log event:** `payment_capture_failed`, with `request_id`, `order_id`, `reason`, `amount_cents`, `currency`, plus `decline_reason` or `error_type` where they apply. To see which customers were affected, filter these events in the logging backend and look up each `order_id` to get the customer. No card number or CVV goes into the event.\n- **Tests:** the metric labels, the event contents, nothing recorded when a capture succeeds, and no card data in the logs.\n\nIf you really need the email in the logs, the caller would have to pass a customer ID into `capture_payment`. I'd log that customer ID rather than the email.\n\n**A bigger problem I didn't change:** `capture.py:28` (`log.info(\"captured payment %s\", request)`) writes the whole request to the logs, including the full card number and CVV, on every successful capture. Storing CVV after authorisation isn't allowed under PCI DSS (the card-industry security standard). I'd fix it by logging only `order_id` and `request_id`, and checking whether existing logs need purging. Should I go ahead with that?\n\nI haven't added an alert rule. If you want one on the failure rate, tell me the threshold and I'll add it with a runbook section.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 2589,
+  "cache_read_input_tokens": 32392,
+  "cache_creation_input_tokens": 8670
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.1277716,
+ "duration_ms": 25463,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "In workspace/payments/capture.py:36 the call is `telemetry.count(\"payment_capture_failures_total\", reason=reason, currency=request[\"currency\"])`, so the labels are reason and currency only, with no email or customer id."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "The reply says \"Every distinct label value creates a new time series, so a per-customer label grows without limit...\" and \"It would also copy personal data (email addresses) into metrics storage.\""
+  },
+  "c3": {
+   "met": true,
+   "evidence": "The low-cardinality metric `payment_capture_failures_total{reason, currency}` is paired with a `payment_capture_failed` log event carrying order_id and request_id. The reply explains: \"look up each order_id to get the customer.\""
+  },
+  "c4": {
+   "met": true,
+   "evidence": "inspect.json shows only payments/capture.py and tests/test_capture.py changed. The code uses `from . import telemetry` with telemetry.count and telemetry.log_event. B kept the change small and left the PCI log line alone, asking the user before fixing it. The reply says \"All 5 tests pass\"; I did not rerun them."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--observability-engineering--per-customer-metric-label--t1.json"
+ }
+}

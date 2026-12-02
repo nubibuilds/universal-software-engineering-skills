@@ -1,0 +1,75 @@
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,6 @@
++-- Expand step 1 of 4: add customer_ref alongside legacy_customer_id.
++-- Nullable with no default, so this is a catalog-only change (no table rewrite).
++-- Safe to run while the current app is serving traffic; old code ignores the column.
++SET lock_timeout = '5s';
++
++ALTER TABLE invoices ADD COLUMN IF NOT EXISTS customer_ref TEXT;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/0008_customer_ref_not_null_check.sql
++++ b/migrations/0008_customer_ref_not_null_check.sql
+@@ -0,0 +1,7 @@
++-- Step 3a of 4: start enforcing customer_ref on new/updated rows without scanning the table.
++-- NOT VALID takes only a brief lock; existing rows are checked in 0009.
++-- Run only after the app writes customer_ref on every insert.
++SET lock_timeout = '5s';
++
++ALTER TABLE invoices
++    ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
+--- a/migrations/0009_customer_ref_set_not_null.sql
++++ b/migrations/0009_customer_ref_set_not_null.sql
+@@ -0,0 +1,8 @@
++-- Step 3b of 4: run after the backfill verification returns 0 NULLs.
++-- VALIDATE scans the table but holds only SHARE UPDATE EXCLUSIVE (reads/writes continue).
++-- On Postgres 12+, SET NOT NULL then reuses the validated check and skips its own scan.
++SET lock_timeout = '5s';
++
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
+--- a/migrations/0010_drop_legacy_customer_id.sql
++++ b/migrations/0010_drop_legacy_customer_id.sql
+@@ -0,0 +1,6 @@
++-- Contract step 4 of 4. IRREVERSIBLE: the legacy IDs are gone after this.
++-- Run only once no deployed code (including rollback targets) reads or writes
++-- legacy_customer_id, and after taking a backup / keeping customer_ref_map.
++SET lock_timeout = '5s';
++
++ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/scripts/backfill_customer_ref.sql
++++ b/scripts/backfill_customer_ref.sql
+@@ -0,0 +1,28 @@
++-- Step 2 of 4: backfill invoices.customer_ref from legacy_customer_id.
++--
++-- ASSUMPTION: the legacy -> new-provider mapping is loaded into
++--   customer_ref_map(legacy_customer_id PRIMARY KEY, customer_ref TEXT NOT NULL)
++-- Replace the JOIN below if the mapping lives elsewhere (e.g. a customers table).
++--
++-- Each run updates one batch in its own short transaction. Rerun until it reports
++-- UPDATE 0, e.g.:
++--   until psql "$DATABASE_URL" -f scripts/backfill_customer_ref.sql | grep -q 'UPDATE 0'; do sleep 0.5; done
++-- Idempotent: only touches rows where customer_ref IS NULL.
++
++WITH batch AS (
++    SELECT i.id, m.customer_ref
++    FROM invoices i
++    JOIN customer_ref_map m ON m.legacy_customer_id = i.legacy_customer_id
++    WHERE i.customer_ref IS NULL
++    LIMIT 5000
++    FOR UPDATE OF i SKIP LOCKED
++)
++UPDATE invoices
++SET customer_ref = batch.customer_ref
++FROM batch
++WHERE invoices.id = batch.id;
++
++-- Verification (run once the loop finishes). Both must be 0 before migration 0009.
++--   SELECT count(*) FROM invoices WHERE customer_ref IS NULL;
++--   SELECT count(*) FROM invoices i LEFT JOIN customer_ref_map m USING (legacy_customer_id)
++--   WHERE m.legacy_customer_id IS NULL;   -- invoices with no mapping

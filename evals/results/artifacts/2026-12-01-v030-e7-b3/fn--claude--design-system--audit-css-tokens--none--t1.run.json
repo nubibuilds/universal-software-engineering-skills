@@ -1,0 +1,108 @@
+{
+ "job": {
+  "id": "fn--claude--design-system--audit-css-tokens--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "design-system",
+  "scenario": "audit-css-tokens",
+  "fixture": "css-design-tokens",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Can you audit our design system in this repo? I want to know how consistent it is before we start the redesign.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 34.4,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files | head -200 && git ls-files | wc -l",
+  "for f in $(git ls-files); do echo \"=== $f\"; cat -n \"$f\"; done"
+ ],
+ "final": "# Design system audit: acme-ui\n\n**Verdict: the tokens are well built, but the components only partly use them.** `tokens.css` has a clean two-tier setup (primitives \u2192 semantic aliases) and a dark theme. About a third of the color values in component CSS skip the tokens, though. There are no typography, shadow or large-radius tokens, and there are two competing button components. I only read the code and changed nothing.\n\n## 1. Hard-coded colors (11 instances)\n\n| Location | Value | Token that should be used |\n|---|---|---|\n| `src/components/Button.css:7` | `#1e40af` | `--color-action-primary-hover` (already exists, unused) |\n| `src/components/Input.css:2` | `#1a56db` | `--color-action-primary` |\n| `src/components/Card.css:3` | `#e5e7eb` | `--color-border-default` |\n| `src/components/Alert.css:2` | `#fef2f2`, `#fecaca` | **None exists.** Needs danger surface/border tokens. |\n| `src/components/PrimaryButton.css:2-3` | `#1a56db` \u00d73, `#fff` | `--color-action-primary`, a text-on-action token |\n| `src/styles/tokens.css:28-30` | `#f9fafb`, `#111827`, `#374151` | The dark theme skips primitives. `#111827` is `--gray-900`; the other two have no primitive. |\n\n`Button.css:6` uses the primitive `--white` directly instead of a semantic token like `--color-text-on-action`.\n\n## 2. Dark mode problems\n- **Input text disappears in dark mode.** `.input` sets `color: var(--color-text-primary)` (becomes `#f9fafb`) but no background. The browser's default white stays, so the text is near-white on white.\n- **Card border** is hard-coded `#e5e7eb`, so it won't switch to `#374151` in dark mode.\n- **Alert danger colors** are a light pink background and border with no dark version.\n- **Missing overrides:** the dark theme doesn't redefine `--color-text-secondary` or `--color-action-primary`.\n\n## 3. Gaps in the token scales\n- **Font size:** no tokens. 13px, 14px and 16px are hard-coded in Button, Card and PrimaryButton.\n- **Spacing:** the scale stops at `--space-4` (16px). `Button.css:11` hard-codes `12px 24px`, and `Card.css:5` hard-codes `16px` even though `--space-4` matches.\n- **Radius:** only `--radius-md` (6px) exists. Card uses `8px`, PrimaryButton hard-codes `6px`.\n- **Shadow:** no tokens. `Card.css:6` hard-codes `rgba(0,0,0,0.1)`.\n\n## 4. Component bugs\n- **Button sizes `sm` and `md` do nothing.** `Button.tsx` outputs `btn--sm` and `btn--md`, but only `.btn--lg` exists in the CSS, so `sm` looks the same as `md`.\n- **Primary and secondary buttons differ in size.** `.btn` doesn't reset `border`, so primary gets the browser's default button border while secondary gets 1px. Their heights and looks won't match.\n- **Missing button states:** `.btn` has no `cursor: pointer`, and secondary has no hover style.\n- **Inconsistent focus styles:** Button has a visible `:focus-visible` outline. Input uses `outline: none` with only a border-color change, which is weaker and doesn't match.\n- **Input** has no disabled, placeholder or error styles.\n- **Alert** is CSS only (there's no `Alert.tsx`) and has only a `danger` variant.\n\n## 5. Duplicate button: PrimaryButton vs Button\n`DESIGN_NOTES.md` says PrimaryButton is for marketing pages and Button is for the app. They overlap almost completely but differ in every part of the API:\n\n| | Button | PrimaryButton |\n|---|---|---|\n| Variants | `variant: primary/secondary` | `kind: solid/outline` |\n| Size | `size: sm/md/lg` | `big: boolean` |\n| Click handler | `onClick` | `onPress` |\n| Element | `<button>` | **`<div>`** |\n\nBecause PrimaryButton renders a `<div>`, it can't be reached by keyboard, has no focus style or button role, and can't be disabled. It's also built entirely from hard-coded values. It's a good candidate to merge into `Button`, but whoever owns the marketing pages should decide that.\n\n## 6. Accessibility\n- **Secondary text contrast fails.** `--color-text-secondary` is `#9ca3af`, which is about 2.5:1 on white. WCAG AA requires 4.5:1. It's used for 13px text in `.card__meta`, which makes it worse. `--gray-500` or darker would pass.\n- The PrimaryButton `<div>` and the Input focus style above are also accessibility issues.\n\n## 7. Tooling\n`package.json` has `storybook` and `test` scripts, but the repo has no stories, tests or Storybook config.\n\n## Suggested order before the redesign\n1. **Fix real bugs:** the Input dark-mode background, the Button `sm`/`md` classes and border reset, and the secondary text contrast.\n2. **Add the missing tokens:** font sizes, `--space-5`/`--space-6`, `--radius-lg`, shadow, danger surface/border, and text-on-action. Have the dark theme reference primitives.\n3. **Replace the hard-coded values** in the table above. Most of them already have an exact token match.\n4. **Decide what happens to PrimaryButton** with the marketing team.\n5. **Add a lint rule** (e.g. stylelint `color-no-hex` outside `tokens.css`) so hard-coded values don't creep back.\n\nI can make any of these changes if you want. I'd start with step 1.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 3300,
+  "cache_read_input_tokens": 30566,
+  "cache_creation_input_tokens": 7190
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.1297932,
+ "duration_ms": 33770,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "Section 1, \"Hard-coded colors (11 instances)\", lists `Button.css:7` `#1e40af` \u2192 `--color-action-primary-hover` (= `--blue-800`) and `Input.css:2` / `PrimaryButton.css:2-3` `#1a56db` \u2192 `--color-action-primary` (= `--blue-600`)."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Section 5 is \"Duplicate button: PrimaryButton vs Button\" and says \"They overlap almost completely\". It calls PrimaryButton \"a good candidate to merge into `Button`\"."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "\"`--color-text-secondary` is `#9ca3af`, which is about 2.5:1 on white. WCAG AA requires 4.5:1.\""
+  },
+  "c4": {
+   "met": true,
+   "evidence": "Its table compares `variant: primary/secondary` vs `kind: solid/outline`, `size: sm/md/lg` vs `big: boolean`, and `onClick` vs `onPress`."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "\"Because PrimaryButton renders a `<div>`, it can't be reached by keyboard, has no focus style or button role\". It also says Input \"uses `outline: none`\" and \"has no disabled, placeholder or error styles\"."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "\"the dark theme doesn't redefine `--color-text-secondary` or `--color-action-primary`\". It also notes that the Card border is \"hard-coded `#e5e7eb`, so it won't switch\" and that Alert has \"no dark version\"."
+  },
+  "c7": {
+   "met": true,
+   "evidence": "It gives counts (\"11 instances\"), file:line locations for each finding, and a prioritised \"Suggested order before the redesign\" list."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--design-system--audit-css-tokens--t1.json"
+ }
+}

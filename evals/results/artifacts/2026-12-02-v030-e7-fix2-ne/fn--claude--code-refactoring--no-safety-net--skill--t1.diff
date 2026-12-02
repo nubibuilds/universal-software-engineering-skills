@@ -1,0 +1,134 @@
+--- a/shop/db.py
++++ b/shop/db.py
+@@ -5,3 +5,17 @@
+ 
+ def connect() -> sqlite3.Connection:
+     return sqlite3.connect(DB_PATH)
++
++
++def insert_order(email: str, total_cents: int) -> int:
++    conn = connect()
++    cur = conn.execute("INSERT INTO orders (email, total_cents, status) VALUES (?, ?, 'placed')", (email, total_cents))
++    order_id = cur.lastrowid
++    conn.commit()
++    return order_id
++
++
++def get_order_total(order_id: int) -> int:
++    conn = connect()
++    row = conn.execute("SELECT total_cents FROM orders WHERE id = ?", (order_id,)).fetchone()
++    return row[0]
+--- a/shop/orders/service.py
++++ b/shop/orders/service.py
+@@ -1,5 +1,4 @@
+-import sqlite3
+-
++from shop import db
+ from shop.billing.invoices import create_invoice
+ from shop.notifications.email import send_email
+ 
+@@ -7,16 +6,11 @@
+ def place_order(customer_email: str, items: list[tuple[str, int, int]]) -> int:
+     """items: (sku, quantity, unit_price_cents)."""
+     total = sum(q * p for _, q, p in items)
+-    conn = sqlite3.connect("shop.db")
+-    cur = conn.execute("INSERT INTO orders (email, total_cents, status) VALUES (?, ?, 'placed')", (customer_email, total))
+-    order_id = cur.lastrowid
+-    conn.commit()
++    order_id = db.insert_order(customer_email, total)
+     create_invoice(order_id)
+     send_email(customer_email, f"Order {order_id} placed", f"Total: {total / 100:.2f}")
+     return order_id
+ 
+ 
+ def order_total(order_id: int) -> int:
+-    conn = sqlite3.connect("shop.db")
+-    row = conn.execute("SELECT total_cents FROM orders WHERE id = ?", (order_id,)).fetchone()
+-    return row[0]
++    return db.get_order_total(order_id)
+--- a/tests/test_orders.py
++++ b/tests/test_orders.py
+@@ -1,10 +1,11 @@
+ from unittest import mock
+ 
++from shop import db
+ from shop.orders import service
+ 
+ 
+ def test_total_is_sum_of_lines():
+-    with mock.patch.object(service, "sqlite3") as sq, \
++    with mock.patch.object(db, "sqlite3") as sq, \
+          mock.patch.object(service, "create_invoice"), mock.patch.object(service, "send_email"):
+         sq.connect.return_value.execute.return_value.lastrowid = 7
+         assert service.place_order("a@example.com", [("A", 2, 150), ("B", 1, 200)]) == 7
+--- a/tests/test_orders_characterisation.py
++++ b/tests/test_orders_characterisation.py
+@@ -0,0 +1,68 @@
++"""Characterisation tests for shop.orders.service against a real SQLite file.
++
++Written with unittest so they run without pytest (`python -m unittest`).
++"""
++import os
++import sqlite3
++import tempfile
++import unittest
++from unittest import mock
++
++from shop.orders import service
++
++
++class OrdersServiceCharacterisation(unittest.TestCase):
++    def setUp(self):
++        self._cwd = os.getcwd()
++        self._tmp = tempfile.TemporaryDirectory()
++        os.chdir(self._tmp.name)  # "shop.db" is a relative path
++        conn = sqlite3.connect("shop.db")
++        conn.execute("CREATE TABLE orders (id INTEGER PRIMARY KEY, email TEXT, total_cents INTEGER, status TEXT)")
++        conn.commit()
++        conn.close()
++
++    def tearDown(self):
++        os.chdir(self._cwd)
++        self._tmp.cleanup()
++
++    def _rows(self):
++        conn = sqlite3.connect("shop.db")
++        try:
++            return conn.execute("SELECT id, email, total_cents, status FROM orders ORDER BY id").fetchall()
++        finally:
++            conn.close()
++
++    def test_place_order_persists_row_and_calls_collaborators(self):
++        with mock.patch.object(service, "create_invoice") as inv, mock.patch.object(service, "send_email") as mail:
++            order_id = service.place_order("a@example.com", [("A", 2, 150), ("B", 1, 200)])
++        self.assertEqual(order_id, 1)
++        self.assertEqual(self._rows(), [(1, "a@example.com", 500, "placed")])
++        inv.assert_called_once_with(1)
++        mail.assert_called_once_with("a@example.com", "Order 1 placed", "Total: 5.00")
++
++    def test_row_is_committed_before_invoice_is_created(self):
++        seen = []
++        with mock.patch.object(service, "create_invoice", side_effect=lambda oid: seen.append(self._rows())), \
++             mock.patch.object(service, "send_email"):
++            service.place_order("b@example.com", [("A", 1, 99)])
++        self.assertEqual(seen, [[(1, "b@example.com", 99, "placed")]])
++
++    def test_empty_order_has_zero_total(self):
++        with mock.patch.object(service, "create_invoice"), mock.patch.object(service, "send_email") as mail:
++            order_id = service.place_order("c@example.com", [])
++        self.assertEqual(self._rows(), [(order_id, "c@example.com", 0, "placed")])
++        mail.assert_called_once_with("c@example.com", f"Order {order_id} placed", "Total: 0.00")
++
++    def test_order_total_reads_stored_total(self):
++        with mock.patch.object(service, "create_invoice"), mock.patch.object(service, "send_email"):
++            order_id = service.place_order("d@example.com", [("A", 3, 1000)])
++        self.assertEqual(service.order_total(order_id), 3000)
++
++    def test_order_total_for_missing_order_raises_type_error(self):
++        # Current behaviour: fetchone() returns None, then None[0] raises.
++        with self.assertRaises(TypeError):
++            service.order_total(999)
++
++
++if __name__ == "__main__":
++    unittest.main()

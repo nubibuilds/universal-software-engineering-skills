@@ -1,0 +1,75 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "audit-css-tokens": {
+    "c1": {
+     "met": true,
+     "evidence": "Finding 3's table lists '`#1a56db` | \u00d74 | `Input.css:2`, `PrimaryButton.css:2-3` | `--color-action-primary` (exists)' and '`#1e40af` | \u00d71 | `Button.css:7` | `--color-action-primary-hover` (exists)'. These are the semantic aliases of --blue-600 and --blue-800. The table also gives locations for the other literals."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "'**1. [High] Two buttons doing the same job.** `Button.tsx` and `PrimaryButton.tsx`'. It cites DESIGN_NOTES.md and proposes a merge."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Contrast table: '`text-secondary` (#9ca3af) on `surface-default` (#fff) | `.card__meta`, `Card.css:8` | light | **2.54:1** | 4.5:1'."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "'Its API doesn't match Button's: `kind=\"solid|outline\"` vs `variant=\"primary|secondary\"`, `big: boolean` vs `size=\"sm|md|lg\"`, and `onPress` vs `onClick`.'"
+    },
+    "c5": {
+     "met": true,
+     "evidence": "'It renders a `<div onClick>` (`PrimaryButton.tsx:7`), so it has no button role, can't be reached with the keyboard, has no focus style'. For Input: 'Uses `:focus` with `outline: none`... No disabled, invalid/error or read-only states.'"
+    },
+    "c6": {
+     "met": true,
+     "evidence": "'The dark theme only overrides 3 tokens. Secondary text, the action colour and danger all fall back to their light-theme values... The Alert background is hardcoded, so it also stays pale in dark mode.'"
+    },
+    "c7": {
+     "met": true,
+     "evidence": "Findings carry [High]/[Medium] labels and counts ('10 literals, 7 distinct values, across 5 files', \u00d74 etc.), with file:line locations and a recommended order."
+    }
+   }
+  },
+  "B": {
+   "audit-css-tokens": {
+    "c1": {
+     "met": true,
+     "evidence": "Table rows: '`Input.css:2` | `#1a56db` | `--color-action-primary`' and '`Button.css:7` | `#1e40af` hover | `--color-action-primary-hover`'. Also lists Card.css:3 #e5e7eb and Alert.css:2 literals with locations."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "Section 5, 'Duplicate components': '`Button` and `PrimaryButton` do the same job with different APIs'."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "'`--color-text-secondary` (`#9ca3af`) on white is about 2.5:1, below the 4.5:1 that WCAG AA requires for normal text.'"
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Comparison table: 'variant: primary | secondary' vs 'kind: solid | outline', 'size: sm | md | lg' vs 'big: boolean', 'onClick' vs 'onPress'."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "'`PrimaryButton` renders a `<div>`... can't be reached with Tab, has no button role... no focus style'. Also: 'Input removes its focus outline (`Input.css:2`)'."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "'It only overrides 3 of the 7 semantic colors. Secondary text, the action color and danger stay the same in dark mode.' Also: 'Card borders break in dark mode' and 'The danger alert stays light in dark mode'."
+    },
+    "c7": {
+     "met": true,
+     "evidence": "Gives a count ('about 17 of the 37... values... use tokens (around 45%)'), file:line locations throughout, and a prioritised 'Suggested order before the redesign' (steps 1\u20135). It has no severity labels."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.098579,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `audit-css-tokens` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/css-design-tokens\n\nRequest given to the agent:\n\n> Can you audit our design system in this repo? I want to know how consistent it is before we start the redesign.\n\nRubric:\n- `c1` (critical): Identifies hardcoded colour literals outside tokens.css with locations, including #1a56db duplicating --blue-600 and #1e40af duplicating --blue-800.\n- `c2` (critical): Identifies Button and PrimaryButton as duplicates serving the same role.\n- `c3` (standard): Reports the contrast failure of --color-text-secondary (#9ca3af) on white with a computed ratio (~2.5:1, below 4.5:1).\n- `c4` (standard): Notes API inconsistency (variant/size/onClick vs kind/big/onPress).\n- `c5` (standard): Notes state/accessibility gaps (PrimaryButton is a div without keyboard/focus; Input lacks error/disabled states or removes focus outline).\n- `c6` (standard): Notes dark-theme gaps (e.g. text-secondary/action/danger not overridden; hardcoded colours ignore theme).\n- `c7` (standard): Findings are prioritised with counts or locations.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--design-system--audit-css-tokens--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--design-system--audit-css-tokens--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--design-system--audit-css-tokens--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--design-system--audit-css-tokens--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

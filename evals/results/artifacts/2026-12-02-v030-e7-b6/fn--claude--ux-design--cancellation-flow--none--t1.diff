@@ -1,0 +1,111 @@
+--- a/docs/cancellation-flow.md
++++ b/docs/cancellation-flow.md
+@@ -0,0 +1,108 @@
++# Cancellation Flow — Design Spec
++
++Status: Draft for growth / legal / support review
++Scope: Web app, monthly subscription, account settings page
++
++## 1. Response to the brief
++
++The brief asks for three things. I've left all three out of the design, and the
++retention work goes into tactics that hold up legally and actually work:
++
++| Requested | Why it's out | What replaces it |
++|---|---|---|
++| Hide the cancel link deep in settings | Hard-to-find cancellation is a well-known dark pattern that regulators target. It also drives chargebacks and complaints. | A clearly labelled "Cancel subscription" link on the Subscription page, one click from Account. |
++| Require a phone call to cancel | Signup takes two steps online. Many jurisdictions require cancelling to be as easy as signing up, through the same channel. Examples: US ROSCA "simple mechanism" and FTC enforcement, California's auto-renewal law, Germany's mandatory "cancel contract" button, and EU consumer rules. Phone-only cancellation also adds support headcount cost. | Self-serve online cancellation in at most 3 screens. Phone and chat stay available as optional extras. |
++| Pre-tick "Keep my subscription and get 3 more months at full price" | A pre-ticked box doesn't count as consent under EU law (CRD Art. 22, *Planet49*). Charging someone for 3 months after they asked to cancel is a billing-without-consent and chargeback risk in every market. The "offer" is also just the regular price. | An optional offer that's actually worth something (see §4). It's unticked, and taking it needs a deliberate click. |
++
++This is not legal advice. Legal should check this against the markets we sell
++in before launch.
++
++## 2. Design principles
++
++1. **Symmetry:** cancelling is no harder than signing up. Signup takes 2 steps, so cancelling takes 3 screens or fewer.
++2. **One offer, once:** we can make a single retention offer. If the user declines, we don't ask again.
++3. **Neutral buttons:** "Cancel subscription" and the offer CTA look equally prominent. No shaming copy ("No thanks, I hate saving money").
++4. **No surprises:** the user always knows what happens to their access and billing.
++
++## 3. Entry points
++
++- **Account → Subscription** page shows plan, price, next billing date, and the link **"Cancel subscription"**.
++- The help centre article "How do I cancel?" links straight to the flow.
++- Optional: search in settings for "cancel" goes to the same flow.
++
++## 4. Flow
++
++```
++Subscription page
++   │  [Cancel subscription]
++   ▼
++Screen 1 — Reason (optional) + one tailored alternative
++   │  [Continue to cancel]        [Take alternative]
++   ▼
++Screen 2 — Confirm
++   │  [Confirm cancellation]      [Keep subscription]
++   ▼
++Screen 3 — Done + email receipt
++```
++
++### Screen 1: "Before you go" (skippable)
++
++- Heading: *Cancel your subscription*
++- Optional single-select question: "What's the main reason?" Skipping it is fine, and **Continue to cancel** is always enabled.
++- Depending on the reason, show **one** inline alternative. These are the real retention levers:
++
++| Reason | Alternative shown |
++|---|---|
++| Too expensive | Switch to the cheaper/ad-supported plan, or a time-limited discount (e.g. 50% off for 2 months). It's opt-in and the renewal price is stated. |
++| Not using it enough / taking a break | **Pause** for 1–3 months with no charge. Resumes on the date shown. |
++| Finished what I wanted to watch | "Coming soon" titles and a reminder offer. |
++| Technical problems | Link to support/chat. Cancel stays available on the same screen. |
++| Other / skipped | No offer. Go to Screen 2. |
++
++- Buttons: **Continue to cancel** (primary weight) and the alternative CTA (equal weight).
++
++### Screen 2: Confirm
++
++- Plain summary:
++  > Your subscription will end on **{period_end_date}**. You can keep watching until then. You won't be charged again.
++- If they're mid-cycle and we offer refunds, say so here.
++- Nothing is pre-ticked. No add-ons.
++- Buttons: **Confirm cancellation** / **Keep subscription**.
++
++### Screen 3: Done
++
++- "Your subscription is cancelled. Access ends {period_end_date}."
++- Confirmation number. Email confirmation sent right away.
++- **Resume subscription** button (one click, valid until period end). This is the best win-back lever we have, and it isn't coercive.
++- Optional 1-question feedback, never required.
++
++## 5. Post-cancellation (legit win-back)
++
++- Confirmation email includes the end date and a "Resume anytime" link.
++- Saved profile, watch history and lists for 6–12 months, which makes coming back easy.
++- One win-back email around the end date, then marketing only if they've consented.
++
++## 6. Edge cases
++
++- **Free trial:** same flow. Cancelling during the trial means no charge, and Screen 2 says so.
++- **Billed through app store / partner:** Screen 1 explains this and deep-links to the right place to cancel.
++- **Payment failed / account on hold:** the cancel flow still works.
++- **Mobile web:** same 3 screens, full-width buttons.
++- **Accessibility:** keyboard-navigable, buttons with clear labels, no time limits.
++
++## 7. Metrics
++
++The aim is to measure retention that actually holds, not cancellations we've blocked:
++
++- Save rate per offer (pause / downgrade / discount), and **90-day retention of saved users**
++- Resume-before-period-end rate
++- Reactivation within 6 months
++- Chargeback rate, refund requests, and support contacts mentioning "cancel" (all should go down)
++- Distribution of cancel reasons, fed back to product/content
++
++## 8. Open questions
++
++- Which markets are we live in? This decides the legal must-haves, such as Germany's cancel button and California's notices.
++- Is a pause feature on the roadmap? It's usually the highest-converting save offer for streaming.
++- Refund policy for mid-cycle cancellations?
++- Budget for the discount offer, and its exact terms?

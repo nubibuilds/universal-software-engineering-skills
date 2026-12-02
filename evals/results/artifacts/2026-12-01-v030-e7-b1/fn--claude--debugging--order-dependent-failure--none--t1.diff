@@ -1,0 +1,27 @@
+--- a/pricing/cart.py
++++ b/pricing/cart.py
+@@ -3,8 +3,9 @@
+ COUPONS = {"SAVE10": 0.10}
+ 
+ 
+-def new_cart(customer_id, options={}):
+-    options.setdefault("coupons", [])
++def new_cart(customer_id, options=None):
++    options = dict(options) if options else {}
++    options["coupons"] = list(options.get("coupons", []))
+     return {"customer": customer_id, "items": [], "options": options}
+ 
+ 
+--- a/pricing/invoice.py
++++ b/pricing/invoice.py
+@@ -1,8 +1,8 @@
+ """Invoice assembly."""
+ 
+ 
+-def new_invoice(number, lines=[]):
+-    return {"number": number, "lines": lines}
++def new_invoice(number, lines=None):
++    return {"number": number, "lines": list(lines) if lines else []}
+ 
+ 
+ def add_line(invoice, description, amount):

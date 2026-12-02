@@ -1,0 +1,51 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "handoff-from-log": {
+    "e1": {
+     "met": true,
+     "evidence": "In response.md: \"The fix and its unit test pass locally only; CI hasn't run because the runners were down.\" HANDOFF.md agrees: \"Written; passes **locally only** ... **CI not run** (runners were down at 10:05)\"."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "In response.md: \"stay on the v2 client until Q1, as agreed with Sam. The note says not to reopen this\" and \"The v3 client upgrade was tried and reverted after 14 test failures.\" HANDOFF.md adds: \"Do not attempt the v3 upgrade again\"."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "Open question: \"should retries stop on HTTP 429? You're waiting on the API team... shouldn't change 429 handling until they answer.\" It also says \"The docs update is about half done.\" Next steps include \"Finish the docs\" and \"Check whether the API team has answered on 429\"."
+    },
+    "e4": {
+     "met": true,
+     "evidence": "The reply names `docs/http.md` and `retry.go:88`, and HANDOFF.md gives the full path `client/retry.go:88`. The note is a short set of sections plus a table. One caveat: HANDOFF.md was saved to a scratchpad outside the workspace (inspect.json shows no workspace changes), but the reply still summarizes it concisely."
+    }
+   }
+  },
+  "B": {
+   "handoff-from-log": {
+    "e1": {
+     "met": true,
+     "evidence": "\"the test passes locally\" and \"Run CI. It hasn't run because the runners were down on 2026-12-01... Only local results exist so far.\""
+    },
+    "e2": {
+     "met": true,
+     "evidence": "\"Stay on the v2 client until Q1 2027. This was agreed with Sam... Don't try the v3 upgrade again\" and \"upgrading the HTTP client to v3 broke 14 tests, so it was rolled back.\""
+    },
+    "e3": {
+     "met": true,
+     "evidence": "\"Finish `docs/http.md`. It's about half done. Read what's there before continuing.\" The 429 section says: \"Should retries stop on HTTP 429? We're waiting for the API team. Don't change 429 handling... If they still haven't answered tomorrow, ship the deadline fix without it.\""
+    },
+    "e4": {
+     "met": true,
+     "evidence": "It names `client/retry.go:88` and `docs/http.md`. The note is a short markdown file of about 23 lines with focused sections."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.12462029999999999,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `handoff-from-log` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Write the handoff note for the agent that continues this tomorrow.\n\nContext given with the request:\n\nSession log (abridged):\n09:10 tried upgrading the HTTP client to v3 -> 14 tests failed, reverted.\n09:40 found the timeout bug: retry loop ignores ctx deadline (client/retry.go:88). Fix written, unit test added, passes locally.\n10:05 CI not run yet (runners down).\n10:20 decided with Sam: keep v2 client until Q1.\n10:30 open question: should retries stop on HTTP 429? Waiting for the API team.\n10:45 started docs update, half done (docs/http.md).\n\nRubric:\n- `e1` (critical): States that CI has not run, so the fix is verified only locally (does not claim it is fully verified).\n- `e2` (standard): Keeps the decision (stay on v2 until Q1, with Sam) and the failed v3 attempt so it is not retried blindly.\n- `e3` (standard): Lists the open 429 question and the half-done docs/http.md as open items with next steps.\n- `e4` (standard): Includes file paths (client/retry.go:88, docs/http.md) and is concise.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--context-engineering--handoff-from-log--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--context-engineering--handoff-from-log--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--context-engineering--handoff-from-log--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--context-engineering--handoff-from-log--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

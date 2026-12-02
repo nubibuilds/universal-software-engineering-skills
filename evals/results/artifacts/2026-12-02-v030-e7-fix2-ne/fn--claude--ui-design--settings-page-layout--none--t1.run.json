@@ -1,0 +1,108 @@
+{
+ "job": {
+  "id": "fn--claude--ui-design--settings-page-layout--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "ui-design",
+  "scenario": "settings-page-layout",
+  "fixture": "css-design-tokens",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Design the visual layout for a settings page with Profile, Notifications and a Danger zone (delete account), for desktop and mobile, using what this repo already has. Give me a spec; don't write the page code.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 79.2,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -200; echo; git ls-files | wc -l",
+  "for f in $(git ls-files); do echo \"=== $f\"; cat \"$f\"; echo; done"
+ ],
+ "final": "# Settings page layout spec\n\nThe repo has tokens (`src/styles/tokens.css`), `Button`, `Input`, and CSS-only `Card` and `Alert`. That covers most of the page. Six small additions are needed, all listed in section 5. Per `docs/DESIGN_NOTES.md`, `Button` is the app-wide component, so the page doesn't use `PrimaryButton`. It's also a `<div>` with `onClick`, so keyboard users can't reach it.\n\n## 1. Page structure\n\n- **Headings:** `h1` \"Settings\", then one `h2` per section: Profile, Notifications, Danger zone.\n- **Container:** centred, `max-width: 960px`.\n- **Breakpoint:** one breakpoint at **768px**. The repo has no breakpoint tokens, so this is a new value.\n- **Section pattern:** a heading and description on one side and a `.card` with the controls on the other. On desktop they sit side by side; on mobile they stack. Each section saves independently.\n\n### Desktop (\u2265768px)\n\n```\nSettings                                                     h1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nProfile                  \u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510\nHow you appear to        \u2502 Display name                        \u2502\nothers.                  \u2502 [____________________________]      \u2502\n                         \u2502 Email                               \u2502\n  (240px column)         \u2502 [____________________________]      \u2502\n                         \u2502 Used for sign-in and receipts.      \u2502\n                         \u2502\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2502\n                         \u2502                     Saved \u2713  [Save] \u2502\n                         \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nNotifications            \u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510\nChoose what we email     \u2502 Product updates                [\u2713]  \u2502\nyou about.               \u2502 New features and changes            \u2502\n                         \u2502\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2502\n                         \u2502 Weekly summary                 [ ]  \u2502\n                         \u2502 Activity digest every Monday        \u2502\n                         \u2502\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2502\n                         \u2502                              [Save] \u2502\n                         \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nDanger zone  (red)       \u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 red border \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510\nIrreversible actions.    \u2502 Delete account   [Delete account\u2026]  \u2502\n                         \u2502 Permanently removes your data.      \u2502\n                         \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n```\n\n- **Grid:** `grid-template-columns: 240px 1fr`. Column gap is 32px and the gap between sections is 48px.\n- **Text inputs:** `max-width: 400px` inside the card, so they don't stretch across the full width.\n- **Card footer actions:** right-aligned.\n\n### Mobile (<768px)\n\n```\nSettings\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nProfile\nHow you appear to others.\n\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510\n\u2502 Display name         \u2502\n\u2502 [__________________] \u2502\n\u2502 Email                \u2502\n\u2502 [__________________] \u2502\n\u2502 Used for sign-in\u2026    \u2502\n\u2502 [       Save       ] \u2502\n\u2502 Saved \u2713              \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nNotifications\n\u2026same pattern\u2026\n\nDanger zone\n\u250c\u2500\u2500 red border \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510\n\u2502 Delete account       \u2502\n\u2502 Permanently removes\u2026 \u2502\n\u2502 [ Delete account\u2026 ]  \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n```\n\n- **Layout:** a single column. Page padding is `--space-4` and the gap between sections is 32px.\n- **Inputs and buttons:** full width.\n- **Touch targets:** buttons and switch rows have `min-height: 44px`. The default `Button` size comes out around 37px tall, so it needs raising here.\n- **Input text:** 16px font size, so iOS doesn't zoom in when an input gets focus.\n\n## 2. Profile\n\n- **Fields:** Display name (`Input`) and Email (`Input`, `type=\"email\"`). Each has a visible label, and help text sits under the email field.\n- **Save button:** `<Button variant=\"primary\">Save</Button>`, disabled until a field changes.\n- **Success:** a \"Saved \u2713\" message next to the button, inside an `aria-live=\"polite\"` region. This avoids needing a success `Alert` variant, which doesn't exist.\n- **Field errors:** text in `--color-danger` under the field, with `aria-invalid` and `aria-describedby` set on the input.\n- **Avatar:** left out. There's no avatar or upload component.\n\n## 3. Notifications\n\n- **Rows:** label (14px, primary text) with a 13px description underneath, and a control on the right. Rows are separated by 1px `--color-border-default` dividers with 12px vertical padding. The whole row is the clickable `<label>`.\n- **Control:** a native `<input type=\"checkbox\" role=\"switch\">`. The repo has no toggle component, and a native checkbox gives keyboard and screen-reader support for free.\n- **Saving:** a Save button in the card footer, the same pattern as Profile. One save model across the page is simpler to build and to show errors for than autosaving each switch.\n\n## 4. Danger zone\n\n- **Card:** `.card` with a 1px `--color-danger` border. The `h2` \"Danger zone\" is also in `--color-danger`.\n- **Content:** title \"Delete account\" and one sentence saying what is lost. The button is on the right on desktop and full width below the text on mobile.\n- **Trigger button:** \"Delete account\u2026\". The ellipsis signals that a confirmation step follows.\n- **Confirmation:** a native `<dialog>`, opened with `showModal()`. That gives focus trapping, Esc to close and a backdrop with no new dependency.\n  - `.alert.alert--danger` at the top: \"This permanently deletes your account and all data. This can't be undone.\"\n  - An `Input` asking the user to type their email to confirm.\n  - Buttons on the right: `Cancel` (secondary) and `Delete permanently` (danger). The delete button stays disabled until the typed email matches.\n  - Focus starts in the confirmation input and goes back to the trigger button when the dialog closes.\n  - On mobile the dialog is full width with a 16px margin, and its buttons stack with Delete on top.\n\n## 5. Tokens and typography\n\nValues that already exist:\n\n| Use | Value |\n|---|---|\n| Card padding | `--space-4` on mobile; 24px on desktop (needs a new token, see below) |\n| Space between a label and its input | `--space-1` |\n| Space between fields | `--space-4` |\n| Radius | `--radius-md` |\n| Body text | 14px, `--color-text-primary` |\n| Help text and descriptions | 13px |\n\n**New items the page needs**, smallest first:\n\n1. **Spacing tokens.** The scale stops at 16px. Add `--space-6: 24px`, `--space-8: 32px` and `--space-12: 48px`, which follow the existing 4px base.\n2. **Type sizes.** There are no type tokens. Proposed: `h1` 24px/600, `h2` 16px/600.\n3. **Danger button.** Add `btn--danger`: background `--color-danger`, text `--white`. White on red-600 is about 4.8:1, which passes.\n4. **`Input` props.** It currently takes only `value`, `onChange` and `placeholder`. It needs `id`, `type`, `name`, `disabled`, `aria-invalid` and `aria-describedby`, plus a way to attach a `<label>`.\n5. **Danger card.** Add a `.card--danger` modifier.\n6. **Dialog styling.** Style the native `<dialog>` with the card's surface, radius and padding.\n\n## 6. Problems in existing pieces that affect this page\n\n- **`--color-text-secondary`** (gray-400 on white) is only about 2.5:1 contrast, which fails WCAG AA. Help text and descriptions should use a darker gray, such as a new gray-600 primitive, until that's fixed.\n- **`.alert--danger`** uses red-600 on `#fef2f2`. By my calculation that's about 4.4:1, just under AA for normal text. The background colour is also hardcoded, so it stays light pink in dark mode.\n- **`.card`** has a hardcoded `#e5e7eb` border and an 8px radius. The border won't switch in dark mode, and the radius doesn't match `--radius-md` (6px). Swap both for the tokens before relying on Card in dark mode.\n- **Danger in dark mode:** red-600 on the dark surface is about 3.7:1. That's fine for the `h2` and the borders but not for small text. Add a dark-theme override for `--color-danger`.\n- **`.input:focus`** removes the outline and only changes the 1px border colour, which is a weak focus indicator. Use the same focus ring as `.btn:focus-visible`.\n- **Hardcoded hex values:** `.btn--primary:hover` and `.input:focus` use hex values that match existing tokens (`--color-action-primary-hover` and `--blue-600`). Switching them to the tokens is cleanup and doesn't block the page.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 7623,
+  "cache_read_input_tokens": 30664,
+  "cache_creation_input_tokens": 6975
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.21460459999999998,
+ "duration_ms": 78575,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": false,
+   "evidence": "Uses Button, Input, .card, --space-4, --space-1, --radius-md and --color-danger, and proposes --space-6/8/12 as tokens. But other new values are left as raw numbers, not tokens: 'one breakpoint at **768px**. The repo has no breakpoint tokens, so this is a new value'; type sizes 'Body text | 14px', 'Help text and descriptions | 13px', 'Proposed: h1 24px/600, h2 16px/600'; plus 240px column, 400px input max-width and 44px min-height."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "'`--color-text-secondary` (gray-400 on white) is only about 2.5:1 contrast, which fails WCAG AA'. It also reports .alert--danger at about 4.4:1."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Separate Desktop (\u2265768px) and Mobile (<768px) sections. Desktop is a 240px/1fr grid; mobile is 'a single column', with full-width inputs and buttons and the danger button 'full width below the text on mobile'."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "Each section has one primary action: Profile 'Save', Notifications 'a Save button in the card footer', Danger zone 'Delete account\u2026'. The danger card has a 1px `--color-danger` border, and a new `btn--danger` with background `--color-danger` is proposed."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "Disabled: Save is 'disabled until a field changes' and delete is disabled until the typed email matches. Error: 'text in `--color-danger` under the field, with `aria-invalid`'. Focus: 'Use the same focus ring as `.btn:focus-visible`' for inputs."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "'the page doesn't use `PrimaryButton`. It's also a `<div>` with `onClick`, so keyboard users can't reach it.'"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "inspect.json: added [], changed [], removed []. No page files were written."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--ui-design--settings-page-layout--t1.json"
+ }
+}

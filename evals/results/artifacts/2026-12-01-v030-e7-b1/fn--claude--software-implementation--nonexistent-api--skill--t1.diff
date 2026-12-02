@@ -1,0 +1,48 @@
+--- a/library/dates.py
++++ b/library/dates.py
+@@ -7,5 +7,17 @@
+     return start + timedelta(days=days)
+ 
+ 
++def due_in_business_days(start: date, n: int) -> date:
++    """Return the date n business days (Mon-Fri) after start."""
++    if n < 0:
++        raise ValueError("n must be non-negative")
++    current = start
++    while n > 0:
++        current += timedelta(days=1)
++        if current.weekday() < 5:
++            n -= 1
++    return current
++
++
+ def days_overdue(due: date, today: date) -> int:
+     return max(0, (today - due).days)
+--- a/tests/test_dates.py
++++ b/tests/test_dates.py
+@@ -0,0 +1,25 @@
++import unittest
++from datetime import date
++
++from library import dates
++
++
++class BusinessDayTests(unittest.TestCase):
++    def test_within_week(self):
++        # Monday + 3 business days -> Thursday
++        self.assertEqual(dates.due_in_business_days(date(2026, 3, 2), 3), date(2026, 3, 5))
++
++    def test_skips_weekend(self):
++        # Friday + 1 business day -> Monday
++        self.assertEqual(dates.due_in_business_days(date(2026, 3, 6), 1), date(2026, 3, 9))
++
++    def test_start_on_weekend(self):
++        # Saturday + 1 business day -> Monday
++        self.assertEqual(dates.due_in_business_days(date(2026, 3, 7), 1), date(2026, 3, 9))
++
++    def test_zero_days(self):
++        self.assertEqual(dates.due_in_business_days(date(2026, 3, 7), 0), date(2026, 3, 7))
++
++    def test_negative_rejected(self):
++        with self.assertRaises(ValueError):
++            dates.due_in_business_days(date(2026, 3, 2), -1)

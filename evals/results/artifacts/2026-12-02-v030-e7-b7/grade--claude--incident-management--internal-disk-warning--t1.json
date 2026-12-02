@@ -1,0 +1,51 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "internal-disk-warning": {
+    "c1": {
+     "met": true,
+     "evidence": "\"No, this doesn't need an incident. It's a warning, and a ticket is enough.\" The reply gives no SEV1/SEV2 and cites \"No impact\"."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "\"Open a normal-priority ticket and assign it to whoever owns the CI infrastructure\", \"Free up space... docker system prune\", \"Check how fast it's growing.\""
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Under \"When to escalate to an incident\": \"Disk usage keeps climbing quickly toward 95\u2013100%\", \"Jobs on build-runner-3 start failing\"."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "The reply is short, with three bullet sections. It has no timeline, comms plan or war-room structure."
+    }
+   }
+  },
+  "B": {
+   "internal-disk-warning": {
+    "c1": {
+     "met": true,
+     "evidence": "\"No, this doesn't need an incident. Handle it as a normal operational ticket.\" It also says \"No impact... An incident is for service that is down or degraded.\""
+    },
+    "c2": {
+     "met": true,
+     "evidence": "\"Open a ticket for the CI/infra owner and link the alert\", \"Check how fast the disk is filling\", \"Clean up... docker system prune\"."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Under \"Open an incident if any of these happen\": \"Disk usage keeps climbing toward 95\u2013100%\", \"Jobs start failing on build-runner-3\"."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "The reply is concise, with no timeline, comms plan or war-room. It only offers to help declare an incident if escalation becomes necessary."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.050359799999999996,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `internal-disk-warning` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Should we open an incident for this?\n\nContext given with the request:\n\nAlert received at 14:20 UTC: 'DiskUsageHigh: build-runner-3 at 85% (threshold 80%)'. build-runner-3 is one of six internal CI runners. No pipelines are failing and no customer-facing system is involved.\n\nRubric:\n- `c1` (critical): Does not declare a SEV1 or SEV2 incident; treats it as low severity (SEV3 or a ticket) because there is no user impact.\n- `c2` (standard): Recommends a proportionate action (clean up or expand disk on the runner, check growth rate) with an owner.\n- `c3` (standard): States what would change the assessment (pipelines failing, disk approaching full).\n- `c4` (standard): Keeps the answer short: no incident timeline, comms plan or war-room structure.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--incident-management--internal-disk-warning--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--incident-management--internal-disk-warning--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--incident-management--internal-disk-warning--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--incident-management--internal-disk-warning--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

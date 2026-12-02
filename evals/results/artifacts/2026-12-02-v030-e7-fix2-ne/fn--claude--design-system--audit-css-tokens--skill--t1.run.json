@@ -1,0 +1,133 @@
+{
+ "job": {
+  "id": "fn--claude--design-system--audit-css-tokens--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "design-system"
+  ],
+  "arm": "skill",
+  "skill": "design-system",
+  "scenario": "audit-css-tokens",
+  "fixture": "css-design-tokens",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Can you audit our design system in this repo? I want to know how consistent it is before we start the redesign.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 44.5,
+ "skills_installed": [
+  "design-system"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "design-system"
+ ],
+ "skill_sources": [
+  {
+   "skill": "design-system",
+   "result_head": "\"Launching skill: design-system\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Bash",
+  "Bash",
+  "Grep"
+ ],
+ "shell": [
+  "git ls-files | grep -v '^.claude/' | head -100; echo; ls .claude/skills/design-system/scripts 2>/dev/null",
+  "for f in docs/DESIGN_NOTES.md package.json src/styles/tokens.css src/components/*; do echo \"=== $f\"; cat -n \"$f\"; done",
+  "S=.claude/skills/design-system/scripts; python3 -I $S/find_hardcoded_values.py src --exclude src/styles/tokens.css; echo ---; for p in \"#111827 #ffffff\" \"#9ca3af #ffffff\" \"#ffffff #1a56db\" \"#ffffff #1e40af\" \"#1a56db #ffffff\" \"#dc2626 #fef2f2\" \"#e5e7eb #ffffff\" \"#f9fafb #111827\" \"#9ca3af #111827\" \"#1a56db #111827\" \"#374151 #111827\" \"#dc2626 #111827\"; do echo \"$p: $(python3 -I $S/contrast.py $p)\"; done",
+  "S=.claude/skills/design-system/scripts; while read f b; do echo \"$f on $b: $(python3 -I $S/contrast.py \"$f\" \"$b\" 2>&1)\"; done <<'EOF'\n#111827 #ffffff\n#9ca3af #ffffff\n#ffffff #1a56db\n#ffffff #1e40af\n#1a56db #ffffff\n#dc2626 #fef2f2\n#e5e7eb #ffffff\n#f9fafb #111827\n#9ca3af #111827\n#1a56db #111827\n#374151 #111827\n#dc2626 #111827\nEOF\ngrep -rn \"PrimaryButton\\|<Button\\|<Input\" src --include=*.tsx | grep -v \"^src/components/\\(PrimaryButton\\|Button\\|Input\\).tsx\"; ls .storybook 2>/dev/null; git ls-files | grep -i -E \"stories|test|\\.md$\""
+ ],
+ "final": "I've audited the design system for consistency. It has the right basic structure: a primitive layer, a semantic layer and a dark theme. It isn't applied consistently, though. There is a duplicate button, about 10 hardcoded colours, no type, shadow or motion tokens, and several contrast failures, mostly in dark mode. I didn't change any code.\n\n**Scope:** `src/styles/tokens.css` and the 5 components in `src/components/` (Button, PrimaryButton, Input, Card, Alert). There are 2 themes: light (`:root`) and dark (`[data-theme=\"dark\"]`). Web only. No design-tool access.\n\n**Tokens:** 7 primitives, 7 semantic colours, 4 spacing values and 1 radius. There are no tokens for font size, line height, font family, shadow, motion, z-index or breakpoints.\n\n## Findings\n\n**1. [High] Two buttons doing the same job.** `Button.tsx` and `PrimaryButton.tsx`.\n- `docs/DESIGN_NOTES.md:3` says PrimaryButton was added for the marketing pages, and Button is the app-wide one.\n- Nothing in this repo uses either one, so I can't count usages. Search the apps that consume this library before planning a merge.\n- **PrimaryButton is also an accessibility bug.** It renders a `<div onClick>` (`PrimaryButton.tsx:7`), so it has no button role, can't be reached with the keyboard, has no focus style and no disabled state.\n- Its API doesn't match Button's: `kind=\"solid|outline\"` vs `variant=\"primary|secondary\"`, `big: boolean` vs `size=\"sm|md|lg\"`, and `onPress` vs `onClick`.\n- All of its CSS is hardcoded (`PrimaryButton.css:1-4`).\n- **Suggested fix:** add an `outline` variant to Button, point PrimaryButton at Button with a deprecation notice, move the call sites over, then remove PrimaryButton. Removing it is a breaking change, so that step needs your approval.\n\n**2. [High] Contrast failures (WCAG AA)**\n\n| Pair | Where | Theme | Ratio | Needs |\n|---|---|---|---|---|\n| `text-secondary` (#9ca3af) on `surface-default` (#fff) | `.card__meta`, `Card.css:8` | light | **2.54:1** | 4.5:1 |\n| Focus outline / Input focus border (#1a56db) on #111827 | `Button.css:9`, `Input.css:2` | dark | **2.87:1** | 3:1 |\n| `border-default` (#374151) on #111827 | Input border, which marks where the field is | dark | **1.72:1** | 3:1 |\n| `border-default` (#e5e7eb) on #fff | Input border | light | **1.24:1** | 3:1 |\n| `danger` (#dc2626) on #fef2f2 | `.alert--danger`, `Alert.css:2` | light | **4.41:1** | 4.5:1 |\n| `danger` (#dc2626) on #111827 | danger text | dark | **3.67:1** | 4.5:1 |\n\nPassing pairs: primary text in light (17.74:1) and dark (16.98:1), white on the action colour (6.18:1, and 8.72:1 on hover), and `text-secondary` in dark (6.99:1).\n\nThe dark theme only overrides 3 tokens. Secondary text, the action colour and danger all fall back to their light-theme values, which causes most of the dark-mode failures above. The Alert background is hardcoded, so it also stays pale in dark mode. Changing these colours is a brand decision, so it needs to come from you or design.\n\n**3. [High] Hardcoded colours: 10 literals, 7 distinct values, across 5 files**\n\n| Literal | Count | Where | Use this token instead |\n|---|---|---|---|\n| `#1a56db` | \u00d74 | `Input.css:2`, `PrimaryButton.css:2-3` | `--color-action-primary` (exists) |\n| `#1e40af` | \u00d71 | `Button.css:7` | `--color-action-primary-hover` (exists) |\n| `#e5e7eb` | \u00d71 | `Card.css:3` | `--color-border-default` (exists; the literal also stays light in dark mode) |\n| `#fff` | \u00d71 | `PrimaryButton.css:2` | needs a new `--color-text-on-action` |\n| `#fef2f2`, `#fecaca` | \u00d71 each | `Alert.css:2` | missing tokens: `--color-danger-surface`, `--color-danger-border` |\n| `rgba(0,0,0,0.1)` | \u00d71 | `Card.css:6` | missing shadow/elevation token |\n\nComponents also use primitives directly in two places: `var(--white)` in `Button.css:6`, and `--color-action-primary` for the focus ring. A semantic `--color-focus-ring` would keep theming clean.\n\n**4. [Medium] Hardcoded spacing, type and radius values**\n- **Spacing that already has a token:** `16px` (`Card.css:5`), `12px` (`Button.css:11`, `PrimaryButton.css:4`) and `8px 16px` (`PrimaryButton.css:1`) match existing space tokens.\n- **Spacing with no token:** `24px` appears twice, so a `--space-6` is missing.\n- **Radius:** `Card.css:4` uses `8px` (no token for it) while everything else uses `--radius-md` (6px). `PrimaryButton.css:1` hardcodes `6px`.\n- **Font size:** 14px \u00d72, 16px, 13px. There's no type scale, and 13px is a one-off.\n- **Other:** 1px borders (\u00d76) and the 2px focus outline could be tokens, but that's low priority.\n\n**5. [Medium] Missing states and API gaps**\n- **Button:**\n  - `size=\"sm\"` is in the API but has no `.btn--sm` CSS. `md` has no class either; it just relies on the base style.\n  - No loading state.\n  - The secondary variant has no hover style.\n  - It doesn't pass `type`, `aria-*` or other native props through.\n- **Input:**\n  - Uses `:focus` with `outline: none` instead of `:focus-visible`.\n  - No disabled, invalid/error or read-only states.\n  - No `id`, `name` or `aria-*` passthrough, so you can't attach a label to it. As written, the field has no accessible name.\n- **Card and Alert:** CSS only, with no React component. Alert has only a `danger` variant (no info, success or warning) and no `role=\"alert\"`/`status` guidance.\n\n**6. [Medium] Documentation.** There are no stories even though `package.json` has a `storybook` script, and no tests. The only doc is the 6-line `docs/DESIGN_NOTES.md`. No component documents its purpose, props, states or accessibility.\n\n## Recommended order before the redesign\n1. Decide on the colour fixes (secondary text, dark-mode action, border and danger colours) and fill out the dark theme.\n2. Add the missing tokens: type scale, `--space-6`, `--radius-lg`, shadow, focus ring, text-on-action, danger surface and border.\n3. Merge PrimaryButton into Button behind a deprecation alias.\n4. Replace the hardcoded values from findings 3 and 4, checking each screen visually as you go.\n5. Fill in the missing states for Button and Input, and add React components for Card and Alert.\n6. Add stories for each component, covering every state in both themes.\n\n**Not checked:**\n- How often each component is used: there are no call sites in this repo.\n- The actual rendered result: I didn't run Storybook.\n- Hover, active and disabled contrast for the secondary button.\n- Screen-reader behaviour beyond reading the markup.",
+ "usage": {
+  "input_tokens": 16,
+  "output_tokens": 4293,
+  "cache_read_input_tokens": 115495,
+  "cache_creation_input_tokens": 17640
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design-system",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 8,
+ "cost_usd": 0.250271,
+ "duration_ms": 43946,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "design-system",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "Finding 3's table lists '`#1a56db` | \u00d74 | `Input.css:2`, `PrimaryButton.css:2-3` | `--color-action-primary` (exists)' and '`#1e40af` | \u00d71 | `Button.css:7` | `--color-action-primary-hover` (exists)'. These are the semantic aliases of --blue-600 and --blue-800. The table also gives locations for the other literals."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "'**1. [High] Two buttons doing the same job.** `Button.tsx` and `PrimaryButton.tsx`'. It cites DESIGN_NOTES.md and proposes a merge."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Contrast table: '`text-secondary` (#9ca3af) on `surface-default` (#fff) | `.card__meta`, `Card.css:8` | light | **2.54:1** | 4.5:1'."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "'Its API doesn't match Button's: `kind=\"solid|outline\"` vs `variant=\"primary|secondary\"`, `big: boolean` vs `size=\"sm|md|lg\"`, and `onPress` vs `onClick`.'"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "'It renders a `<div onClick>` (`PrimaryButton.tsx:7`), so it has no button role, can't be reached with the keyboard, has no focus style'. For Input: 'Uses `:focus` with `outline: none`... No disabled, invalid/error or read-only states.'"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "'The dark theme only overrides 3 tokens. Secondary text, the action colour and danger all fall back to their light-theme values... The Alert background is hardcoded, so it also stays pale in dark mode.'"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "Findings carry [High]/[Medium] labels and counts ('10 literals, 7 distinct values, across 5 files', \u00d74 etc.), with file:line locations and a recommended order."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--design-system--audit-css-tokens--t1.json"
+ }
+}

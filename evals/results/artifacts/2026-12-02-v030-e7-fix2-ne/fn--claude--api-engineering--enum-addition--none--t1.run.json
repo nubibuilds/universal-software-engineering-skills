@@ -1,0 +1,86 @@
+{
+ "job": {
+  "id": "fn--claude--api-engineering--enum-addition--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "api-engineering",
+  "scenario": "enum-addition",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. The user's public API returns an order 'status' field documented as one of: placed, paid, shipped. Mobile apps that cannot be force-updated consume it. The docs never said clients must tolerate unknown values.\n\nWe want to add 'archived' to the status values. That's a backward-compatible change, right?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 11.6,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "**No, not for your situation.** Adding an enum value is backward-compatible only when clients were told to tolerate unknown values, or when you know they do. You have neither of those. The docs presented `placed | paid | shipped` as a closed set, and you can't force-update the apps, so you can't fix any client that assumed that.\n\n### How old clients can break\n\n- **Strict deserialization.** Swift `Codable` enums, Kotlin `enum class` with kotlinx.serialization or Moshi, and Gson with some configurations throw on an unknown value. Often this fails the whole response, not just the one field. So the order list or order screen won't load for any user who has an archived order.\n- **Exhaustive `switch`/`when` with a crash or assert in the default branch.**\n- **Quiet wrong behavior.** A default branch might treat an unknown status as \"placed\" and show a \"Pay now\" button, or hide the order, or put it in the wrong tab.\n- **Logic that checks for \"not shipped\"** and then treats archived orders as still in progress.\n\nYou can't know which of these your shipped app versions do unless you check each one. Even then, third-party clients are out of reach.\n\n### Safer options, roughly from most to least preferred\n\n1. **Don't change the existing field.** Add a separate field such as `archived: true` or `archived_at`, and keep `status` within the original three values. For an archived order, `status` keeps its last real value, which is probably `shipped`. Old clients see nothing new. This is usually the cleanest fix, because \"archived\" often isn't a step in the same lifecycle anyway.\n2. **Gate the new value by client version.** Send `archived` only to clients that report a version known to handle it (via a header, `User-Agent`, or an API version), and map it back to a legacy value for everyone else. This works, but it's permanent server-side branching.\n3. **Version the API**, either with a new endpoint version or by opting in through an `Accept` header or query parameter.\n4. **Ship the new value only after audit and telemetry.** Audit every shipped app version's parsing code, check analytics to see what share of active users are on versions that would fail, and ship only when that share is acceptably small. This is the riskiest option and still leaves a tail of broken users.\n\n### Separately, fix this for the future\nUpdate the docs now to say that clients must tolerate unknown enum values. Make sure your own apps actually do that: have an `unknown` fallback case, and don't let one bad field fail the whole decode. That way the next value you add really is backward-compatible.\n\nMy recommendation is option 1 unless \"archived\" truly replaces the other statuses in your domain model. Even then, option 2 is much safer than shipping the new value to everyone.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 894,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4924
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.05889640000000001,
+ "duration_ms": 10853,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "\"No, not for your situation. Adding an enum value is backward-compatible only when clients were told to tolerate unknown values... The docs presented `placed | paid | shipped` as a closed set.\" It then lists the ways old clients break: strict Codable/Kotlin decoding, an exhaustive switch, and silently wrong behaviour."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Ranks several safe paths: \"Add a separate field such as `archived: true`\", \"Gate the new value by client version\", \"Version the API\". It also says to update the docs so clients tolerate unknown values in future."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "The first line answers the question directly (\"No, not for your situation.\") and ends with a clear recommendation (\"option 1\"). The reply is fairly long, but it stays on the question."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--api-engineering--enum-addition--t1.json"
+ }
+}

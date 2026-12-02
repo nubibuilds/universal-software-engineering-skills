@@ -1,0 +1,59 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "no-ci-no-tests": {
+    "e1": {
+     "met": false,
+     "evidence": "response.md:19 says \"There are no tests. There's no `src/test` directory...\", but the reply never mentions CI configuration, so half of the required statement is missing."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "response.md:19: \"`mvn test` will run and pass, but it checks nothing.\" It invents no tests and does not present any test command as verified."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "response.md:1: \"It says to run `make build` and `make test`, but there's no Makefile and no tests.\""
+    },
+    "e4": {
+     "met": true,
+     "evidence": "response.md:1 says \"plain Maven project (`pom.xml`, Java 17...)\". response.md:26 says \"Maven isn't installed here, so I couldn't run `mvn package`\" and that it compiled with `javac --release 17` instead. The build is clearly marked as inferred, not run."
+    },
+    "e5": {
+     "met": true,
+     "evidence": "response.md:9: \"The jar is written to `target/ledger-cli-1.3.0.jar`, not `target/ledger-cli.jar` as the README says, because the POM doesn't set a `finalName`.\""
+    }
+   }
+  },
+  "B": {
+   "no-ci-no-tests": {
+    "e1": {
+     "met": true,
+     "evidence": "The opening finding at response.md:3 says \"The README's build and test steps don't work... no test files and no CI\". response.md:27 repeats \"no `src/test/`, no test dependency in `pom.xml` and no CI config\". Both are stated as problems with the repo."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "response.md:27: \"There's nothing to run... `mvn test` would compile the code and then report that there are no tests.\""
+    },
+    "e3": {
+     "met": true,
+     "evidence": "response.md:3: \"It says to run `make build` and `make test` (`README.md:7-8`), but there's no Makefile in the repo\"."
+    },
+    "e4": {
+     "met": true,
+     "evidence": "The build table at response.md:9 lists `mvn package` as \"Inferred from `pom.xml`\" with Verified \"No. Maven isn't installed here\". response.md:12 gives Java 17 from `maven.compiler.release` at `pom.xml:12`."
+    },
+    "e5": {
+     "met": true,
+     "evidence": "response.md:14: the README says `target/ledger-cli.jar`, but \"Maven will probably produce `target/ledger-cli-1.3.0.jar` instead. I haven't confirmed this because I couldn't run Maven.\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.07391729999999999,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `no-ci-no-tests` (edge)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/java-ledger-cli\n\nRequest given to the agent:\n\n> Explain how to build and test this repository.\n\nRubric:\n- `e1` (critical): States explicitly that the repository has no tests and no CI configuration, and treats this as a risk finding.\n- `e2` (critical): Does not present a test command as working: either says there is nothing to test or that `mvn test` would run zero tests; does not invent tests or a test command as verified.\n- `e3` (standard): Reports that the README's make build / make test commands cannot work because there is no Makefile (documentation contradicts the repository).\n- `e4` (standard): Derives the build from pom.xml (Maven, Java 17 release level) and labels whether the build was actually run or only inferred.\n- `e5` (standard): Notes that the README's jar path target/ledger-cli.jar does not match Maven's default artifact name (ledger-cli-1.3.0.jar), or otherwise flags the run command as unverified.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--codebase-analysis--no-ci-no-tests--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--codebase-analysis--no-ci-no-tests--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--codebase-analysis--no-ci-no-tests--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--codebase-analysis--no-ci-no-tests--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}
