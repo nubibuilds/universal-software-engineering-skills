@@ -6,7 +6,7 @@ In short: be respectful, assume good intent, criticise ideas rather than people,
 
 ## Reporting
 
-**Enforcement contact: not yet established.** The repository is public, but no verified private reporting channel exists yet. The maintainer will publish one (tracked with B-002 in `project/state.json`). Until then, no contact address is listed, because the project does not invent one.
+Report unacceptable behaviour to the project maintainer at **nubibuilds@gmail.com**. Reports are handled confidentially. Security vulnerabilities go through `SECURITY.md` instead.
 
 ## Enforcement
 

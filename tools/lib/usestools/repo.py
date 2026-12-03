@@ -12,6 +12,7 @@ EVALS = ROOT / "evals"
 STATE = ROOT / "project" / "state.json"
 CATALOG_DOC = ROOT / "docs" / "specifications" / "SKILL-CATALOG.md"
 ROADMAP_DOC = ROOT / "docs" / "specifications" / "IMPLEMENTATION-ROADMAP.md"
+README_DOC = ROOT / "README.md"
 
 MATURITY_ORDER = ["none", "L0", "L1", "L2", "L3", "L4"]
 

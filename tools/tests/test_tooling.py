@@ -288,7 +288,7 @@ class RepositoryTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp()) / "repo"
         shutil.copytree(repo.ROOT, self.tmp, ignore=shutil.ignore_patterns(".git", "__pycache__", ".DS_Store"))
-        self.saved = {k: getattr(repo, k) for k in ("ROOT", "SKILLS", "REGISTRY", "SCHEMAS", "EVALS", "STATE", "CATALOG_DOC", "ROADMAP_DOC")}
+        self.saved = {k: getattr(repo, k) for k in ("ROOT", "SKILLS", "REGISTRY", "SCHEMAS", "EVALS", "STATE", "CATALOG_DOC", "ROADMAP_DOC", "README_DOC")}
         repo.ROOT = self.tmp
         repo.SKILLS = self.tmp / "skills"
         repo.REGISTRY = self.tmp / "registry"
@@ -297,6 +297,7 @@ class RepositoryTests(unittest.TestCase):
         repo.STATE = self.tmp / "project" / "state.json"
         repo.CATALOG_DOC = self.tmp / "docs" / "specifications" / "SKILL-CATALOG.md"
         repo.ROADMAP_DOC = self.tmp / "docs" / "specifications" / "IMPLEMENTATION-ROADMAP.md"
+        repo.README_DOC = self.tmp / "README.md"
 
     def tearDown(self):
         for k, v in self.saved.items():
@@ -322,6 +323,8 @@ class RepositoryTests(unittest.TestCase):
         st = repo.load_json(repo.STATE)
         rd = repo.ROADMAP_DOC
         rd.write_text(repo.replace_generated(rd.read_text(), "status", render.render_status(st, cat)))
+        rm = repo.README_DOC
+        rm.write_text(repo.replace_generated(rm.read_text(), "skills", render.render_readme_skills(cat)))
 
     def test_current_repository_copy_is_valid(self):
         rep = self.run_repo()
@@ -412,7 +415,10 @@ class RepositoryTests(unittest.TestCase):
         def later(d):
             ms = d["milestones"]
             first_open = next(i for i, m in enumerate(ms) if m["status"] not in ("DONE", "VERIFIED", "NOT_APPLICABLE"))
-            d["current_milestone"] = ms[first_open + 1]["id"]
+            # Any other milestone violates the rule; pick a later one if it exists, else an earlier one (the first open
+            # milestone can be the last defined one, as after the v0.9.0 release).
+            other = first_open + 1 if first_open + 1 < len(ms) else first_open - 1
+            d["current_milestone"] = ms[other]["id"]
         rep = self.edit_state(later)
         self.assertTrue(any("earliest incomplete milestone" in x.message for x in rep.findings))
 

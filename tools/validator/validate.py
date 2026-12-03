@@ -418,6 +418,7 @@ def validate_repository(rep: Report) -> None:
         _validate_state(state, rep, results)
     if packs is not None and compat is not None:
         _check_generated(repo.CATALOG_DOC, "catalog", render.render_catalog(catalog, packs, compat), "python3 tools/catalog-generator/generate.py --write", rep)
+        _check_generated(repo.README_DOC, "skills", render.render_readme_skills(catalog), "python3 tools/catalog-generator/generate.py --write", rep)
     if state is not None:
         _check_generated(repo.ROADMAP_DOC, "status", render.render_status(state, catalog), "python3 tools/status/status.py --write", rep)
     _check_doc_links(rep)

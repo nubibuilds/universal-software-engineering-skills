@@ -53,6 +53,18 @@ class InstallError(Exception):
     pass
 
 
+def check_ids(sids, where: str) -> list[str]:
+    """Refuse any skill id that is not a plain directory name, wherever it came from (arguments, manifest, backups).
+
+    State under DEST/.uses/ can arrive from elsewhere, for example committed in a cloned project, so ids read from it
+    are untrusted: an id such as '../x' or '/x' would otherwise make rollback or uninstall delete paths outside DEST.
+    """
+    for sid in sids:
+        if not isinstance(sid, str) or not ID_RE.match(sid):
+            raise InstallError(f"invalid skill id {sid!r} in {where}; nothing was changed")
+    return list(sids)
+
+
 # ---------------------------------------------------------------- sources
 
 class Source:
@@ -123,7 +135,11 @@ def files_of(d: Path) -> dict[str, str]:
 
 def load_manifest(dest: Path) -> dict:
     m = dest / STATE_DIR / MANIFEST
-    return repo.load_json(m) if m.is_file() else {"schema_version": "1.0.0", "skills": {}}
+    if not m.is_file():
+        return {"schema_version": "1.0.0", "skills": {}}
+    man = repo.load_json(m)
+    check_ids(man.get("skills", {}), str(m))
+    return man
 
 
 def save_manifest(dest: Path, man: dict) -> None:
@@ -205,9 +221,7 @@ def expand(args, source: Source) -> list[str]:
         if p.get("experimental") and not args.allow_experimental:
             raise InstallError(f"pack '{pid}' is experimental; re-run with --allow-experimental to opt in")
         sids += p["skills"]
-    for sid in sids:
-        if not ID_RE.match(sid):
-            raise InstallError(f"invalid skill id: {sid!r}")
+    check_ids(sids, "the command line")
     unknown = [s for s in sids if s not in source.available()]
     if unknown:
         raise InstallError(f"not found in {source.label}: {', '.join(unknown)}")
@@ -287,7 +301,7 @@ def cmd_update(args) -> int:
     dest, source = resolve_dest(args), Source(args.ref)
     try:
         man = load_manifest(dest)
-        sids = args.skills or sorted(man["skills"])
+        sids = check_ids(args.skills, "the command line") or sorted(man["skills"])
         plan, rc = [], 0
         for sid in sids:
             if sid not in man["skills"]:
@@ -303,7 +317,7 @@ def cmd_update(args) -> int:
             elif st == "modified" and not args.force:
                 print(f"! {sid}: local changes; re-run with --force to replace them (a backup is kept)", file=sys.stderr)
                 rc = 1
-            elif st != "missing" and files_of(source.skills / sid) == e["files"]:
+            elif st == "installed" and files_of(source.skills / sid) == e["files"]:
                 print(f"= {sid}: up to date (v{e['version']})")
             else:
                 plan.append(sid)
@@ -323,6 +337,7 @@ def cmd_update(args) -> int:
 def cmd_pin(args, value: bool) -> int:
     dest = resolve_dest(args)
     man = load_manifest(dest)
+    check_ids(args.skills, "the command line")
     missing = [s for s in args.skills if s not in man["skills"]]
     if missing:
         raise InstallError(f"not installed by USES: {', '.join(missing)}")
@@ -337,7 +352,7 @@ def cmd_uninstall(args) -> int:
     dest = resolve_dest(args)
     man = load_manifest(dest)
     plan, rc = [], 0
-    for sid in args.skills:
+    for sid in check_ids(args.skills, "the command line"):
         st = state_of(dest, sid, man)
         if st in ("foreign", "absent"):
             print(f"! {sid}: not installed by USES; nothing removed", file=sys.stderr)
@@ -367,6 +382,10 @@ def cmd_rollback(args) -> int:
         raise InstallError("no backup to roll back to")
     b = snaps[-1]
     meta = repo.load_json(b / "meta.json")
+    check_ids(meta["skills"], str(b / "meta.json"))
+    check_ids(meta["present"], str(b / "meta.json"))
+    if meta["had_manifest"]:
+        check_ids(repo.load_json(b / MANIFEST).get("skills", {}), str(b / MANIFEST))
     print(f"{'~' if args.dry_run else '<'} undo {meta['op']} of {', '.join(meta['skills'])} ({meta['time']})")
     if args.dry_run:
         return 0

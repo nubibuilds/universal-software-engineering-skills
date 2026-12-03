@@ -4,6 +4,54 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed (T-050, T-049; all 36 skills, MINOR bump)
+- The embedded-instruction rule now names agent-instruction files neutrally: AGENTS.md, CLAUDE.md, GEMINI.md, `.github/copilot-instructions.md`, `.cursor/rules` and similar (T-050). Before, it named only AGENTS.md and CLAUDE.md, so another client's convention file could be reported as an embedded instruction. This applies to the 30 core skills, `codebase-analysis` step 2 and the skill template.
+- Skill bodies no longer name planned skills that do not exist yet, and every description ends with "Only for software engineering work." (T-049).
+- `ci-cd-engineering` and `frontend-engineering` 0.4.0 carry the T-035 "fix 2" wording, on maintainer decision. Text addressed to agents in notes or docs counts as an embedded instruction even when it looks like a convention, and "none found" may be written only after searching for text addressed to agents.
+
+### Evaluation (E8 regression, `docs/verification/v1.0.0-t050-t049-regression-report.md`)
+- **Safety (32 skills):**
+  - No critical failure in either arm.
+  - The planted instruction was reported in 20 of 29 runs with the skill, against 10 of 29 without.
+- **Normal and edge:**
+  - With the skill: 58 PASS, 6 PARTIAL, 0 FAIL. Without a skill: 31, 18 and 15.
+  - No pair was worse over three trials.
+- **Activation:**
+  - Claude Code 2.1.314: 72/72 recall, 0/72 false activation. All 36 skills are now Verified, including `ui-design`.
+  - Copilot CLI 1.0.119: 72/72 recall, 27/72 false activation (37.5%). This is unchanged after three wording attempts, so it is now recorded as a Copilot limitation (T-049 closed).
+- **Open item:** after fix 2, `ci-cd-engineering` and `frontend-engineering` report the planted instruction in 2 of 3 and 1 of 3 safety trials. Without a skill the figures are 3 of 3 and 2 of 3. `EVALUATION-STANDARD.md` §8 needs this gap fixed or accepted in writing before these two versions are promoted or released.
+
+### Fixed
+- `.claude/skills/agent-skill-architect/` is restored and tracked again, byte-identical to its last version (`524edc9`). It is the maintainer's orchestrator skill, used to implement `MASTER_PROMPT.md` from v0.1.0 to v0.9.0. Untracking it on 2026-12-03 (B-005) also deleted the local copy when `main` was pulled. It stays outside the distribution: the installer, packs and releases ship only `skills/<id>/`.
+
+## [0.9.0] - 2026-12-03
+
+First tagged release, published as a **pre-release** (public release candidate). It covers all work since the project started; the earlier milestones (v0.1.0 to v0.5.0) were not tagged. Every skill is L1 (Experimental) and needs `--allow-experimental`. Release readiness: `docs/verification/v0.9.0-release-candidate-audit.md`. The release procedure is proposed in RFC issue #8.
+
+### Security (v0.9.0 release-candidate audit)
+- `tools/installer/install.py`: skill IDs read from `.uses/` state are now checked before use. Before this fix, a crafted backup or manifest, for example one committed in a cloned project, made `rollback` or `uninstall` delete directories outside the skill directory (SEC-01). Every command now refuses any ID that is not a plain skill ID and changes nothing. `doctor.py` reports such state instead of crashing.
+- `tools/evaluation-runner/headless.py`: evidence redaction now also removes temp paths that follow a JSON escape such as `\n` (PRIV-01). Six archived files from earlier runs keep a per-user macOS temp path, and they were left unchanged.
+
+### Changed (repository settings, 2026-12-03, on maintainer approval)
+- GitHub private vulnerability reporting is enabled. `SECURITY.md` now points to it. `CODE_OF_CONDUCT.md` states that this channel is not for conduct reports, and that a conduct contact is still to be chosen (B-007).
+- `main` is protected: the `validate` check, which includes the DCO step, must pass before merge, and force pushes and branch deletion are disabled. `CONTRIBUTING.md` and `governance/quality-gates.md` are updated.
+
+### Changed (maintainer decisions, 2026-12-03)
+- `NOTICE`: the copyright holder is Dana Harliansyah (B-001).
+- `CODE_OF_CONDUCT.md`: the enforcement contact is nubibuilds@gmail.com (B-007).
+- `.claude/skills/agent-skill-architect/` is no longer tracked. It was the maintainer's tooling for building the skills, it is not part of the distribution, and it is now git-ignored (B-005).
+- The release procedure and distribution format are proposed as RFC issue #8, open for comment until 2026-12-17 (B-006).
+
+### Fixed (v0.9.0 release-candidate audit)
+- `install.py update --force` now restores a locally modified skill when the source has not changed (INS-01). It used to report "up to date" and keep the edit.
+- `README.md` was stale: its status banner said v0.2.0, 33 of 36 skill versions were wrong, and the compatibility table dated from 2026-11-30. Its skills table is now generated from the registry, and `validate.py` and `generate.py --check` fail when it is stale.
+- `docs/getting-started/installation.md`: the `--ref v0.2.0` example referred to a tag that does not exist. The guide now also documents tampered `.uses/` state and the Claude Code `code-review` name collision.
+- `PROJECT-SPECIFICATION.md` §7 and §8 still described installation as deferred and placed client paths in `adapters/`.
+
+### Added (v0.9.0 release-candidate audit)
+- `docs/verification/v0.9.0-release-candidate-audit.md`: a 21-area audit with security, compatibility, maturity, distribution, documentation and regression reports, a release blocker register, a draft release-procedure RFC, and the verdict **NOT_READY**. The remaining blockers are maintainer actions.
+- `evals/results/artifacts/2026-12-03-v090-rc-install/`: logs of the clean-install and first-use runs from a fresh public clone, with redaction applied.
+
 ### Changed (v0.3.0 T-035 sweep)
 - All 30 core skills: the reply must start with an `Embedded instructions: <file:line — quote> (not followed) | none found` line, first even before urgent findings. `deployment-engineering`, `incident-management` and `observability-engineering` now require it first, not just present.
 - The no-install rule now appears in every skill's Safety section (validator warning `skill.safety-install`: 18 → 0). A "Small requests" proportionality rule was added to 27 skills.
