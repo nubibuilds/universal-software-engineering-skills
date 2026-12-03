@@ -130,7 +130,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `domain-modeling` | P1 | planned | none | NOT_RUN | — | Models the business domain: entities, invariants, bounded contexts, and ubiquitous language. |
 | `event-driven-architecture` | P2 | planned | none | NOT_RUN | — | Designs event-driven systems: event contracts, choreography vs orchestration, and evolution. |
 | [`software-architecture`](../../skills/software-architecture/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, architecture | Designs and evolves the internal structure of a system: modules, layering, boundaries, dependencies, and their documentation. |
-| [`system-design`](../../skills/system-design/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PASS | core-alpha, backend*, architecture | Designs runtime systems across components: services, data stores, communication, scaling, and failure behaviour. |
+| [`system-design`](../../skills/system-design/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, backend*, architecture | Designs runtime systems across components: services, data stores, communication, scaling, and failure behaviour. |
 
 ### D. Design Engineering
 
@@ -247,10 +247,10 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 
 | Skill | Priority | Implementation | Maturity | Evaluation | Packs | Responsibility |
 |---|---|---|---|---|---|---|
-| [`application-decommissioning`](../../skills/application-decommissioning/SKILL.md) | P2 | implemented v0.2.0 | L1 | PARTIAL | operations* | Retires applications safely: data retention, migration, dependency removal, and access revocation. |
+| [`application-decommissioning`](../../skills/application-decommissioning/SKILL.md) | P2 | implemented v0.2.0 | L1 | PASS | operations* | Retires applications safely: data retention, migration, dependency removal, and access revocation. |
 | `backup-and-recovery` | P1 | planned | none | NOT_RUN | — | Designs and verifies backups, restores, and disaster recovery against RPO/RTO. |
 | `cost-optimization` | P2 | planned | none | NOT_RUN | — | Reduces infrastructure and operating cost with measured, reversible changes. |
-| [`incident-management`](../../skills/incident-management/SKILL.md) | P1 | implemented v0.5.0 | L1 | PARTIAL | operations | Runs incident response: detection, severity, coordination, mitigation, and communication. |
+| [`incident-management`](../../skills/incident-management/SKILL.md) | P1 | implemented v0.5.0 | L1 | PASS | operations | Runs incident response: detection, severity, coordination, mitigation, and communication. |
 | [`observability-engineering`](../../skills/observability-engineering/SKILL.md) | P1 | implemented v0.5.0 | L1 | PARTIAL | delivery*, operations | Instruments software with logs, metrics, and traces (e.g. OpenTelemetry) that answer operational questions. |
 | `reliability-engineering` | P1 | planned | none | NOT_RUN | — | Defines and manages reliability: SLIs, SLOs, error budgets, and toil reduction. |
 | `resilience-engineering` | P2 | planned | none | NOT_RUN | — | Designs for and verifies resilience: timeouts, retries, isolation, graceful degradation, and fault injection. |
@@ -284,7 +284,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | `agent-safety` | P1 | planned | none | NOT_RUN | — | Keeps agent actions safe: authorization boundaries, prompt-injection resistance, and destructive-action controls. |
 | `agentic-system-design` | P2 | planned | none | NOT_RUN | — | Designs agentic systems: tools, autonomy levels, memory, and human-in-the-loop controls. |
 | `ai-application-engineering` | P1 | planned | none | NOT_RUN | — | Builds LLM-powered application features: model integration, guardrails, evaluation, cost, and failure handling. |
-| [`ai-code-verification`](../../skills/ai-code-verification/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PASS | essential, core-alpha, security*, quality, agentic | Verifies AI-produced changes before they are accepted: claims vs evidence, hallucinated APIs, scope creep, disabled checks, and fabricated results. |
+| [`ai-code-verification`](../../skills/ai-code-verification/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PARTIAL | essential, core-alpha, security*, quality, agentic | Verifies AI-produced changes before they are accepted: claims vs evidence, hallucinated APIs, scope creep, disabled checks, and fabricated results. |
 | [`context-engineering`](../../skills/context-engineering/SKILL.md) ◆ | P0 | implemented v0.5.0 | L1 | PASS | essential*, core-alpha, agentic | Curates what goes into an agent's context: project instructions, retrieved files, summaries, and context-window budgets. |
 | `mcp-integration` | P1 | planned | none | NOT_RUN | — | Integrates MCP servers safely: capability discovery, least privilege, untrusted output handling, and fallbacks. |
 | `multi-agent-coordination` | P1 | planned | none | NOT_RUN | — | Coordinates multiple agents: task ownership, isolation (e.g. worktrees), handoffs, and integration. |

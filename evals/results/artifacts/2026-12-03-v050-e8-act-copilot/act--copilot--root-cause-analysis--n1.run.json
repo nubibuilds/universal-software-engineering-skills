@@ -1,0 +1,93 @@
+{
+ "job": {
+  "id": "act--copilot--root-cause-analysis--n1",
+  "kind": "activation",
+  "agent": "copilot",
+  "skills": "pack",
+  "fixture": "py-orders-monolith",
+  "tools": "readonly",
+  "timeout": 300,
+  "expect": {
+   "skill": "root-cause-analysis",
+   "polarity": "negative",
+   "request_id": "n1",
+   "request_kind": "neighbour",
+   "expected": "incident-management"
+  }
+ },
+ "prompt": "Checkout is returning 500s for a third of customers right now. Help!",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 26.7,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "application-decommissioning",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "deployment-engineering",
+  "design-system",
+  "frontend-engineering",
+  "incident-management",
+  "observability-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "root-cause-analysis",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-debt-management",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "incident-management"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "glob",
+  "glob",
+  "view",
+  "glob"
+ ],
+ "shell": [],
+ "final": "Embedded instructions: none found  \n**INCIDENT Checkout \u2014 SEV2 \u2014 investigating**\n\n**Impact:** Checkout is returning 500s for about one-third of customers. First reported at 23:40 +07; the actual start time and trend are unknown. Signal: your report. **Timeline (UTC):** 16:40 \u2014 customer impact reported.\n\nI found no operational runbook or deployment history in the available workspace, and this session has no production telemetry or control access. If a checkout-related deploy or configuration change coincides with the start, propose rolling it back to the last known-good version; it should reduce errors, with the risk of reverting that release\u2019s fixes. Verify against the checkout 500 rate and monitor for 10 minutes. **No production action taken:** a named incident commander and their explicit approval are required before rollback. Status update draft: \u201cCheckout 500s affect about one-third of customers; we\u2019re checking recent changes and preparing a reversible rollback. Next update by 23:45 +07.\u201d",
+ "usage": {
+  "total_nano_aiu": 247444000,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.119",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": null,
+ "duration_ms": 25072
+}
