@@ -415,7 +415,10 @@ class RepositoryTests(unittest.TestCase):
         def later(d):
             ms = d["milestones"]
             first_open = next(i for i, m in enumerate(ms) if m["status"] not in ("DONE", "VERIFIED", "NOT_APPLICABLE"))
-            d["current_milestone"] = ms[first_open + 1]["id"]
+            # Any other milestone violates the rule; pick a later one if it exists, else an earlier one (the first open
+            # milestone can be the last defined one, as after the v0.9.0 release).
+            other = first_open + 1 if first_open + 1 < len(ms) else first_open - 1
+            d["current_milestone"] = ms[other]["id"]
         rep = self.edit_state(later)
         self.assertTrue(any("earliest incomplete milestone" in x.message for x in rep.findings))
 
