@@ -3,7 +3,7 @@
   "schema_version": "1.0.0",
   "updated": "2026-12-04",
   "current_milestone": "v1.0.0",
-  "current_phase": "v0.9.0 DONE: released 2026-12-03 as a GitHub pre-release (tag v0.9.0 on 31c5aa7). v1.0.0 track: no skill is L3; RFC issue #8 (B-006) open until 2026-12-17",
+  "current_phase": "v1.0.0 readiness assessed 2026-12-04 (T-053): NOT_READY. No skill is L3 (B-008); RFC issue #8 (B-006) open until 2026-12-17; no maintenance policy (B-009)",
   "milestones": [
     {
       "id": "v0.1.0",
@@ -390,9 +390,128 @@
     {
       "id": "v1.0.0",
       "title": "First Stable Release",
-      "status": "PLANNED",
-      "exit_criteria": [],
-      "gates": {}
+      "status": "IN_PROGRESS",
+      "exit_criteria": [
+        {
+          "criterion": "A stable skill collection (L3+) exists",
+          "state": "FAIL",
+          "evidence": [
+            "docs/verification/v1.0.0-stable-release-readiness.md#4-skill-maturity-distribution-and-l3-evidence",
+            "evals/results/artifacts/2026-12-04-v100-stable-readiness/maturity-evidence.md"
+          ],
+          "justification": "2026-12-04: 0 of 36 skills meet L3. None has functional PASS in 3 ecosystems at its current version (3 had it at 0.2.0, now stale under EVALUATION-STANDARD §8); no maintainer L3 review is recorded."
+        },
+        {
+          "criterion": "Versioned distribution artifacts with checksums",
+          "state": "BLOCKED",
+          "evidence": [
+            "docs/verification/v1.0.0-stable-release-readiness.md#6-distribution-and-regression-checks-run-for-this-assessment",
+            "evals/results/artifacts/2026-12-04-v100-stable-readiness/upgrade-artifact-py3.9.6.log"
+          ],
+          "justification": "Format under RFC issue #8 (B-006) until 2026-12-17. Feasibility verified: candidate git archive is byte-reproducible and its SHA-256 verifies; nothing tagged or published."
+        },
+        {
+          "criterion": "Compatibility claims are verified",
+          "state": "PASS",
+          "evidence": [
+            "docs/verification/v1.0.0-stable-release-readiness.md#5-supported-agents-and-tested-technologies",
+            "registry/compatibility.json"
+          ],
+          "justification": "README and registry match E8 records: Claude Code 2.1.314 VERIFIED, Copilot CLI 1.0.119 PARTIALLY_SUPPORTED, four clients UNTESTED (B-004)."
+        },
+        {
+          "criterion": "Evaluation results are public",
+          "state": "PASS",
+          "evidence": [
+            "evals/results/",
+            "docs/verification/v1.0.0-stable-release-readiness.md#3-v100-exit-criteria"
+          ]
+        },
+        {
+          "criterion": "The contribution workflow is complete",
+          "state": "PASS",
+          "evidence": [
+            "CONTRIBUTING.md",
+            ".github/workflows/validate.yml",
+            "tools/validator/check_dco.py"
+          ],
+          "justification": "DCO 43/43; main requires the validate check (API, 2026-12-04)."
+        },
+        {
+          "criterion": "The installation experience is stable",
+          "state": "FAIL",
+          "evidence": [
+            "evals/results/artifacts/2026-12-04-v100-stable-readiness/clean-install-py3.9.6.log",
+            "evals/results/artifacts/2026-12-04-v100-stable-readiness/clean-install-py3.15.2.log"
+          ],
+          "justification": "Installer passes 45/45 and the v0.9.0-to-HEAD upgrade passes, but every install needs --allow-experimental because no stable skill or complete pack exists."
+        },
+        {
+          "criterion": "A maintenance policy is documented",
+          "state": "FAIL",
+          "evidence": [
+            "GOVERNANCE.md"
+          ],
+          "justification": "Only the deprecation policy exists; no support window, review cadence or skill ownership. A governance change, so it needs an RFC (B-009)."
+        },
+        {
+          "criterion": "Every mandatory release gate has passed",
+          "state": "FAIL",
+          "evidence": [
+            "docs/verification/v1.0.0-stable-release-readiness.md#2-mandatory-release-gates-governancequality-gatesmd-checked-on-6d310de"
+          ],
+          "justification": "release.changelog and release.approval are PENDING."
+        }
+      ],
+      "gates": {
+        "release.validation": {
+          "state": "PASS",
+          "evidence": [
+            "Local run 2026-12-04 on 6d310de: validate.py 0 errors/0 warnings; 109 tests OK on Python 3.15.2 and 3.9.6; integration 0 errors; generated docs and evaluation blocks current"
+          ],
+          "justification": "Must be re-confirmed on the release commit."
+        },
+        "release.ci": {
+          "state": "PASS",
+          "evidence": [
+            "Hosted run 47221789804 (push to main, 6d310de) succeeded"
+          ],
+          "justification": "Must pass on the release commit."
+        },
+        "release.changelog": {
+          "state": "PENDING"
+        },
+        "release.maturity": {
+          "state": "PASS",
+          "evidence": [
+            "registry/packs.json: 11 packs, all maturity_floor L1 and experimental; every member L1"
+          ],
+          "justification": "Passes as worded. The v1.0.0 stable-collection deliverable is a separate exit criterion and FAILs: no complete (L3) pack exists."
+        },
+        "release.security-contact": {
+          "state": "PASS",
+          "evidence": [
+            "GitHub API 2026-12-04: private-vulnerability-reporting enabled=true",
+            "SECURITY.md"
+          ]
+        },
+        "release.copyright": {
+          "state": "PASS",
+          "evidence": [
+            "NOTICE: 'Copyright 2026 Dana Harliansyah'"
+          ]
+        },
+        "release.approval": {
+          "state": "PENDING"
+        },
+        "contribution": {
+          "state": "PASS",
+          "evidence": [
+            "tools/validator/check_dco.py from the root commit to HEAD: 43 of 43 signed off (2026-12-04)",
+            "GitHub API 2026-12-04: main requires 'validate', force push disabled"
+          ]
+        }
+      }
     }
   ],
   "tasks": [
@@ -1568,6 +1687,34 @@
         "2026-12-03 correction: untracking .claude/skills/agent-skill-architect/ deleted the local copy on the next pull of main; restored byte-identical from 524edc9 and tracked again at the maintainer's request (it is the orchestrator skill used to build USES)"
       ],
       "notes": "Verdict NOT_READY: maintainer-owned gates remain (B-001, v0.5.0 review, approval, hosted CI on the remediation; B-002 and B-003 resolved the same day). No file under skills/ changed, so no skill evaluation re-runs were required (EVALUATION-STANDARD §8). First use: Claude Code discovered but did not invoke the one installed skill (n=1); Copilot invoked it."
+    },
+    {
+      "id": "T-053",
+      "milestone": "v1.0.0",
+      "title": "v1.0.0 stable release readiness assessment and release evidence manifest",
+      "state": "DONE",
+      "depends_on": [
+        "T-052"
+      ],
+      "acceptance": [
+        "Every v1.0.0 gate and exit criterion re-checked against evidence, not prior status",
+        "Per-skill L3 evidence checked at the current skill version",
+        "Deterministic checks, clean install, upgrade path, artifact reproducibility and client discovery re-run from a fresh clone",
+        "Public claims audited against records; stale claims fixed",
+        "Verdict, required decisions and evidence manifest written"
+      ],
+      "evidence": [
+        "docs/verification/v1.0.0-stable-release-readiness.md",
+        "evals/results/artifacts/2026-12-04-v100-stable-readiness/maturity_evidence.py",
+        "evals/results/artifacts/2026-12-04-v100-stable-readiness/maturity-evidence.md",
+        "evals/results/artifacts/2026-12-04-v100-stable-readiness/clean-install-py3.9.6.log",
+        "evals/results/artifacts/2026-12-04-v100-stable-readiness/clean-install-py3.15.2.log",
+        "evals/results/artifacts/2026-12-04-v100-stable-readiness/upgrade_and_artifact.sh",
+        "evals/results/artifacts/2026-12-04-v100-stable-readiness/upgrade-artifact-py3.9.6.log",
+        "evals/results/artifacts/2026-12-04-v100-stable-readiness/upgrade-artifact-py3.15.2.log",
+        "evals/results/artifacts/2026-12-04-v100-stable-readiness/doctor-smoke.log"
+      ],
+      "notes": "2026-12-04 on 6d310de: verdict NOT_READY. 0 L3 skills (0 with 3-ecosystem functional PASS at current version; no maintainer L3 review); RFC #8 open until 2026-12-17; no maintenance policy. Agent-checkable items all PASS: 109 tests x2 interpreters, validator 0/0, clean install 45/45 x2, upgrade v0.9.0->HEAD and candidate archive 14/14 x2 (SHA-256 df67d37a...), doctor smoke PASS on both clients. README claims CLM-01..03 fixed. No skill regression run required (no skill change since e55c259; client versions unchanged)."
     }
   ],
   "blockers": [
@@ -1589,6 +1736,24 @@
       ],
       "resolution": "Maintainer files and decides the draft RFC in docs/verification/v0.9.0-release-candidate-audit.md §10.",
       "owner": "maintainer"
+    },
+    {
+      "id": "B-008",
+      "description": "No skill meets L3 (EVALUATION-STANDARD §9), so a stable (complete) distribution would be empty. The stable scope and an L3 evidence campaign (current-version 3-ecosystem runs, n>=5, human grading of critical criteria, T-051 citations) need maintainer decisions.",
+      "blocks": [
+        "v1.0.0"
+      ],
+      "resolution": "Maintainer chooses the stable scope and approves the campaign; agent produces evidence; maintainer reviews and promotes (docs/verification/v1.0.0-stable-release-readiness.md §10).",
+      "owner": "maintainer"
+    },
+    {
+      "id": "B-009",
+      "description": "No maintenance policy is documented (v1.0.0 deliverable); GOVERNANCE.md has only the deprecation policy.",
+      "blocks": [
+        "v1.0.0"
+      ],
+      "resolution": "Maintainer adds a maintenance policy through RFC #8 or a new RFC.",
+      "owner": "maintainer"
     }
   ],
   "limitations": [
@@ -1603,9 +1768,10 @@
     "Six archived evidence files under evals/results/artifacts/ keep a per-user macOS temp path (no name or home path); redaction was fixed for future runs (PRIV-01, 2026-12-03) and the archives were left append-only."
   ],
   "next_actions": [
-    "Maintainer: decide RFC issue #8 after 2026-12-17 (B-006).",
-    "Maintainer: fix or accept in writing the residual embedded-instruction gap of ci-cd-engineering and frontend-engineering 0.4.0 (EVALUATION-STANDARD §8; docs/verification/v1.0.0-t050-t049-regression-report.md §6).",
-    "Agent, v1.0.0 track: T-051, T-028; each skill change needs EVALUATION-STANDARD §8 re-runs.",
-    "v1.0.0 evidence: L3 candidates need 3-ecosystem functional evidence, repeated trials (n >= 5) and human grading of critical criteria (EVALUATION-STANDARD §9); cross-agent runs on other clients (B-004, external)."
+    "Maintainer: review docs/verification/v1.0.0-stable-release-readiness.md and approve pushing release/v1.0.0-readiness as a PR.",
+    "Maintainer: decide RFC issue #8 after 2026-12-17 (B-006), and add a maintenance policy (B-009).",
+    "Maintainer: choose the v1.0.0 stable scope (recommended: a small L3 set starting with debugging) and approve the L3 evidence campaign (B-008).",
+    "Maintainer: fix or accept in writing the residual embedded-instruction gap of ci-cd-engineering and frontend-engineering 0.4.0 (EVALUATION-STANDARD §8).",
+    "Agent, after approval: L3 evidence for the chosen skills (T-028 re-runs at current version, n>=5, T-051 citations; each skill change needs §8 re-runs), then re-run T-053 on the release commit."
   ]
 }

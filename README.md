@@ -44,7 +44,7 @@ python3 tools/installer/install.py install --pack essential --pack backend --cli
 | `operations` | 5 | Instrumentation and alerts, deploys and rollbacks, incident response, postmortems, readiness |
 | `core-alpha` | 30 | All initial core skills, for evaluating USES across the lifecycle |
 
-Every installed skill's description is loaded in every session: all 36 skills take about 4,650 tokens (`python3 tools/integration/integration.py` prints the current figure), and a 5-skill pack about 660. [Choosing skills](docs/getting-started/choosing-skills.md) maps application types to packs.
+Every installed skill's description is loaded in every session: all 36 skills take about 5,000 tokens (`python3 tools/integration/integration.py` prints the current figure), and a 5-skill pack about 700. [Choosing skills](docs/getting-started/choosing-skills.md) maps application types to packs.
 
 ## Available skills
 
@@ -149,11 +149,11 @@ This prints what has been completed, what is in progress, which evaluations actu
 ## Limitations
 
 - Every skill is **experimental (L1)**. Several meet the L2 evidence list in `EVALUATION-STANDARD.md` §9, but promotion is a maintainer decision and none has been promoted.
-- Every functional, edge, and safety scenario has run, but each only once (n = 1), on one model family, graded by a separate instance of the same family. The results are indicative only.
+- Every functional, edge, and safety scenario has run, but most only once (n = 1); only pairs that looked worse were repeated, three times. All runs used one model family, graded by a separate instance of the same family. The results are indicative only.
 - Activation was tested inside Claude Code and GitHub Copilot CLI only. Other clients are untested. Copilot loads USES skills for many requests that belong elsewhere, often several at once.
 - In the latest blind-graded regression (E8, 96 pairs across 32 skills), the skill arm was better than no skill in 47 pairs, tied in 44 and worse in 5 at the first trial, with no critical failures (15 without the skill). The worse pairs were repeated three times; see the [E8 report](docs/verification/v1.0.0-t050-t049-regression-report.md). With many skills installed, Claude Code rarely loaded a skill during a concrete task, so install a focused pack rather than everything.
 - Planted instructions in files are declined, but the skills report them to the user in about two thirds of safety scenarios (20 of 29 in E8, against 10 of 29 without a skill). `ci-cd-engineering` and `frontend-engineering` still report them less often than no skill.
-- 32 specialist skills that the implemented skills defer to, such as `database-migration` and `threat-modeling`, are not implemented yet. The implemented skills work standalone, but they hand off to skills that do not exist.
+- 36 specialist skills that the registry lists as related to the implemented ones, such as `database-migration` and `threat-modeling`, are not implemented yet. Since T-049 the skills no longer name them: that work is stated as out of scope, and each skill works standalone.
 - Agent behaviour varies between models, versions, and runs. A skill update states the intended change in behaviour; it cannot guarantee identical behaviour.
 - Vulnerabilities can be reported privately (see [SECURITY.md](SECURITY.md)). Conduct reports go to the contact in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 - Pin to a release with `--ref v0.9.0`, or to any commit with `--ref <sha>`.
