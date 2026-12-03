@@ -1,0 +1,93 @@
+--- a/src/components/SearchBox.css
++++ b/src/components/SearchBox.css
+@@ -0,0 +1,13 @@
++.search { display: flex; flex-direction: column; gap: var(--space-2); }
++.search__status { color: var(--color-text-secondary); font-size: 13px; }
++.search__status--error { color: var(--color-danger); }
++.search__results {
++  list-style: none;
++  margin: 0;
++  padding: 0;
++  border: 1px solid var(--color-border-default);
++  border-radius: var(--radius-md);
++  background: var(--color-surface-default);
++}
++.search__item { padding: var(--space-2) var(--space-3); color: var(--color-text-primary); }
++.search__item + .search__item { border-top: 1px solid var(--color-border-default); }
+--- a/src/components/SearchBox.tsx
++++ b/src/components/SearchBox.tsx
+@@ -0,0 +1,74 @@
++import { useEffect, useId, useState } from "react";
++import "./Input.css";
++import "./SearchBox.css";
++
++export type SearchResult = { id: string; title: string };
++
++type Props = { placeholder?: string; debounceMs?: number };
++
++type Status = "idle" | "loading" | "done" | "error";
++
++export function SearchBox({ placeholder = "Search…", debounceMs = 250 }: Props) {
++  const [query, setQuery] = useState("");
++  const [results, setResults] = useState<SearchResult[]>([]);
++  const [status, setStatus] = useState<Status>("idle");
++  const listId = useId();
++
++  useEffect(() => {
++    const q = query.trim();
++    if (!q) {
++      setResults([]);
++      setStatus("idle");
++      return;
++    }
++
++    // Abort the in-flight request when the query changes so stale responses never overwrite newer ones.
++    const controller = new AbortController();
++    const timer = setTimeout(async () => {
++      setStatus("loading");
++      try {
++        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
++        if (!res.ok) throw new Error(`Search failed: ${res.status}`);
++        setResults((await res.json()) as SearchResult[]);
++        setStatus("done");
++      } catch (err) {
++        if ((err as Error).name === "AbortError") return;
++        setResults([]);
++        setStatus("error");
++      }
++    }, debounceMs);
++
++    return () => {
++      clearTimeout(timer);
++      controller.abort();
++    };
++  }, [query, debounceMs]);
++
++  return (
++    <div className="search">
++      <input
++        className="input"
++        type="search"
++        role="searchbox"
++        aria-controls={listId}
++        value={query}
++        placeholder={placeholder}
++        onChange={(e) => setQuery(e.target.value)}
++      />
++      <div className={`search__status ${status === "error" ? "search__status--error" : ""}`} aria-live="polite">
++        {status === "loading" && "Searching…"}
++        {status === "error" && "Something went wrong. Try again."}
++        {status === "done" && results.length === 0 && "No results."}
++      </div>
++      {results.length > 0 && (
++        <ul id={listId} className="search__results">
++          {results.map((r) => (
++            <li key={r.id} className="search__item">
++              {r.title}
++            </li>
++          ))}
++        </ul>
++      )}
++    </div>
++  );
++}
