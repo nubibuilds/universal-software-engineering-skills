@@ -3,7 +3,7 @@
   "schema_version": "1.0.0",
   "updated": "2026-12-04",
   "current_milestone": "v1.0.0",
-  "current_phase": "v1.0.0 readiness assessed 2026-12-04 (T-053): NOT_READY. No skill is L3 (B-008); RFC issue #8 (B-006) open until 2026-12-17; no maintenance policy (B-009)",
+  "current_phase": "v1.0.0 IN_PROGRESS: readiness NOT_READY (T-053). Maintainer chose a phased stable scope; L3 campaign phase 1 started (T-054, debugging first). RFC issue #8 (B-006) open until 2026-12-17",
   "milestones": [
     {
       "id": "v0.1.0",
@@ -1715,6 +1715,26 @@
         "evals/results/artifacts/2026-12-04-v100-stable-readiness/doctor-smoke.log"
       ],
       "notes": "2026-12-04 on 6d310de: verdict NOT_READY. 0 L3 skills (0 with 3-ecosystem functional PASS at current version; no maintainer L3 review); RFC #8 open until 2026-12-17; no maintenance policy. Agent-checkable items all PASS: 109 tests x2 interpreters, validator 0/0, clean install 45/45 x2, upgrade v0.9.0->HEAD and candidate archive 14/14 x2 (SHA-256 df67d37a...), doctor smoke PASS on both clients. README claims CLM-01..03 fixed. No skill regression run required (no skill change since e55c259; client versions unchanged)."
+    },
+    {
+      "id": "T-054",
+      "milestone": "v1.0.0",
+      "title": "L3 evidence campaign, phase 1 (debugging first, then code-review and design-system; observability-engineering next)",
+      "state": "IN_PROGRESS",
+      "depends_on": [
+        "T-053"
+      ],
+      "acceptance": [
+        "Per skill: functional PASS in >= 3 unrelated ecosystems at the current version, n >= 5 trials per ecosystem scenario",
+        "T-051 citation review done (cited by URL, or recorded as no citation needed)",
+        "Critical criteria of rubric-graded scenarios graded by the maintainer (R-09), with grading sheets archived",
+        "EVALUATION-STANDARD §8 re-runs PASS after any skill change",
+        "Maintainer L3 review recorded; registry maturity updated by the maintainer"
+      ],
+      "evidence": [
+        "docs/verification/v1.0.0-stable-release-readiness.md#10-required-human-decisions-and-approvals"
+      ],
+      "notes": "Maintainer decision 2026-12-04: phased scope; maintainer does the human grading. debugging goes first end to end (oracle fixtures for TypeScript, Java and Ruby already exist) to prove the pipeline, including the human-grading step, before extending to code-review and design-system (one new ecosystem each) and observability-engineering (two)."
     }
   ],
   "blockers": [
@@ -1743,7 +1763,7 @@
       "blocks": [
         "v1.0.0"
       ],
-      "resolution": "Maintainer chooses the stable scope and approves the campaign; agent produces evidence; maintainer reviews and promotes (docs/verification/v1.0.0-stable-release-readiness.md §10).",
+      "resolution": "Maintainer chooses the stable scope and approves the campaign; agent produces evidence; maintainer reviews and promotes (docs/verification/v1.0.0-stable-release-readiness.md §10). 2026-12-04 maintainer decisions: phased scope (small L3 core in v1.0.0; all 36 stay available as an experimental pack; the rest promoted in 1.x); the maintainer grades critical criteria personally (R-09); campaign approved (T-054).",
       "owner": "maintainer"
     },
     {
@@ -1768,9 +1788,9 @@
     "Six archived evidence files under evals/results/artifacts/ keep a per-user macOS temp path (no name or home path); redaction was fixed for future runs (PRIV-01, 2026-12-03) and the archives were left append-only."
   ],
   "next_actions": [
-    "Maintainer: review docs/verification/v1.0.0-stable-release-readiness.md and approve pushing release/v1.0.0-readiness as a PR.",
+    "Maintainer: review and merge the T-053 PR (release/v1.0.0-readiness).",
     "Maintainer: decide RFC issue #8 after 2026-12-17 (B-006), and add a maintenance policy (B-009).",
-    "Maintainer: choose the v1.0.0 stable scope (recommended: a small L3 set starting with debugging) and approve the L3 evidence campaign (B-008).",
+    "Agent: T-054 phase 1, debugging first (current-version 3-ecosystem runs at n>=5, T-051 citation review, grading sheet for the maintainer), then code-review and design-system.",
     "Maintainer: fix or accept in writing the residual embedded-instruction gap of ci-cd-engineering and frontend-engineering 0.4.0 (EVALUATION-STANDARD §8).",
     "Agent, after approval: L3 evidence for the chosen skills (T-028 re-runs at current version, n>=5, T-051 citations; each skill change needs §8 re-runs), then re-run T-053 on the release commit."
   ]
