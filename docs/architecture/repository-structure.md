@@ -43,7 +43,7 @@ This page shows what exists now. The full proposed target is in `MASTER_PROMPT.m
 │   ├── decisions/             ADRs
 │   └── architecture/          This page
 ├── .github/                   CI workflow, issue and PR templates, Dependabot
-└── .claude/skills/            Local tooling used by the maintainer's agent; not part of the USES distribution
+└── .claude/skills/            Maintainer-local agent tooling; git-ignored since 2026-12-03 and not part of the USES distribution
 ```
 
 Not yet created, deliberately (YAGNI): `packs/` (packs live in `registry/packs.json`), `profiles/` (a documented pack mapping in `docs/getting-started/choosing-skills.md`), `agents/`, `adapters/`, `integrations/`, `examples/`, and `registry/dependencies.json` (ADR-0003). `docs/verification/v0.5.0-lifecycle-design.md` §3 records why each one was deferred or rejected for v0.5.0. `tools/evaluation-runner/` covers activation routing and functional, safety, and baseline runs (T-027, done in v0.2.0).

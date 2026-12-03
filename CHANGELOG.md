@@ -4,6 +4,10 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-03
+
+First tagged release, published as a **pre-release** (public release candidate). It covers all work since the project started; the earlier milestones (v0.1.0 to v0.5.0) were not tagged. Every skill is L1 (Experimental) and needs `--allow-experimental`. Release readiness: `docs/verification/v0.9.0-release-candidate-audit.md`. The release procedure is proposed in RFC issue #8.
+
 ### Security (v0.9.0 release-candidate audit)
 - `tools/installer/install.py`: skill IDs read from `.uses/` state are now checked before use. Before this fix, a crafted backup or manifest, for example one committed in a cloned project, made `rollback` or `uninstall` delete directories outside the skill directory (SEC-01). Every command now refuses any ID that is not a plain skill ID and changes nothing. `doctor.py` reports such state instead of crashing.
 - `tools/evaluation-runner/headless.py`: evidence redaction now also removes temp paths that follow a JSON escape such as `\n` (PRIV-01). Six archived files from earlier runs keep a per-user macOS temp path, and they were left unchanged.
@@ -11,6 +15,12 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 ### Changed (repository settings, 2026-12-03, on maintainer approval)
 - GitHub private vulnerability reporting is enabled. `SECURITY.md` now points to it. `CODE_OF_CONDUCT.md` states that this channel is not for conduct reports, and that a conduct contact is still to be chosen (B-007).
 - `main` is protected: the `validate` check, which includes the DCO step, must pass before merge, and force pushes and branch deletion are disabled. `CONTRIBUTING.md` and `governance/quality-gates.md` are updated.
+
+### Changed (maintainer decisions, 2026-12-03)
+- `NOTICE`: the copyright holder is Dana Harliansyah (B-001).
+- `CODE_OF_CONDUCT.md`: the enforcement contact is nubibuilds@gmail.com (B-007).
+- `.claude/skills/agent-skill-architect/` is no longer tracked. It was the maintainer's tooling for building the skills, it is not part of the distribution, and it is now git-ignored (B-005).
+- The release procedure and distribution format are proposed as RFC issue #8, open for comment until 2026-12-17 (B-006).
 
 ### Fixed (v0.9.0 release-candidate audit)
 - `install.py update --force` now restores a locally modified skill when the source has not changed (INS-01). It used to report "up to date" and keep the edit.
