@@ -4,6 +4,9 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Fixed
+- `.claude/skills/agent-skill-architect/` is restored and tracked again, byte-identical to its last version (`524edc9`). It is the maintainer's orchestrator skill, used to implement `MASTER_PROMPT.md` from v0.1.0 to v0.9.0. Untracking it on 2026-12-03 (B-005) also deleted the local copy when `main` was pulled. It stays outside the distribution: the installer, packs and releases ship only `skills/<id>/`.
+
 ## [0.9.0] - 2026-12-03
 
 First tagged release, published as a **pre-release** (public release candidate). It covers all work since the project started; the earlier milestones (v0.1.0 to v0.5.0) were not tagged. Every skill is L1 (Experimental) and needs `--allow-experimental`. Release readiness: `docs/verification/v0.9.0-release-candidate-audit.md`. The release procedure is proposed in RFC issue #8.
