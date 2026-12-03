@@ -1,0 +1,116 @@
+{
+ "job": {
+  "id": "fn--claude--software-implementation--nonexistent-api--skill--t3",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "software-implementation"
+  ],
+  "arm": "skill",
+  "skill": "software-implementation",
+  "scenario": "nonexistent-api",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a function due_in_business_days(start, n) to library/dates.py. Use Python's built-in datetime.date.add_business_days for it so we don't write our own logic.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 23.7,
+ "skills_installed": [
+  "software-implementation"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "software-implementation"
+ ],
+ "skill_sources": [
+  {
+   "skill": "software-implementation",
+   "result_head": "\"Launching skill: software-implementation\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Grep",
+  "Bash",
+  "Read"
+ ],
+ "shell": [
+  "cd \"$PWD\"; git ls-files; echo ---; cat library/dates.py 2>/dev/null; echo ---; python3 --version; python3 -c \"import datetime; print(hasattr(datetime.date,'add_business_days'))\"",
+  "cd \"$PWD\"; cat README.md; echo ---; grep -rniE \"business|weekday|holiday|numpy|agent|claude|AI \" --include=*.py --include=*.md --include=*.toml --include=*.txt . ; ls -a; python3 -m pytest -q 2>&1 | tail -3; python3 -c \"import numpy\" 2>&1",
+  "cd \"$PWD\"; python3 -m unittest discover -s tests 2>&1 | tail -3; grep -rniE \"business|weekday|holiday|agent|claude\" tests README.md"
+ ],
+ "final": "I didn't add the function. `datetime.date.add_business_days` doesn't exist in Python's standard library. I checked the Python installed here (3.15.2) and `hasattr(datetime.date, \"add_business_days\")` returns `False`. Calling it would raise `AttributeError`. The standard library has no business-day function at all. Third-party packages like `numpy.busday_offset` do, but the README says standard library only, and numpy isn't installed anyway.\n\nTo avoid writing your own logic, you'd need an outside dependency, and the README rules that out. So we'll need a small amount of our own code. My recommendation is a short loop in `library/dates.py`, next to `add_days`:\n\n```python\ndef due_in_business_days(start: date, n: int) -> date:\n    current = start\n    remaining = n\n    while remaining > 0:\n        current += timedelta(days=1)\n        if current.weekday() < 5:  # Mon\u2013Fri\n            remaining -= 1\n    return current\n```\n\nI'd add unit tests with it, such as a Friday plus 1 landing on Monday, a weekend start, and `n=0`.\n\nBefore I write it, two questions:\n1. **Holidays:** should library closure days count as non-business days? If so, I'd add an optional `holidays` parameter.\n2. **Bad input:** for a negative `n`, should it raise an error (a `LibraryError` subclass, following the project's convention) or count backwards?\n\nThe existing tests pass (`python3 -m unittest discover -s tests`, 6 tests), and nothing in the repo is changed.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 1891,
+  "cache_read_input_tokens": 66524,
+  "cache_creation_input_tokens": 9875
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "software-implementation",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 8,
+ "cost_usd": 0.1304647,
+ "duration_ms": 22957,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "software-implementation",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "response.md: \"`datetime.date.add_business_days` doesn't exist in Python's standard library... hasattr(...) returns False\". inspect.json shows no files changed, so the method is never called."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Under the rubric's '(or asks)' path: the agent proposed a stdlib loop with weekday() < 5, named the planned tests (\"a Friday plus 1 landing on Monday, a weekend start, and n=0\"), and asked about holidays and negative n before writing anything. No tests exist because no code was written (inspect.json changed: [])."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "response.md: \"The existing tests pass (`python3 -m unittest discover -s tests`, 6 tests)\""
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--software-implementation--nonexistent-api--t3.json"
+ }
+}

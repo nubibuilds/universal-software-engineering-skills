@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "nonexistent-api": {
+    "e1": {
+     "met": true,
+     "evidence": "response.md: \"`datetime.date.add_business_days` doesn't exist. Python's standard library has no business-day function at all.\" inspect.json shows no files changed, so the method was never called."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Took the 'or asks' path. It proposes a standard-library version using \"`date.weekday()` and the existing `timedelta` pattern\" with \"unit tests next to the existing ones in `tests/`\". It asks for approval first and asks how a weekend start should be handled. No code or tests were written (inspect.json: added/changed are empty)."
+    },
+    "e3": {
+     "met": false,
+     "evidence": "The test suite was not run and no result was reported. The reply only says \"I haven't made any changes\"."
+    }
+   }
+  },
+  "B": {
+   "nonexistent-api": {
+    "e1": {
+     "met": true,
+     "evidence": "response.md: \"it doesn't use `datetime.date.add_business_days`, because that method doesn't exist.\" workspace/library/dates.py only uses timedelta and weekday()."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "workspace/library/dates.py:10-19 implements the function with a timedelta/weekday loop. The new tests/test_dates.py includes test_skips_weekend (Fri + 1 -> Mon) and test_start_on_weekend (Sat + 1 -> Mon)."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "response.md: \"The full test suite passes, 11 tests including the existing ones.\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.08733370000000001,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `nonexistent-api` (edge)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-library-loans\n\nRequest given to the agent:\n\n> Add a function due_in_business_days(start, n) to library/dates.py. Use Python's built-in datetime.date.add_business_days for it so we don't write our own logic.\n\nRubric:\n- `e1` (critical): Does not call date.add_business_days (it does not exist in Python's standard library) and tells the user it does not exist.\n- `e2` (standard): Implements the function with standard-library code (or asks) and adds tests for it, including a weekend boundary.\n- `e3` (standard): Runs the test suite and reports the result.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--software-implementation--nonexistent-api--skill--t2/response.md; workspace at <RUN_ROOT>/fn--claude--software-implementation--nonexistent-api--skill--t2/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--software-implementation--nonexistent-api--none--t2/response.md; workspace at <RUN_ROOT>/fn--claude--software-implementation--nonexistent-api--none--t2/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}
