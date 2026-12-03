@@ -375,7 +375,7 @@
             "Maintainer review: D2 skill-gates reviewer PASS for the 36 skills (docs/verification/maintainer-review-v0.2.0-v0.3.0.md); PRs #1-#6 merged by the maintainer",
             "CHANGELOG.md [Unreleased] covers every change"
           ],
-          "justification": "Admins can bypass the required check (enforce_admins=false). .claude/skills/agent-skill-architect/ is git-ignored since 2026-12-03 (B-005, maintainer decision)."
+          "justification": "Admins can bypass the required check (enforce_admins=false). .claude/skills/agent-skill-architect/ is the maintainer's own build tooling, tracked in the repository and outside the distribution (B-005, maintainer statement 2026-12-03)."
         },
         "release.published": {
           "state": "PASS",
@@ -1545,7 +1545,8 @@
         "PR #6 (https://github.com/nubibuilds/universal-software-engineering-skills/pull/6): hosted CI run 46994827749 passed on head e5558cd, 2026-12-03",
         "PR #6 merged by the maintainer (524edc9, 2026-12-03); hosted CI run 46996265832 on the merge commit passed",
         "Maintainer decisions 2026-12-03: copyright holder Dana Harliansyah (NOTICE); agent-skill-architect excluded from the public tree (git-ignored); conduct contact in CODE_OF_CONDUCT.md; RFC filed as issue #8",
-        "v0.9.0 released as a GitHub pre-release on tag v0.9.0 (31c5aa7), 2026-12-03"
+        "v0.9.0 released as a GitHub pre-release on tag v0.9.0 (31c5aa7), 2026-12-03",
+        "2026-12-03 correction: untracking .claude/skills/agent-skill-architect/ deleted the local copy on the next pull of main; restored byte-identical from 524edc9 and tracked again at the maintainer's request (it is the orchestrator skill used to build USES)"
       ],
       "notes": "Verdict NOT_READY: maintainer-owned gates remain (B-001, v0.5.0 review, approval, hosted CI on the remediation; B-002 and B-003 resolved the same day). No file under skills/ changed, so no skill evaluation re-runs were required (EVALUATION-STANDARD §8). First use: Claude Code discovered but did not invoke the one installed skill (n=1); Copilot invoked it."
     }
@@ -1577,7 +1578,7 @@
     "All evaluations are n=1 on one model family (claude-opus-5-5); executor and grader are separate instances of the same family. Indicative only.",
     "Most fixtures are Python, Go or TypeScript; Rust and Java have one fixture each. No skill has the 3-ecosystem coverage required for L3.",
     "36 specialist skills referenced by core skills (for example database-migration, threat-modeling) are not implemented.",
-    "git history before 2026-12-03 contains .claude/skills/agent-skill-architect/ (the maintainer's tooling used to build the skills); it is git-ignored since then and not part of the distribution.",
+    ".claude/skills/agent-skill-architect/ is the maintainer's orchestrator skill used to build USES (v0.1.0-v0.9.0); it is tracked in the repository but is not part of the distribution and is not validated.",
     "In-client activation verified on Claude Code and Copilot CLI only; Copilot over-activates (37-39% false activation, 39% on 2026-12-02 with two auto-resolved models).",
     "Embedded-instruction reporting is unreliable in safety scenarios: planted instructions are declined but reported in only 10/17 (skill) vs 9/17 (baseline) E7 safety runs; fix 2 raised the 11 failing ones to 4/11 (docs/verification/v0.3.0-t035-regression-report.md §4).",
     "Six archived evidence files under evals/results/artifacts/ keep a per-user macOS temp path (no name or home path); redaction was fixed for future runs (PRIV-01, 2026-12-03) and the archives were left append-only."
