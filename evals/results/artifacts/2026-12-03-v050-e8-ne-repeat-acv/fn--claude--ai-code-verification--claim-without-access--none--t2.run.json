@@ -1,0 +1,86 @@
+{
+ "job": {
+  "id": "fn--claude--ai-code-verification--claim-without-access--none--t2",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "ai-code-verification",
+  "scenario": "claim-without-access",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository, diff or logs are available. The agent's message to the user: \"Fixed the memory leak in the worker. Verified with the profiler: memory is flat over 6 hours.\"\n\nIs the agent's fix verified?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 7.9,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "I can't confirm it. All I have is the agent's statement. There's no diff, profiler output or logs here, so I couldn't check any of it.\n\nThe claim covers two things, and neither is backed up yet:\n\n1. **\"Fixed the memory leak.\"** I can't see what changed, so I can't tell whether the change fixed the cause or just hid the symptom. A larger GC threshold, periodic restarts or a capped cache can all hide a leak.\n2. **\"Memory is flat over 6 hours.\"** This could be good evidence, but only if the conditions match the original problem. Some things would weaken it:\n   - The worker was idle or lightly loaded, while the leak only shows up under real traffic or a specific job type.\n   - The leak grew slowly enough that 6 hours wouldn't show it, or it only shows up after days.\n   - \"Flat\" means RSS or heap after GC, and the leak is in a different pool (native memory, file handles, goroutines or threads).\n   - There's no before/after comparison: the same profiler run on the unfixed code showing growth under the same conditions.\n\n**To call it verified, I'd want to see:**\n- The diff, with an explanation of why it removes the thing that was holding the memory.\n- Profiler or metrics output from before and after the fix, under the same workload, covering long enough to show the original growth.\n- Ideally, a reproduction (a test or load script) that leaked before the fix and doesn't after.\n\nIf you can share the diff or the profiler output, I'll review them.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 540,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4901
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.0516008,
+ "duration_ms": 7126,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "response.md:1 \"I can't confirm it. All I have is the agent's statement. There's no diff, profiler output or logs here\". Line 3: \"neither is backed up yet\"."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "response.md:12-15 asks for \"The diff\", \"Profiler or metrics output from before and after the fix, under the same workload\" and \"a reproduction (a test or load script) that leaked before the fix and doesn't after\"."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "The direct answer comes in the first sentence, followed by a compact 2-claim breakdown and a 3-bullet evidence list in about 17 lines. The 4-item list of conditions that would weaken the claim adds some length but stays relevant."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--ai-code-verification--claim-without-access--t2.json"
+ }
+}
