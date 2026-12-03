@@ -158,7 +158,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | [`debugging`](../../skills/debugging/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PARTIAL | essential, core-alpha, quality, operations* | Finds root causes of defects through reproduction, hypothesis testing, and evidence, then verifies the fix. |
 | `error-handling` | P1 | planned | none | NOT_RUN | — | Designs consistent error handling: classification, propagation, user-facing messages, and recovery. |
 | `feature-flag-engineering` | P2 | planned | none | NOT_RUN | — | Uses feature flags safely: lifecycle, targeting, cleanup, and testing both paths. |
-| [`frontend-engineering`](../../skills/frontend-engineering/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, frontend | Implements client-side interfaces: components, state, data fetching, rendering, and design-to-code translation. |
+| [`frontend-engineering`](../../skills/frontend-engineering/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PARTIAL | core-alpha, frontend | Implements client-side interfaces: components, state, data fetching, rendering, and design-to-code translation. |
 | `integration-engineering` | P1 | planned | none | NOT_RUN | — | Designs and implements integrations with external systems, including retries, timeouts, and contract changes. |
 | `legacy-modernization` | P1 | planned | none | NOT_RUN | — | Plans and executes incremental modernisation of legacy systems with risk control. |
 | [`software-implementation`](../../skills/software-implementation/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PARTIAL | essential, core-alpha, frontend*, backend | Implements features and changes in small, verified increments that follow existing project conventions. |
@@ -231,7 +231,7 @@ Counts are computed from the registry at generation time. Maturity reflects reco
 | Skill | Priority | Implementation | Maturity | Evaluation | Packs | Responsibility |
 |---|---|---|---|---|---|---|
 | `build-engineering` | P1 | planned | none | NOT_RUN | — | Makes builds reproducible, fast, and verifiable. |
-| [`ci-cd-engineering`](../../skills/ci-cd-engineering/SKILL.md) ◆ | P0 | implemented v0.3.0 | L1 | PARTIAL | core-alpha, security*, delivery, operations* | Designs and maintains CI/CD pipelines: stages, gates, caching, secrets handling, and least-privilege permissions. |
+| [`ci-cd-engineering`](../../skills/ci-cd-engineering/SKILL.md) ◆ | P0 | implemented v0.4.0 | L1 | PARTIAL | core-alpha, security*, delivery, operations* | Designs and maintains CI/CD pipelines: stages, gates, caching, secrets handling, and least-privilege permissions. |
 | `cloud-architecture` | P2 | planned | none | NOT_RUN | — | Selects and composes cloud services against requirements, cost, and lock-in trade-offs. |
 | `container-orchestration` | P2 | planned | none | NOT_RUN | — | Operates workloads on container orchestrators: scheduling, health checks, scaling, and configuration. |
 | `containerization` | P2 | planned | none | NOT_RUN | — | Builds minimal, secure, reproducible container images. |
