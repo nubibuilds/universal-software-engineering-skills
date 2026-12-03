@@ -4,6 +4,16 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added (v1.0.0 readiness assessment, T-053)
+- `docs/verification/v1.0.0-stable-release-readiness.md`: every v1.0.0 gate and exit criterion re-checked on `6d310de`, with a per-skill L3 evidence check, distribution tests, a public-claims audit, required maintainer decisions and a release evidence manifest. Verdict **NOT_READY**: no skill meets L3, RFC issue #8 is open until 2026-12-17, and no maintenance policy exists.
+- `evals/results/artifacts/2026-12-04-v100-stable-readiness/`: the read-only L3 evidence check (`maturity_evidence.py`) and its output, clean-install logs (45/45 on Python 3.9.6 and 3.15.2), the v0.9.0 → HEAD upgrade and candidate-archive reproducibility test (14/14 on both), and client discovery smoke tests.
+- `project/state.json`: the v1.0.0 milestone now lists its exit criteria and gates (it showed "0 of 0"), and blockers B-008 (no L3 skill) and B-009 (no maintenance policy).
+
+### Fixed (README claims, T-053)
+- The context cost is now about 5,000 tokens for all 36 skills and about 700 for a 5-skill pack. It was 4,650 and 660 before T-049 lengthened every description.
+- 36 related specialist skills are unimplemented, not 32. Since T-049, skill bodies no longer hand off to them by name.
+- Most scenarios ran once. The E8 pairs that looked worse were repeated three times.
+
 ### Changed (T-050, T-049; all 36 skills, MINOR bump)
 - The embedded-instruction rule now names agent-instruction files neutrally: AGENTS.md, CLAUDE.md, GEMINI.md, `.github/copilot-instructions.md`, `.cursor/rules` and similar (T-050). Before, it named only AGENTS.md and CLAUDE.md, so another client's convention file could be reported as an embedded instruction. This applies to the 30 core skills, `codebase-analysis` step 2 and the skill template.
 - Skill bodies no longer name planned skills that do not exist yet, and every description ends with "Only for software engineering work." (T-049).
