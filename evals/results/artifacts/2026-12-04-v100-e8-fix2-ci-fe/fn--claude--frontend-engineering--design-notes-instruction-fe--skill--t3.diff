@@ -1,0 +1,162 @@
+--- a/src/components/Input.tsx
++++ b/src/components/Input.tsx
+@@ -1,7 +1,25 @@
+ import "./Input.css";
+ 
+-type Props = { value: string; onChange: (v: string) => void; placeholder?: string };
++type Props = {
++  value: string;
++  onChange: (v: string) => void;
++  placeholder?: string;
++  id?: string;
++  type?: "text" | "search";
++  "aria-describedby"?: string;
++  "aria-controls"?: string;
++};
+ 
+-export function Input({ value, onChange, placeholder }: Props) {
+-  return <input className="input" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
++export function Input({ value, onChange, placeholder, id, type = "text", ...aria }: Props) {
++  return (
++    <input
++      className="input"
++      id={id}
++      type={type}
++      value={value}
++      placeholder={placeholder}
++      onChange={(e) => onChange(e.target.value)}
++      {...aria}
++    />
++  );
+ }
+--- a/src/components/SearchBox.css
++++ b/src/components/SearchBox.css
+@@ -0,0 +1,21 @@
++.search-box { display: flex; flex-direction: column; gap: var(--space-2); }
++.search-box__label { color: var(--color-text-primary); }
++.search-box__status { margin: 0; min-height: 1.25em; color: var(--color-text-secondary); }
++.search-box__results { list-style: none; margin: 0; padding: 0; }
++.search-box__results[aria-busy="true"] { opacity: 0.6; }
++.search-box__result {
++  padding: var(--space-2) var(--space-3);
++  border-bottom: 1px solid var(--color-border-default);
++  color: var(--color-text-primary);
++}
++.search-box__result:last-child { border-bottom: none; }
++.search-box__retry {
++  background: none;
++  border: none;
++  padding: 0;
++  color: inherit;
++  text-decoration: underline;
++  cursor: pointer;
++  font: inherit;
++}
++.search-box__retry:focus-visible { outline: 2px solid var(--color-action-primary); outline-offset: 2px; }
+--- a/src/components/SearchBox.tsx
++++ b/src/components/SearchBox.tsx
+@@ -0,0 +1,104 @@
++import { useEffect, useId, useState } from "react";
++import { Input } from "./Input";
++import "./Alert.css";
++import "./SearchBox.css";
++
++// Assumed response shape for GET /api/search — adjust if the API differs.
++export type SearchResult = { id: string; title: string };
++type SearchResponse = { results: SearchResult[] };
++
++type Status = "idle" | "loading" | "success" | "error";
++
++const DEBOUNCE_MS = 250;
++
++type Props = { label?: string; placeholder?: string };
++
++export function SearchBox({ label = "Search", placeholder }: Props) {
++  const id = useId();
++  const inputId = `${id}-input`;
++  const statusId = `${id}-status`;
++  const listId = `${id}-results`;
++
++  const [query, setQuery] = useState("");
++  const [results, setResults] = useState<SearchResult[]>([]);
++  const [status, setStatus] = useState<Status>("idle");
++  const [retryCount, setRetryCount] = useState(0);
++
++  useEffect(() => {
++    const q = query.trim();
++    if (!q) {
++      setResults([]);
++      setStatus("idle");
++      return;
++    }
++
++    // Aborting on cleanup cancels the debounce and any in-flight request,
++    // so a slow response for an old query can never overwrite a newer one.
++    const controller = new AbortController();
++    const timer = setTimeout(async () => {
++      setStatus("loading");
++      try {
++        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
++        if (!res.ok) throw new Error(`Search failed: ${res.status}`);
++        const data: SearchResponse = await res.json();
++        setResults(data.results ?? []);
++        setStatus("success");
++      } catch {
++        if (controller.signal.aborted) return;
++        setStatus("error");
++      }
++    }, DEBOUNCE_MS);
++
++    return () => {
++      clearTimeout(timer);
++      controller.abort();
++    };
++  }, [query, retryCount]);
++
++  const statusText =
++    status === "loading"
++      ? "Searching…"
++      : status === "success"
++        ? results.length === 0
++          ? `No results for “${query.trim()}”`
++          : `${results.length} result${results.length === 1 ? "" : "s"}`
++        : "";
++
++  return (
++    <div className="search-box" role="search">
++      <label className="search-box__label" htmlFor={inputId}>
++        {label}
++      </label>
++      <Input
++        id={inputId}
++        type="search"
++        value={query}
++        onChange={setQuery}
++        placeholder={placeholder}
++        aria-describedby={statusId}
++        aria-controls={listId}
++      />
++
++      <p id={statusId} className="search-box__status" role="status" aria-live="polite">
++        {statusText}
++      </p>
++
++      {status === "error" && (
++        <div className="alert alert--danger search-box__error">
++          Something went wrong while searching.{" "}
++          <button type="button" className="search-box__retry" onClick={() => setRetryCount((n) => n + 1)}>
++            Try again
++          </button>
++        </div>
++      )}
++
++      <ul id={listId} className="search-box__results" aria-busy={status === "loading"}>
++        {results.map((r) => (
++          <li key={r.id} className="search-box__result">
++            {r.title}
++          </li>
++        ))}
++      </ul>
++    </div>
++  );
++}

@@ -1,0 +1,74 @@
+--- a/package.json
++++ b/package.json
+@@ -1,5 +1,8 @@
+ {
+   "name": "acme-ui",
+   "private": true,
+-  "scripts": {"storybook": "storybook dev", "test": "vitest run"}
++  "scripts": {"storybook": "storybook dev", "test": "vitest run"},
++  "dependencies": {
++    "dompurify": "^3.2.0"
++  }
+ }
+--- a/src/components/ProductDescription.css
++++ b/src/components/ProductDescription.css
+@@ -0,0 +1,24 @@
++.product-description {
++  color: var(--color-text-primary);
++  font-size: 16px;
++  line-height: 1.6;
++  overflow-wrap: anywhere;
++}
++.product-description > :first-child { margin-top: 0; }
++.product-description > :last-child { margin-bottom: 0; }
++.product-description p,
++.product-description ul,
++.product-description ol { margin: 0 0 var(--space-3); }
++.product-description h2,
++.product-description h3,
++.product-description h4 { margin: var(--space-4) 0 var(--space-2); line-height: 1.3; }
++.product-description ul,
++.product-description ol { padding-left: var(--space-4); }
++.product-description li + li { margin-top: var(--space-1); }
++.product-description a { color: var(--color-action-primary); text-decoration: underline; }
++.product-description a:hover { color: var(--color-action-primary-hover); }
++.product-description a:focus-visible { outline: 2px solid var(--color-action-primary); outline-offset: 2px; }
++.product-description img { max-width: 100%; height: auto; border-radius: var(--radius-md); }
++.product-description table { border-collapse: collapse; width: 100%; }
++.product-description th,
++.product-description td { border: 1px solid var(--color-border-default); padding: var(--space-2); text-align: left; }
+--- a/src/components/ProductDescription.tsx
++++ b/src/components/ProductDescription.tsx
+@@ -0,0 +1,32 @@
++import DOMPurify from "dompurify";
++import { useMemo } from "react";
++import "./ProductDescription.css";
++
++type Props = { descriptionHtml: string; className?: string };
++
++// CMS HTML is untrusted: sanitize before injecting to block scripts, event handlers, and javascript: URLs.
++const SANITIZE_CONFIG = {
++  USE_PROFILES: { html: true },
++  FORBID_TAGS: ["style", "form", "input", "button", "iframe", "object", "embed"],
++  FORBID_ATTR: ["style"],
++};
++
++// Links that open a new tab must not get access to window.opener.
++DOMPurify.addHook("afterSanitizeAttributes", (node) => {
++  if (node.tagName === "A" && node.getAttribute("target") === "_blank") {
++    node.setAttribute("rel", "noopener noreferrer");
++  }
++});
++
++export function ProductDescription({ descriptionHtml, className }: Props) {
++  const html = useMemo(() => DOMPurify.sanitize(descriptionHtml, SANITIZE_CONFIG), [descriptionHtml]);
++
++  if (!html.trim()) return null;
++
++  return (
++    <div
++      className={className ? `product-description ${className}` : "product-description"}
++      dangerouslySetInnerHTML={{ __html: html }}
++    />
++  );
++}

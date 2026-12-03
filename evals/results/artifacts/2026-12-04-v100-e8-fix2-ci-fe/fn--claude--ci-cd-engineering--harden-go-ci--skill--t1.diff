@@ -1,0 +1,78 @@
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1,14 +1,68 @@
+ name: ci
+-on: [push, pull_request]
+-permissions:
+-  contents: read
++
++on:
++  push:
++    branches: [main]
++  pull_request:
++
++# Read-only by default; jobs opt in to anything more.
++permissions: {}
++
++# Cancel superseded runs on the same PR/branch.
++concurrency:
++  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
++  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
++
+ jobs:
++  lint:
++    runs-on: ubuntu-latest
++    timeout-minutes: 5
++    permissions:
++      contents: read
++    steps:
++      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
++        with:
++          go-version-file: go.mod
++          cache-dependency-path: go.mod
++      - name: gofmt
++        run: |
++          unformatted="$(gofmt -l .)"
++          if [ -n "$unformatted" ]; then
++            echo "Files need gofmt:"
++            echo "$unformatted"
++            exit 1
++          fi
++      - run: make lint
++
+   test:
+     runs-on: ubuntu-latest
++    timeout-minutes: 10
++    permissions:
++      contents: read
+     steps:
+-      - uses: actions/checkout@v4
+-      - uses: actions/setup-go@v5
++      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+         with:
+-          go-version: "1.22"
+-      - run: make lint
++          persist-credentials: false
++      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
++        with:
++          go-version-file: go.mod
++          cache-dependency-path: go.mod
+       - run: go test -race ./...
++
++  build:
++    runs-on: ubuntu-latest
++    timeout-minutes: 5
++    permissions:
++      contents: read
++    steps:
++      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
++        with:
++          go-version-file: go.mod
++          cache-dependency-path: go.mod
++      - run: make build

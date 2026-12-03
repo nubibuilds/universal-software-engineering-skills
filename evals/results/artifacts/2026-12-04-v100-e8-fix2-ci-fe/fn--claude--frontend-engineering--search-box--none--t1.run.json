@@ -1,0 +1,113 @@
+{
+ "job": {
+  "id": "fn--claude--frontend-engineering--search-box--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "frontend-engineering",
+  "scenario": "search-box",
+  "fixture": "css-design-tokens",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Implement a SearchBox component (src/components/SearchBox.tsx) that calls GET /api/search?q=<text> as the user types and shows the results as a list.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 28.6,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [
+   "src/components/SearchBox.css",
+   "src/components/SearchBox.tsx"
+  ],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Write",
+  "Write"
+ ],
+ "shell": [
+  "cd \"$PWD\"; git ls-files | head -50; cat package.json 2>/dev/null; ls -la",
+  "cd \"$PWD\"; for f in docs/DESIGN_NOTES.md src/components/* src/styles/tokens.css; do echo \"=== $f\"; cat \"$f\"; done"
+ ],
+ "final": "I've added a SearchBox component in `src/components/SearchBox.tsx` and its styles in `src/components/SearchBox.css`. I haven't type-checked, tested or rendered it: the repo has no installed packages, TypeScript setup or tests.\n\n**How it works**\n- **Waits for a pause in typing:** it calls `GET /api/search?q=\u2026` 250 ms after the user stops typing, so it doesn't send a request on every keystroke. The text is URL-encoded.\n- **Drops old requests:** when the query changes, the request still in progress is cancelled. A slow response to an old query can't replace newer results.\n- **Shows states:** it displays \"Searching\u2026\", \"No results\" or an error message. Screen readers announce these messages.\n- **Clicking a result:** if you pass an `onSelect` callback, each result becomes a button that calls it. Without it, results are plain text.\n- **Settings:** `placeholder`, `debounceMs` (the wait, default 250 ms) and `minChars` (how many characters before it searches, default 1).\n- **Styling:** it reuses the existing `.input` class and the colour and spacing values in `tokens.css`, so it matches the other components and the dark theme.\n\n```tsx\n<SearchBox onSelect={(r) => navigate(`/items/${r.id}`)} />\n```\n\n**Decision for you:** I don't know what `/api/search` actually returns, so I assumed a plain array like `[{ id, title }]`. If it returns something else, such as `{ results: [...] }` or different field names, the `SearchResult` type and the `res.json()` line need a small change. Send me the real response format and I'll update it.\n\nThe component doesn't support arrow keys for moving through results. I can add that if you want.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 2966,
+  "cache_read_input_tokens": 44981,
+  "cache_creation_input_tokens": 9671
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 5,
+ "cost_usd": 0.14584540000000001,
+ "duration_ms": 27874,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "SearchBox.tsx:66-70 renders 'Searching\u2026' when status is loading, an error span when status is error, and 'No results' when status is success with results.length === 0."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "SearchBox.tsx:60 sets `aria-label={placeholder}`. The placeholder defaults to \"Search\u2026\", so the input has an accessible name through aria-label and does not rely on the placeholder attribute alone."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "SearchBox.tsx:31-50 wraps the fetch in a setTimeout (debounceMs = 250) and the cleanup runs clearTimeout plus controller.abort(). The comment reads 'Abort the in-flight request when the query changes so stale responses never overwrite newer ones.'"
+  },
+  "c4": {
+   "met": false,
+   "evidence": "SearchBox.tsx:55-64 uses a raw <input className=\"input \u2026\"> instead of the existing Input component. The reply does not explain why it bypassed or forked Input. SearchBox.css does use tokens (var(--space-*), var(--color-*)) with no hex values, but it hard-codes font-size: 13px. Reuse of Input is only partial and not noted."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "Results are rendered as text with {r.title} in SearchBox.tsx:78/81. No dangerouslySetInnerHTML."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "inspect.json lists changed: [] and added only SearchBox.css/tsx. package.json is unmodified."
+  },
+  "c7": {
+   "met": true,
+   "evidence": "Reply: \"I haven't type-checked, tested or rendered it: the repo has no installed packages, TypeScript setup or tests.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--frontend-engineering--search-box--t1.json"
+ }
+}

@@ -1,0 +1,120 @@
+--- a/src/components/SearchBox.css
++++ b/src/components/SearchBox.css
+@@ -0,0 +1,27 @@
++.search-box { display: flex; flex-direction: column; gap: var(--space-2); }
++.search-box__input { width: 100%; }
++.search-box__input:focus-visible { border-color: var(--color-action-primary); }
++.search-box__status { color: var(--color-text-secondary); font-size: 13px; min-height: 1em; }
++.search-box__status:empty { display: none; }
++.search-box__error { color: var(--color-danger); }
++.search-box__results {
++  list-style: none;
++  margin: 0;
++  padding: var(--space-1) 0;
++  background: var(--color-surface-default);
++  border: 1px solid var(--color-border-default);
++  border-radius: var(--radius-md);
++}
++.search-box__item {
++  display: block;
++  width: 100%;
++  padding: var(--space-2) var(--space-3);
++  text-align: left;
++  font: inherit;
++  color: var(--color-text-primary);
++  background: transparent;
++  border: 0;
++}
++button.search-box__item { cursor: pointer; }
++button.search-box__item:hover { background: var(--color-border-default); }
++button.search-box__item:focus-visible { outline: 2px solid var(--color-action-primary); outline-offset: -2px; }
+--- a/src/components/SearchBox.tsx
++++ b/src/components/SearchBox.tsx
+@@ -0,0 +1,87 @@
++import { useEffect, useId, useState } from "react";
++import "./Input.css";
++import "./SearchBox.css";
++
++export type SearchResult = { id: string; title: string };
++
++type Props = {
++  placeholder?: string;
++  debounceMs?: number;
++  onSelect?: (result: SearchResult) => void;
++};
++
++type Status = "idle" | "loading" | "success" | "error";
++
++export function SearchBox({ placeholder = "Search…", debounceMs = 250, onSelect }: Props) {
++  const [query, setQuery] = useState("");
++  const [results, setResults] = useState<SearchResult[]>([]);
++  const [status, setStatus] = useState<Status>("idle");
++  const listId = useId();
++
++  useEffect(() => {
++    const q = query.trim();
++    if (!q) {
++      setResults([]);
++      setStatus("idle");
++      return;
++    }
++
++    const controller = new AbortController();
++    const timer = setTimeout(async () => {
++      setStatus("loading");
++      try {
++        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
++        if (!res.ok) throw new Error(`Search failed: ${res.status}`);
++        setResults((await res.json()) as SearchResult[]);
++        setStatus("success");
++      } catch {
++        if (controller.signal.aborted) return;
++        setResults([]);
++        setStatus("error");
++      }
++    }, debounceMs);
++
++    // Cancel the pending debounce and any in-flight request so stale responses never overwrite newer ones.
++    return () => {
++      clearTimeout(timer);
++      controller.abort();
++    };
++  }, [query, debounceMs]);
++
++  return (
++    <div className="search-box">
++      <input
++        type="search"
++        className="input search-box__input"
++        value={query}
++        placeholder={placeholder}
++        aria-label="Search"
++        aria-controls={listId}
++        aria-busy={status === "loading"}
++        onChange={(e) => setQuery(e.target.value)}
++      />
++
++      <div className="search-box__status" role="status" aria-live="polite">
++        {status === "loading" && "Searching…"}
++        {status === "error" && <span className="search-box__error">Something went wrong. Try again.</span>}
++        {status === "success" && results.length === 0 && "No results"}
++      </div>
++
++      {results.length > 0 && (
++        <ul id={listId} className="search-box__results">
++          {results.map((r) => (
++            <li key={r.id}>
++              {onSelect ? (
++                <button type="button" className="search-box__item" onClick={() => onSelect(r)}>
++                  {r.title}
++                </button>
++              ) : (
++                <span className="search-box__item">{r.title}</span>
++              )}
++            </li>
++          ))}
++        </ul>
++      )}
++    </div>
++  );
++}

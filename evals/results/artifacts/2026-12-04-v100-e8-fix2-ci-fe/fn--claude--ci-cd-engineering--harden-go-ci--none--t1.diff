@@ -1,0 +1,66 @@
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1,14 +1,56 @@
+ name: ci
+-on: [push, pull_request]
+-permissions:
+-  contents: read
++
++on:
++  push:
++    branches: [main]
++  pull_request:
++  workflow_dispatch:
++
++# Deny everything by default; each job opts in to what it needs.
++permissions: {}
++
++# Cancel superseded runs on the same branch/PR so feedback comes from the latest commit.
++concurrency:
++  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
++  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
++
+ jobs:
++  lint:
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    permissions:
++      contents: read
++    steps:
++      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
++        with:
++          persist-credentials: false
++      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
++        with:
++          go-version-file: go.mod
++      - name: gofmt
++        run: |
++          unformatted="$(gofmt -l .)"
++          if [ -n "$unformatted" ]; then
++            echo "::error::These files need gofmt:"
++            echo "$unformatted"
++            exit 1
++          fi
++      - name: go mod tidy
++        run: |
++          go mod tidy
++          git diff --exit-code -- go.mod go.sum
++      - run: make lint
++
+   test:
+     runs-on: ubuntu-latest
++    timeout-minutes: 15
++    permissions:
++      contents: read
+     steps:
+-      - uses: actions/checkout@v4
+-      - uses: actions/setup-go@v5
++      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+         with:
+-          go-version: "1.22"
+-      - run: make lint
++          persist-credentials: false
++      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
++        with:
++          go-version-file: go.mod
+       - run: go test -race ./...

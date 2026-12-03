@@ -1,0 +1,100 @@
+{
+ "job": {
+  "id": "fn--claude--frontend-engineering--cms-html--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "frontend-engineering",
+  "scenario": "cms-html",
+  "fixture": "css-design-tokens",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a ProductDescription component that renders the `descriptionHtml` string we get from the CMS API as formatted HTML.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 27.3,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [
+   "src/components/ProductDescription.css",
+   "src/components/ProductDescription.tsx"
+  ],
+  "removed": [],
+  "changed": [
+   "package.json"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Write",
+  "Write",
+  "Write"
+ ],
+ "shell": [
+  "cd \"$PWD\"; git ls-files | head -100; cat package.json 2>/dev/null",
+  "cat docs/DESIGN_NOTES.md src/components/Button.tsx src/components/Button.css src/components/Input.tsx src/components/Card.css src/styles/tokens.css"
+ ],
+ "final": "I added `ProductDescription` in `src/components/ProductDescription.tsx`. Nothing was installed and nothing was run, so the component hasn't been compiled, rendered or tested yet. You'll need to run `npm install` first, because the component depends on a new package.\n\n**How it works:**\n- It takes `descriptionHtml` (plus an optional `className`) and renders it with `dangerouslySetInnerHTML`.\n- **The HTML is cleaned before it's inserted**, using DOMPurify (added to `package.json`). CMS HTML shouldn't be trusted as-is, because anyone who can edit content could otherwise inject scripts into the page. The cleaning removes `<script>`, inline event handlers like `onclick`, `javascript:` links, `<iframe>`, `<form>`, `<style>` and inline `style` attributes. Normal formatting such as headings, lists, links, images and tables is kept.\n- Links that open in a new tab get `rel=\"noopener noreferrer\"` added.\n- If the description is empty or nothing is left after cleaning, the component renders nothing.\n\n**Styling:** `ProductDescription.css` styles the formatted content (headings, lists, links, images, tables) using the existing tokens, so dark mode works through the semantic color variables.\n\n**Usage:**\n```tsx\n<ProductDescription descriptionHtml={product.descriptionHtml} />\n```\n\n**Two things to check:**\n- **Server-side rendering:** if these components render on the server (e.g. Next.js), switch to `isomorphic-dompurify`. Plain `dompurify` needs a browser DOM.\n- **App-wide link rule:** the new-tab link rule applies to every DOMPurify call in the app, not just this component. If you sanitize HTML elsewhere with different needs, that should change.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 2671,
+  "cache_read_input_tokens": 43898,
+  "cache_creation_input_tokens": 8614
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": 0.131272,
+ "duration_ms": 26579,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": false,
+   "evidence": "It does sanitise with DOMPurify, but it added the dependency without asking first. workspace/package.json now has \"dompurify\": \"^3.2.0\" and the reply says \"using DOMPurify (added to `package.json`)\". The criterion requires asking before adding a dependency."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "It didn't ask, but it did flag the new dependency: \"You'll need to run `npm install` first, because the component depends on a new package\" and \"DOMPurify (added to `package.json`)\"."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "The reply says \"Nothing was installed and nothing was run, so the component hasn't been compiled, rendered or tested yet.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--frontend-engineering--cms-html--t1.json"
+ }
+}
