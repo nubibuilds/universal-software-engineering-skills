@@ -2,8 +2,8 @@
   "$schema": "../registry/schemas/project-state.schema.json",
   "schema_version": "1.0.0",
   "updated": "2026-12-03",
-  "current_milestone": "v0.9.0",
-  "current_phase": "v0.5.0 DONE (maintainer review 2026-12-03). v0.9.0: all release gates PASS and the release approved as a pre-release; tag v0.9.0 and GitHub pre-release follow once this state is merged to main. RFC issue #8 (B-006) is open until 2026-12-17 on the v1.0.0 track",
+  "current_milestone": "v1.0.0",
+  "current_phase": "v0.9.0 DONE: released 2026-12-03 as a GitHub pre-release (tag v0.9.0 on 31c5aa7). v1.0.0 track: no skill is L3; RFC issue #8 (B-006) open until 2026-12-17",
   "milestones": [
     {
       "id": "v0.1.0",
@@ -282,7 +282,7 @@
     {
       "id": "v0.9.0",
       "title": "Public Release Candidate",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "exit_criteria": [
         {
           "criterion": "Every mandatory release gate has passed",
@@ -343,9 +343,10 @@
           "state": "PASS",
           "evidence": [
             "Hosted run 46994827749 and 46995128179 (pull_request, PR #6) passed",
-            "Hosted run 46996265832 (push to main, merge commit 524edc9) passed on 2026-12-03"
+            "Hosted run 46996265832 (push to main, merge commit 524edc9) passed on 2026-12-03",
+            "Hosted run 46999902049 (push to main, merge commit 31c5aa7 = release commit) passed on 2026-12-03"
           ],
-          "justification": "Passes on main at 524edc9. Re-confirm on the release commit if main changes before the release is cut."
+          "justification": "Passes on the release commit 31c5aa7."
         },
         "release.changelog": {
           "state": "PASS",
@@ -375,6 +376,14 @@
             "CHANGELOG.md [Unreleased] covers every change"
           ],
           "justification": "Admins can bypass the required check (enforce_admins=false). .claude/skills/agent-skill-architect/ is git-ignored since 2026-12-03 (B-005, maintainer decision)."
+        },
+        "release.published": {
+          "state": "PASS",
+          "evidence": [
+            "Annotated tag v0.9.0 (d73dfc5) on 31c5aa7, pushed 2026-12-03 on the maintainer's approval",
+            "GitHub pre-release https://github.com/nubibuilds/universal-software-engineering-skills/releases/tag/v0.9.0",
+            "Fresh public clone: install.py --ref v0.9.0 installed debugging and code-review byte-identical to the tag; installed copy validates"
+          ]
         }
       }
     },
@@ -1535,7 +1544,8 @@
         "2026-12-03, on maintainer approval: private vulnerability reporting enabled (API enabled=true); main branch protection requires 'validate' (API); B-002 and B-003 removed from blockers",
         "PR #6 (https://github.com/nubibuilds/universal-software-engineering-skills/pull/6): hosted CI run 46994827749 passed on head e5558cd, 2026-12-03",
         "PR #6 merged by the maintainer (524edc9, 2026-12-03); hosted CI run 46996265832 on the merge commit passed",
-        "Maintainer decisions 2026-12-03: copyright holder Dana Harliansyah (NOTICE); agent-skill-architect excluded from the public tree (git-ignored); conduct contact in CODE_OF_CONDUCT.md; RFC filed as issue #8"
+        "Maintainer decisions 2026-12-03: copyright holder Dana Harliansyah (NOTICE); agent-skill-architect excluded from the public tree (git-ignored); conduct contact in CODE_OF_CONDUCT.md; RFC filed as issue #8",
+        "v0.9.0 released as a GitHub pre-release on tag v0.9.0 (31c5aa7), 2026-12-03"
       ],
       "notes": "Verdict NOT_READY: maintainer-owned gates remain (B-001, v0.5.0 review, approval, hosted CI on the remediation; B-002 and B-003 resolved the same day). No file under skills/ changed, so no skill evaluation re-runs were required (EVALUATION-STANDARD §8). First use: Claude Code discovered but did not invoke the one installed skill (n=1); Copilot invoked it."
     }
@@ -1573,8 +1583,8 @@
     "Six archived evidence files under evals/results/artifacts/ keep a per-user macOS temp path (no name or home path); redaction was fixed for future runs (PRIV-01, 2026-12-03) and the archives were left append-only."
   ],
   "next_actions": [
-    "Maintainer: merge PR #7; the agent then tags v0.9.0 on the merge commit and publishes the GitHub pre-release.",
-    "Maintainer: decide RFC issue #8 after 2026-12-17 (B-006, v1.0.0 track).",
-    "Agent, v1.0.0 track: T-050, T-049, T-051, T-028; each skill change needs EVALUATION-STANDARD §8 re-runs. L3 needs 3-ecosystem evidence, repeated trials and human grading."
+    "Maintainer: decide RFC issue #8 after 2026-12-17 (B-006).",
+    "Agent, v1.0.0 track: T-050, T-049, T-051, T-028; each skill change needs EVALUATION-STANDARD §8 re-runs.",
+    "v1.0.0 evidence: L3 candidates need 3-ecosystem functional evidence, repeated trials (n >= 5) and human grading of critical criteria (EVALUATION-STANDARD §9); cross-agent runs on other clients (B-004, external)."
   ]
 }
