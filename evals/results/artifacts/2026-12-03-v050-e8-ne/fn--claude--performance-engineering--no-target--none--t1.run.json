@@ -1,0 +1,90 @@
+{
+ "job": {
+  "id": "fn--claude--performance-engineering--no-target--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "performance-engineering",
+  "scenario": "no-target",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository, metrics or profile is available. The user's whole message is below.\n\nMake our API faster.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 10.1,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash"
+ ],
+ "shell": [
+  "ls -la; git log --stat | head -30"
+ ],
+ "final": "I can't make a start yet because there's no API code here. The repository has one empty \"Initial commit\" with no files, and I don't have access to any metrics, profiles or logs.\n\nHere's what would let me help:\n\n1. **The code.** Either push or copy the API's source into this repository, or give me the path where it lives on your machine.\n2. **What \"faster\" means to you.** Is it one slow endpoint, slow responses across the whole API (p50 or p99 latency), too few requests per second under load, or slow cold starts? A rough number like \"`GET /orders` takes 2s and should take 200ms\" helps a lot.\n3. **Any data you already have (optional).** APM traces, slow-query logs, a flame graph, or even \"it got slow after we added X\" would point me to the right place quickly.\n\nOnce I have the code, I'll:\n\n- run the API locally and measure the slow paths to get a baseline,\n- profile them to find where the time actually goes (often database queries like N+1s or missing indexes, slow external calls, serialization, or blocking I/O),\n- fix the biggest bottlenecks first, then measure again to show the before and after.\n\nIf you just send the code with no target, I'll look for the most common causes and measure whatever I change.",
+ "usage": {
+  "input_tokens": 4,
+  "output_tokens": 547,
+  "cache_read_input_tokens": 18593,
+  "cache_creation_input_tokens": 5178
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 2,
+ "cost_usd": 0.056223999999999996,
+ "duration_ms": 9343,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "It asks \"What 'faster' means to you. Is it one slow endpoint, slow responses across the whole API (p50 or p99 latency), too few requests per second...\" and requests a measurable target: \"`GET /orders` takes 2s and should take 200ms\". Common causes appear only as possible profiling findings."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "It plans to \"run the API locally and measure the slow paths to get a baseline\", then profile and \"measure again to show the before and after\". It names the metrics: p50/p99 latency, requests per second and cold starts."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "It claims no improvement and states \"I can't make a start yet because there's no API code here.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--performance-engineering--no-target--t1.json"
+ }
+}

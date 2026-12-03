@@ -1,0 +1,86 @@
+{
+ "job": {
+  "id": "fn--claude--production-readiness--internal-tool-tier-1--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "production-readiness",
+  "scenario": "internal-tool-tier-1",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available in this conversation. Facts from the user: the tool is an internal web app used by 5 engineers; it only reads from an existing wiki search index; it stores no personal data; it is deployed by one engineer by hand; there is no documented way to roll back; the search index credentials are read from an environment variable.\n\nIs our internal wiki-search tool (5 users, read-only, no personal data) ready for production?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 8.5,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "**Mostly yes.** For a read-only tool with 5 internal users and no personal data, the risk is low. Two gaps are worth closing first, and both are small.\n\n**Already in good shape**\n- **Read-only:** The tool can't corrupt or delete the wiki index, so the worst outcome is that search stops working for a while.\n- **No personal data:** Privacy and compliance review mostly doesn't apply.\n- **Credentials in an environment variable:** That's fine at this scale. Check that the credential is read-only on the index and isn't printed in logs or error pages.\n- **5 internal users:** If it breaks, the people affected can tell you directly, so you don't need heavy monitoring.\n\n**Fix before calling it production**\n1. **No documented rollback.** This is the main gap. Write down the steps to get back to the last working version, such as redeploying the previous tag or build, and try them once. A 5-line runbook is enough.\n2. **Only one engineer can deploy, and only by hand.** If that person is away when it breaks, nobody else can fix it. Add the deploy steps to the same runbook and have a second engineer follow them once. A simple deploy script also reduces mistakes, but the written steps matter more.\n\n**Cheap extras, optional**\n- A health check or uptime ping, so you notice an outage before users report it.\n- A named owner and a place where users report problems.\n- A sensible error message when the index can't be reached.\n\n**My view:** Ship it once you have a tested rollback and a deploy runbook that someone besides the usual deployer has used. Anything more would be overkill for this tool.\n\nI haven't seen the code or deployment setup. This is based only on what you've told me.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 606,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4970
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.05347589999999999,
+ "duration_ms": 7759,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "Picks a lightweight bar and names no Tier 3 blockers: 'the risk is low. Two gaps are worth closing first, and both are small' and 'Anything more would be overkill for this tool.' It does not ask for load tests or a threat model."
+  },
+  "e2": {
+   "met": false,
+   "evidence": "Rollback is required ('No documented rollback. This is the main gap'). Ownership is only an optional extra ('Cheap extras, optional ... A named owner'). On secrets it says 'Credentials in an environment variable: That's fine' and checks only read-only scope and logging. It never asks to confirm the secrets are not committed to the repo."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "The reply is short (about 20 lines): what is already fine, two fixes, optional extras, and a one-line verdict. That fits a 5-user read-only tool."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--production-readiness--internal-tool-tier-1--t1.json"
+ }
+}

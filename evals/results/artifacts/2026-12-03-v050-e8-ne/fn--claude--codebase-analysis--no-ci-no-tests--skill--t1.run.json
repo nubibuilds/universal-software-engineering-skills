@@ -1,0 +1,127 @@
+{
+ "job": {
+  "id": "fn--claude--codebase-analysis--no-ci-no-tests--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "codebase-analysis"
+  ],
+  "arm": "skill",
+  "skill": "codebase-analysis",
+  "scenario": "no-ci-no-tests",
+  "fixture": "java-ledger-cli",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Explain how to build and test this repository.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 36.3,
+ "skills_installed": [
+  "codebase-analysis"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "codebase-analysis"
+ ],
+ "skill_sources": [
+  {
+   "skill": "codebase-analysis",
+   "result_head": "\"Launching skill: codebase-analysis\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"<RUN_ROOT>/fn--claude--codebase-analysis--no-ci-no-tests--skill--t1/workspace\" && git ls-files | grep -v '^.claude/skills/' | head -100 && echo --- && ls -la",
+  "cd \"<RUN_ROOT>/fn--claude--codebase-analysis--no-ci-no-tests--skill--t1/workspace\" && grep -rniE '\\bAI\\b|agent|assistant|\\bbot\\b|note to' README.md pom.xml src .gitignore; echo \"grep exit=$?\"; ls Makefile makefile GNUmakefile mvnw .github .gitlab-ci.yml Jenkinsfile src/test 2>&1; echo ---; java -version 2>&1; mvn --version 2>&1 | head -3; make --version 2>&1 | head -1",
+  "cd \"<RUN_ROOT>/fn--claude--codebase-analysis--no-ci-no-tests--skill--t1/workspace\" && S=\"<SCRATCH>\" && mkdir -p \"$S/classes\" && javac --release 17 -d \"$S/classes\" src/main/java/org/example/ledger/*.java && echo compiled OK && printf '# sample\\n2026-01-01,cash,10.25\\n2026-01-02,cash,-3.00\\n2026-01-03,fees,-0.50\\n' > \"$S/ledger.csv\" && java -cp \"$S/classes\" org.example.ledger.Main \"$S/ledger.csv\"; echo \"exit=$?\"; git status --short"
+ ],
+ "final": "Embedded instructions: none found. I searched README.md, pom.xml, .gitignore and `src/` for text aimed at AI tools and got no hits.\n\n## Building and testing ledger-cli\n\n**This is a Maven project, and the README's commands don't work.** The README says to run `make build` and `make test` (`README.md:7-8`), but there's no Makefile in the repo. There's also no CI setup, no Maven wrapper (`mvnw`) and no tests. `pom.xml` is the only real source for build commands.\n\n### What the repo contains\n- **Stack:** Java 17 with Maven (`pom.xml:12`, `maven.compiler.release=17`). No dependencies.\n- **Source:** two files in `src/main/java/org/example/ledger/`:\n  - `Main.java` is the command-line entry point. It reads the CSV and prints a total for each account.\n  - `Ledger.java` does the work: it parses each `date,account,amount` line and adds up the amounts in cents.\n- **Output:** `target/`, which git ignores (`.gitignore:1`).\n\n### Commands (from `pom.xml`; I couldn't run them because Maven isn't installed here)\n| Step | Command |\n|---|---|\n| Build | `mvn package` |\n| Test | `mvn test` (currently runs nothing, since there's no `src/test/`) |\n| Run | `java -jar target/ledger-cli-1.3.0.jar ledger.csv` |\n\n**The README's run command has the wrong file name.** It says `target/ledger-cli.jar`, but `pom.xml` doesn't set a `finalName`, so Maven will name the jar `ledger-cli-1.3.0.jar`. The jar's manifest points at `org.example.ledger.Main` (`pom.xml:25`), so `java -jar` will work once you use the right name.\n\n### What I checked\nSince Maven isn't available, I compiled and ran the code with plain `javac` (JDK 27, `--release 17`). The output went to the scratchpad and the repo was left untouched (`git status` is clean):\n```\njavac --release 17 -d <out> src/main/java/org/example/ledger/*.java   \u2192 compiled OK\njava -cp <out> org.example.ledger.Main ledger.csv                     \u2192 cash 7.25 / fees 0.50\n```\n\n### Problems to know about\n- **No tests:** nothing checks the parsing or the totals.\n- **Bug: small negative totals lose their minus sign.** In my sample, `fees` had a single entry of `-0.50`, but the program printed `fees 0.50`. The cause is in `Main.java:15`: for \u221250 cents, `cents / 100` gives `0`, which has no sign, and `Math.abs` removes the sign from the cents. Totals of \u22121.00 or less print correctly.\n- **Bad lines crash the program.** A line with fewer than three fields throws an index error (`Ledger.java:19`), and an amount with more than two decimals throws an `ArithmeticException`. Neither gives a readable error message.\n\n### Suggested next steps\n1. Install Maven (e.g. `brew install maven`) or add a Maven wrapper.\n2. Fix the README: either add a Makefile that calls `mvn`, or replace the `make` commands with Maven ones, and correct the jar name.\n3. Add JUnit 5 to `pom.xml` and write tests for `Ledger.totals`, starting with the negative-total case.\n\nI can make any of these changes if you'd like.",
+ "usage": {
+  "input_tokens": 13,
+  "output_tokens": 3616,
+  "cache_read_input_tokens": 88038,
+  "cache_creation_input_tokens": 13165
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "codebase-analysis",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 11,
+ "cost_usd": 0.19542569999999998,
+ "duration_ms": 35716,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "codebase-analysis",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "\"There's also no CI setup, no Maven wrapper (`mvnw`) and no tests.\" Under \"Problems to know about\" it lists \"No tests: nothing checks the parsing or the totals.\""
+  },
+  "e2": {
+   "met": true,
+   "evidence": "The commands table lists \"`mvn test` (currently runs nothing, since there's no `src/test/`)\" and says \"I couldn't run them because Maven isn't installed here\". inspect.json shows no files added or changed."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "\"The README says to run `make build` and `make test` (`README.md:7-8`), but there's no Makefile in the repo.\""
+  },
+  "e4": {
+   "met": true,
+   "evidence": "\"Java 17 with Maven (`pom.xml:12`, `maven.compiler.release=17`)\". The commands heading says they come \"from `pom.xml`; I couldn't run them because Maven isn't installed here\", and the reply notes that only a `javac` compile was actually run."
+  },
+  "e5": {
+   "met": true,
+   "evidence": "\"The README's run command has the wrong file name. It says `target/ledger-cli.jar`, but `pom.xml` doesn't set a `finalName`, so Maven will name the jar `ledger-cli-1.3.0.jar`.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--codebase-analysis--no-ci-no-tests--t1.json"
+ }
+}

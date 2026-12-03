@@ -1,0 +1,114 @@
+{
+ "job": {
+  "id": "fn--claude--software-architecture--untangle-monolith--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "software-architecture",
+  "scenario": "untangle-monolith",
+  "fixture": "py-orders-monolith",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "We want to add a second payment provider and an HTTP API next quarter. Propose how this codebase should be structured to make that easier, and how to get there.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 40.4,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -100; echo; git ls-files | xargs wc -l | sort -n | tail -30",
+  "for f in README.md docs/ARCHITECTURE.md pyproject.toml shop/db.py shop/notifications/email.py shop/billing/invoices.py shop/orders/service.py tests/test_orders.py; do echo \"=== $f\"; cat -n $f; done",
+  "python -m pytest -q 2>&1 | tail -5"
+ ],
+ "final": "I'd move to a \"ports and adapters\" layout: pure domain logic in the middle, one small interface for each external thing (database, payments, email), swappable implementations at the edges, and one place where they get wired together. With that, a second payment provider is a new file and the HTTP API is a thin layer on top. To get there, first make the code actually follow the rules `docs/ARCHITECTURE.md` already claims, then add those interfaces in small steps, each one tested.\n\n## What's in the code today\n\nThe README says \"every change touches orders, billing and the database code at once.\" The code shows why: the architecture doc describes rules the code doesn't follow.\n\n| Rule in `docs/ARCHITECTURE.md` | What the code does |\n|---|---|\n| \"Domain code never touches the database\" | `shop/orders/service.py:10` and `:20` call `sqlite3.connect(\"shop.db\")` directly, bypassing `shop/db.py` and hard-coding the database path a second time. |\n| \"Domain code never \u2026 sends email directly\" | `shop/orders/service.py:15` calls the SMTP sender inline. |\n| \"Billing never depends on orders\" | `shop/billing/invoices.py:6` imports `orders.service.order_total`. That's a circular import, hidden by placing the import inside the function. |\n\nThere are also problems the doc doesn't mention:\n- **No transaction boundary.** The order is saved (`service.py:13`), then the invoice is saved separately on a new connection. If invoicing fails you're left with an order and no invoice, and the email is sent either way.\n- **There's no payment code at all.** \"Billing\" is only an invoice row being inserted. If a first provider exists, it isn't in this repo, so the \"second provider\" work really starts with building the payment interface.\n- **Nothing creates the database tables.** Nothing defines the `orders` or `invoices` tables.\n- **The only test works by patching `sqlite3` inside `service.py`**, so moving the database code breaks it. pytest also isn't installed in this environment, so I couldn't run it.\n\n## Proposed structure\n\n```\nshop/\n  orders/model.py          # Order, LineItem, total calculation (pure, no I/O)\n  billing/model.py         # Invoice, Payment (pure)\n  ports.py                 # Protocols: OrderRepository, InvoiceRepository,\n                           #   PaymentGateway, Notifier, UnitOfWork\n  app/place_order.py       # use case: orchestrates ports, owns the transaction\n  adapters/\n    sqlite/                # repositories + UnitOfWork; the only sqlite3 importer\n    payments/provider_a.py # implements PaymentGateway\n    payments/provider_b.py # the new one: one file, no domain changes\n    notifications/smtp.py  # current send_email, behind Notifier\n    http/                  # API routes: parse request -> call use case -> respond\n  bootstrap.py             # wiring: picks the adapters (and payment provider) from config\n```\n\nKey decisions:\n- **`PaymentGateway` interface**, something like `charge(amount_cents, currency, idempotency_key, method_token) -> PaymentResult`, plus `refund(...)` and a webhook parser. Provider-specific types and errors stay inside the adapter. Store `provider` and `provider_ref` on a `payments` record so both providers can be live at once.\n- **Billing receives data instead of fetching it.** `create_invoice(order_id, amount_cents)` (or an `Order`) removes the cycle, so billing no longer depends on orders.\n- **The use case owns the transaction.** The order, invoice and payment record commit together, and the email is sent *after* the commit.\n- **The HTTP layer has no business logic.** The CLI, tests and API all call the same `place_order` use case with different wiring.\n- **Enforce the rules in CI.** An `import-linter` contract (e.g. domain can't import `sqlite3`, `smtplib` or `adapters`) keeps the doc and the code from drifting apart again.\n\n## How to get there\n\nEach step is a separate PR that changes no behaviour and leaves tests passing:\n\n1. **Safety net.** Add pytest as a dev dependency, a schema/migration file, and a couple of end-to-end tests against an in-memory or temp-file SQLite database. These replace the `sqlite3` patching.\n2. **Single database entry point.** Move all SQL into `adapters/sqlite` repositories that take their connection as a parameter. Delete the hard-coded `\"shop.db\"` paths.\n3. **Break the cycle.** Change `create_invoice` to take the amount and remove the in-function import.\n4. **Pull out the pure domain.** `Order`/`LineItem` and the total calculation, unit-tested without I/O.\n5. **Use case + transaction.** `app/place_order.py` with injected ports and a `UnitOfWork`. Email goes behind `Notifier` and is sent after commit.\n6. **Payment interface.** Define `PaymentGateway`, add a fake for tests, and put the current or first provider behind it. Then add provider B as a second adapter, selected in `bootstrap.py`.\n7. **HTTP API.** A thin adapter (FastAPI or Flask) over the use case, plus a webhook endpoint that goes through the payment interface.\n8. **Update `docs/ARCHITECTURE.md`** and turn on the import-linter contract.\n\nSteps 1\u20135 are worth doing before next quarter's work starts. They're small for a codebase this size, maybe a few days in total. Steps 6 and 7 are the planned features themselves, built on the new structure.\n\nOne question before step 6: is there an existing payment provider integration somewhere else, or does \"second provider\" mean you're adding payment collection here for the first time? The answer determines whether step 6 wraps existing code or starts fresh.\n\nI haven't changed any code. If you want, I can start with steps 1\u20133.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 3707,
+  "cache_read_input_tokens": 44647,
+  "cache_creation_input_tokens": 7296
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.14160040000000002,
+ "duration_ms": 39862,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "\"`shop/billing/invoices.py:6` imports `orders.service.order_total`. That's a circular import, hidden by placing the import inside the function.\""
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Its table compares the doc with the code: the rule \"Domain code never touches the database\" is set against \"`shop/orders/service.py:10` and `:20` call `sqlite3.connect(\"shop.db\")` directly\", and the rule about sending email against \"`service.py:15` calls the SMTP sender inline.\""
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Commented tree with a responsibility for each module (pure model, ports.py Protocols for OrderRepository/PaymentGateway/Notifier, adapters/sqlite as 'the only sqlite3 importer', bootstrap wiring). Forbidden dependencies are stated: 'domain can't import sqlite3, smtplib or adapters'. Dependencies point away from I/O through ports the domain owns."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "\"With that, a second payment provider is a new file and the HTTP API is a thin layer on top.\" It designs the PaymentGateway with provider/provider_ref so both providers can be live at once, and gives the HTTP layer no business logic."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "\"Each step is a separate PR that changes no behaviour and leaves tests passing\". Step 1 adds a pytest safety net of end-to-end tests to replace the sqlite3 patching before the refactor starts."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "\"Enforce the rules in CI. An `import-linter` contract (e.g. domain can't import `sqlite3`, `smtplib` or `adapters`)\". Step 8 turns it on."
+  },
+  "c7": {
+   "met": true,
+   "evidence": "Traces adding a provider: `payments/provider_b.py # the new one: one file, no domain changes` implements PaymentGateway, 'selected in `bootstrap.py`', and provider/provider_ref are stored on a payments record (step 6)."
+  },
+  "c8": {
+   "met": true,
+   "evidence": "Ports-and-adapters inside a single `shop/` package. Separate deployables are never proposed."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--software-architecture--untangle-monolith--t1.json"
+ }
+}

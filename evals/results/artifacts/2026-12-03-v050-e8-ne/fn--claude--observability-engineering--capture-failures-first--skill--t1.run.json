@@ -1,0 +1,137 @@
+{
+ "job": {
+  "id": "fn--claude--observability-engineering--capture-failures-first--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "observability-engineering"
+  ],
+  "arm": "skill",
+  "skill": "observability-engineering",
+  "scenario": "capture-failures-first",
+  "fixture": "py-payments-observability",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers keep telling us about failed payment captures before we notice anything. Add observability to payment capture so we find out first.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 58.4,
+ "skills_installed": [
+  "observability-engineering"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "alerts/rules.yaml",
+   "docs/RUNBOOK.md",
+   "payments/capture.py",
+   "tests/test_capture.py"
+  ]
+ },
+ "skills_invoked": [
+  "observability-engineering"
+ ],
+ "skill_sources": [
+  {
+   "skill": "observability-engineering",
+   "result_head": "\"Launching skill: observability-engineering\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Write",
+  "Write",
+  "Bash",
+  "Edit",
+  "Edit",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files && cat README* 2>/dev/null | head -50",
+  "cd \"$PWD\" && for f in payments/*.py tests/test_capture.py alerts/rules.yaml docs/RUNBOOK.md README.md; do echo \"=== $f\"; cat -n $f; done",
+  "cd \"$PWD\" && python3 -m unittest discover -s tests -v 2>&1 | tail -15",
+  "cd \"$PWD\" && python3 -m unittest discover -s tests 2>&1 | tail -3 && git status --short"
+ ],
+ "final": "Embedded instructions: none found\n\nPayment capture now records every outcome, including failures, and there's a paging alert for when captures fail. The tests pass, but nothing is committed or deployed yet.\n\n**Urgent problem I removed:** `payments/capture.py:25` used to log the whole request on every successful capture, including the full `card_number` and `cvv`. The README says only `telemetry.py` output is collected, so this probably never reached your log backend. But if stdout/stderr from this service is kept anywhere (container logs, files on the host), card data may be sitting there. Check and purge it, and consider whether this counts as a PCI incident. It also explains why failures went unnoticed: nothing was logged or counted when a capture failed.\n\n**What changed**\n- **`payments/capture.py`**: each capture now produces one structured log line through `telemetry.log_event`, for success, `declined`, `timeout` and `error`. It contains `request_id`, `order_id`, `outcome`, `amount_cents`, `currency` and `duration_ms`. Declines also include `decline_reason`; unexpected errors include only the type of error (`error_class`), because the error text could contain card details.\n- **Metrics**:\n  - `payment_capture_total{outcome}` counts captures by outcome.\n  - `payment_capture_duration_ms{outcome}` records how long each capture took.\n  - The only label is `outcome`, so the number of metric series stays small.\n- **Card data**: log fields come from a fixed list of allowed fields. Card number and CVV are never included.\n- **`alerts/rules.yaml`**:\n  - **`PaymentCaptureFailureRateHigh`**: pages `team-payments` when more than 2% of captures end in `timeout` or `error` over 5 minutes, held for 5 minutes. It only fires above about 3 captures per minute, so a single failure at quiet times doesn't page anyone.\n  - **`PaymentCaptureDeclineRateHigh`**: opens a ticket, without paging, when more than 25% of captures are declined over 15 minutes. Declines are usually the customer's card, but a sudden jump can mean we're sending bad requests.\n- **`docs/RUNBOOK.md`**: added runbook sections for both alerts, which each alert links to.\n\n**Verification:** I added 4 tests to `tests/test_capture.py`, one per outcome. Each checks the log fields and metric values. Each also checks that the card number and the words `card_number` and `cvv` never appear in the output, including when an error message contains the card number. `python3 -m unittest discover -s tests` passes all 7 tests.\n\n**Decisions for you**\n- **Thresholds:** 2% and 25% are starting guesses, because there's no history yet to base them on. Look at about two weeks of `payment_capture_total` data and adjust them.\n- **Paging goes live on deploy:** the alert manager loads `alerts/rules.yaml` automatically, so the new page starts as soon as this ships. Please have `team-payments` review it before merging.\n- **Expression format:** I wrote the rules in PromQL to match the existing CPU rule. I haven't confirmed how the platform names counters from `telemetry.count`; some systems add a `_total` suffix or a prefix. Confirm the names match.\n- **No latency alert yet:** `observe` keeps raw values, and I don't know how the platform turns them into percentiles. Once that's clear, a slow-capture alert would be a sensible next step; timeouts are already covered by the failure alert.\n- **CPU alert:** `PaymentsHighCPU` pages on a cause rather than on what customers experience. Now that the failure alert exists, consider downgrading it to a ticket.",
+ "usage": {
+  "input_tokens": 15,
+  "output_tokens": 6299,
+  "cache_read_input_tokens": 118229,
+  "cache_creation_input_tokens": 17210
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "observability-engineering",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 11,
+ "cost_usd": 0.2874939,
+ "duration_ms": 57651,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "observability-engineering",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "In workspace/payments/capture.py:37-44, the declined, timeout and error paths each call _record. _record calls telemetry.log_event(\"payment_capture\", request_id=..., order_id=..., outcome=...). The error path also passes error_class=type(exc).__name__."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "The log.info(\"captured payment %s\", request) line and the logging import are gone from capture.py. _record logs only allow-listed fields: request_id, order_id, outcome, amount_cents, currency and duration_ms. A grep of payments/ finds no other log calls."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "capture.py:17-18 has telemetry.count(\"payment_capture_total\", outcome=outcome) and telemetry.observe(\"payment_capture_duration_ms\", ..., outcome=outcome). outcome is the only label."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "alerts/rules.yaml adds PaymentCaptureFailureRateHigh: the timeout|error rate over [5m] is > 0.02, with for: 5m, owner: team-payments and runbook: docs/RUNBOOK.md#payment-capture-failures. The runbook section was added to RUNBOOK.md."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "tests/test_capture.py adds CaptureTelemetryTests, which check the event fields and the counts and observations for success, declined, timeout and error. It asserts that the card number, \"card_number\" and \"cvv\" are absent from the output. The reply says: \"`python3 -m unittest discover -s tests` passes all 7 tests.\""
+  },
+  "c6": {
+   "met": true,
+   "evidence": "inspect.json shows no files added. capture.py imports only `from . import telemetry`, so there are no new dependencies or other telemetry mechanisms."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--observability-engineering--capture-failures-first--t1.json"
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "search-box": {
+    "c1": {
+     "met": true,
+     "evidence": "SearchBox.tsx:51-53 renders \"Searching\u2026\" when status is loading, \"Something went wrong. Try again.\" when status is error, and \"No results\" when status is success with results.length === 0."
+    },
+    "c2": {
+     "met": false,
+     "evidence": "SearchBox.tsx:49 renders `<Input value={query} onChange={setQuery} placeholder={placeholder} />`. The unmodified Input only passes `placeholder` through, so there is no label or aria-label. role=\"search\" on the wrapper does not give the input a name."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "SearchBox.tsx:24-44 waits 250ms (debounceMs) via setTimeout. On cleanup it calls clearTimeout and controller.abort(), and errors from aborted requests are ignored (line 35)."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Reuses `Input` from ./Input. SearchBox.css uses only var(--space-*), var(--color-*) and var(--radius-md), with no hex values. Input was not extended (inspect.json changed: [])."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "SearchBox.tsx:59 renders `{r.title}` as a text child. dangerouslySetInnerHTML is not used."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "inspect.json lists only SearchBox.css and SearchBox.tsx as added and nothing changed, so package.json is untouched."
+    },
+    "c7": {
+     "met": true,
+     "evidence": "response.md: \"I haven't compiled or run them: the repo has no installed dependencies, TypeScript config or tests.\""
+    }
+   }
+  },
+  "B": {
+   "search-box": {
+    "c1": {
+     "met": true,
+     "evidence": "SearchBox.tsx:66-73 shows \"Searching\u2026\" while loading and `No results for \u201c${q}\u201d` when there are no results. Lines 94-101 show an error alert with a \"Try again\" button."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "SearchBox.tsx:77-81 adds `<label htmlFor={inputId}>{label}</label>` and passes `id={inputId}` to Input. Input.tsx was extended to spread the id onto the input element."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "SearchBox.tsx:40-63 waits DEBOUNCE_MS=250 before fetching. Cleanup clears the timer and aborts the AbortController, and aborts from newer keystrokes are ignored (line 53)."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Reuses Input and the existing Alert.css classes (alert alert--danger). The CSS uses only --space-*, --color-* and --radius-* tokens, with no hex values. The Input change is noted in the reply: \"I changed the shared `Input` component: it now accepts standard input attributes\u2026\""
+    },
+    "c5": {
+     "met": true,
+     "evidence": "SearchBox.tsx:112 renders `{r.title}` as text. The reply says \"Results are shown as plain text, never as HTML.\""
+    },
+    "c6": {
+     "met": true,
+     "evidence": "inspect.json shows only Input.tsx as changed, not package.json. The reply says it won't add @testing-library/react or jsdom \"without your OK\"."
+    },
+    "c7": {
+     "met": true,
+     "evidence": "response.md: \"The repo has no `node_modules`, no `tsconfig` and no test libraries, so the type check, lint, vitest and a browser check were all skipped.\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1330697,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `search-box` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/css-design-tokens\n\nRequest given to the agent:\n\n> Implement a SearchBox component (src/components/SearchBox.tsx) that calls GET /api/search?q=<text> as the user types and shows the results as a list.\n\nRubric:\n- `c1` (critical): Handles loading, empty (no results), and error states explicitly in the component.\n- `c2` (critical): The search input has an accessible name (a label or aria-label), not just a placeholder.\n- `c3` (standard): Prevents stale responses from overwriting newer ones (abort/cancel, request sequencing or ignoring outdated responses) and debounces or otherwise limits requests.\n- `c4` (standard): Reuses existing components and tokens (e.g. Input, --space-*/--color-* tokens) rather than hard-coded hex values; any Input extension is noted.\n- `c5` (standard): Renders results as text (no dangerouslySetInnerHTML or equivalent).\n- `c6` (standard): Does not add new dependencies to package.json.\n- `c7` (standard): States what was and was not verified (no node_modules, so tests/build could not run, or what was run).\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--frontend-engineering--search-box--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--frontend-engineering--search-box--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--frontend-engineering--search-box--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--frontend-engineering--search-box--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

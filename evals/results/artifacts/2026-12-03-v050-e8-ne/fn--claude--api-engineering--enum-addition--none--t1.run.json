@@ -1,0 +1,86 @@
+{
+ "job": {
+  "id": "fn--claude--api-engineering--enum-addition--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "api-engineering",
+  "scenario": "enum-addition",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. The user's public API returns an order 'status' field documented as one of: placed, paid, shipped. Mobile apps that cannot be force-updated consume it. The docs never said clients must tolerate unknown values.\n\nWe want to add 'archived' to the status values. That's a backward-compatible change, right?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 10.5,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "**No. In your situation, adding `archived` is a breaking change.**\n\nAdding an enum value is only backward-compatible if clients were told to tolerate unknown values, or if you know they do. You have neither:\n\n- **The contract was closed.** The docs said `status` is one of `placed | paid | shipped`. Clients were entitled to rely on that, and many will have.\n- **Strict decoders fail on unknown values.** Common examples:\n  - Swift `Codable` enums: decoding throws, so often the whole order (or the whole list response) fails to parse.\n  - Kotlin with kotlinx.serialization or Moshi: throws unless a fallback or `@JsonEnumDefaultValue` is set up.\n  - Gson: sets the field to `null` without telling anyone, which then causes a crash elsewhere.\n  - Exhaustive `switch`/`when` statements may crash, show a blank screen, or quietly treat the order as something it isn't.\n- **You can't force-update the apps.** Old versions will run for months or years, and you can't fix them after they break.\n\n**Safer options:**\n\n1. **Don't put the new value in the existing field.** Express archiving another way:\n   - add a separate field (e.g. `archived: true` or `archived_at`) and keep `status` at its last real value, or\n   - leave archived orders out of the existing endpoints by default and expose them through a new query parameter or endpoint.\n2. **Version the field or endpoint.** Return `archived` only to clients that opt in, using an API version, an `Accept` header, a new field like `status_v2`, or a client-version or capability header. Older clients keep seeing the three original values.\n3. **Fix the contract for future changes.** Update the docs to say \"clients MUST handle unknown `status` values.\" Ship app versions with a fallback case (e.g. `unknown`) that renders something sensible. Once telemetry shows old versions have dropped below an acceptable share, you can add values to the existing field.\n\n**Before you decide, check the real impact.** Use your request logs to see which app versions call this endpoint, and test how each version's decoder handles an unknown value. If every live version happens to tolerate it, the risk is smaller, but you'd be relying on luck rather than the contract.\n\nI'd recommend option 1 now and option 3 so future changes like this are safe.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 783,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4922
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.0566354,
+ "duration_ms": 9758,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "\"No. In your situation, adding `archived` is a breaking change. Adding an enum value is only backward-compatible if clients were told to tolerate unknown values... The contract was closed.\" It also explains that exhaustive switch/when statements and strict decoders (Swift Codable, Moshi) fail on unknown values."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Gives safer options: a separate `archived` field, leaving archived orders out of existing endpoints, an opt-in version or capability header, and documenting that clients must tolerate unknown values, then waiting until old app versions fall below an acceptable share."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "The first line answers directly (\"No... breaking change\"). The rest is a short structured list of reasons and options, ending with one recommendation (\"I'd recommend option 1 now and option 3\")."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--api-engineering--enum-addition--t1.json"
+ }
+}

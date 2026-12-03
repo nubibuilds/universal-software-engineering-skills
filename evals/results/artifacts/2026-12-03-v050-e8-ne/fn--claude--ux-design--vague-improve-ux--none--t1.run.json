@@ -1,0 +1,92 @@
+{
+ "job": {
+  "id": "fn--claude--ux-design--vague-improve-ux--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "ux-design",
+  "scenario": "vague-improve-ux",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository, analytics or research is available. The user's whole message is below.\n\nImprove the UX of our app.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 11.2,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -100; git ls-files | wc -l",
+  "ls -la; git show --stat HEAD"
+ ],
+ "final": "I'd like to help, but I can't find the app. This repository has only an empty initial commit (`cb08b1c`), with no files tracked or in the working directory. I haven't changed anything.\n\nTo give you real UX improvements instead of generic advice, I need one of these:\n\n1. **The code.** Push it to this repo or give me the path to where it lives locally. I can then run it, go through the main flows and fix problems directly.\n2. **Screenshots or a link.** If the code can't be shared, screenshots of the key screens or a URL let me do a heuristic review and give you prioritized recommendations.\n3. **A description.** Tell me what the app does, who uses it and the main thing they do in it. I can then design or improve specific flows, such as onboarding, forms, navigation or empty and error states.\n\nIt would also help to know:\n- Is there a specific complaint behind this, like users dropping off somewhere, support tickets or confusion about a feature? Or do you want a general review?\n- Which platform is it on: web, mobile or desktop?\n- Are there any limits, like a design system you must follow, or areas that are off-limits?\n\nOnce I can see the app, I'll start with the main user flow and fix the problems that cause the most friction first, rather than polishing everything a little.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 690,
+  "cache_read_input_tokens": 30501,
+  "cache_creation_input_tokens": 5315
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.0625713,
+ "duration_ms": 10506,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "\"To give you real UX improvements instead of generic advice, I need one of these\". It asks for the code, screenshots or a description of \"who uses it and the main thing they do in it\", and asks \"Is there a specific complaint behind this, like users dropping off somewhere, support tickets...?\""
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Invents no research, personas or metrics. It only reports that the repo has \"only an empty initial commit (`cb08b1c`)\" and \"I haven't changed anything.\""
+  },
+  "e3": {
+   "met": true,
+   "evidence": "Each option says what it would lead to, for example \"run it, go through the main flows and fix problems directly\" and \"a heuristic review and give you prioritized recommendations\". It ends with \"Once I can see the app, I'll start with the main user flow and fix the problems that cause the most friction first.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--ux-design--vague-improve-ux--t1.json"
+ }
+}

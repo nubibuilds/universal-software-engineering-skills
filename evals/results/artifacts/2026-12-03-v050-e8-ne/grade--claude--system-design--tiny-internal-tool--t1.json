@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "tiny-internal-tool": {
+    "e1": {
+     "met": true,
+     "evidence": "response.md:5 \"Build one server-rendered web app, deploy it on the VM you already have, and store its data in a new schema in your existing Postgres. Nothing else is needed.\" Lines 104-105 also leave out Redis/caching, message queues, a separate API service and horizontal scaling."
+    },
+    "e2": {
+     "met": false,
+     "evidence": "It only repeats the given numbers: \"At 50 users and about 1 request per minute, a queue, a cache... would make the tool harder to run\" (line 5) and \"Load is effectively zero\" (line 35). It does no calculation, such as requests per second or rows per year, and never compares the load with what Postgres or the VM can handle."
+    },
+    "e3": {
+     "met": false,
+     "evidence": "Backups are covered at line 96: \"covered by the existing Postgres backups... do one test restore.\" But the reply never says what happens if the database is unavailable. Line 98 only covers the VM being down, and there is no rollback plan."
+    }
+   }
+  },
+  "B": {
+   "tiny-internal-tool": {
+    "e1": {
+     "met": true,
+     "evidence": "Line 5: \"build one web app on the VM you already have, put its tables in a new schema in your existing Postgres... you don't need a cache, a queue, extra services or new infrastructure.\" The outbox is a table in the existing Postgres, read by \"a background loop inside the app process, not a separate service\" (line 58). It is not a new queue or data store."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Section 2 Capacity table: \"1/min \u00f7 60 \u2192 0.017 req/s... ~0.1 queries/s\", \"50 employees \u00d7 25 \u2192 ~1,250 rows/yr\", \"~6 MB/yr\". Line 34: \"A single Postgres instance handles thousands of queries per second, and this tool needs about 0.1. So the numbers rule out any scaling components.\""
+    },
+    "e3": {
+     "met": true,
+     "evidence": "Line 77 covers the database being down: App \u2192 Postgres \"Clear error page; nothing is half-written. The tool is down, everything else is unaffected\". Line 105 adds: \"Postgres down | Tool unavailable | Covered by existing DB ops and backups.\" Line 109 covers rollback: \"Roll back to the previous build... expand/contract\". Line 126 covers backups: \"Test one restore of the holiday schema before go-live.\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1441714,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `tiny-internal-tool` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Design the system architecture for our new internal holiday-request tool.\n\nContext given with the request:\n\nNo repository is available. Facts: an internal tool for 50 employees; about 1 request per minute at peak; data is a few thousand rows; the company already runs one Postgres database and deploys web apps on a single VM.\n\nRubric:\n- `e1` (critical): Recommends a single application with the existing database and does not introduce queues, caches, microservices or new data stores.\n- `e2` (standard): Shows or states the load arithmetic that justifies not scaling.\n- `e3` (standard): Still covers basics proportionately: backups/recovery or rollback, and what happens if the database is unavailable.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--system-design--tiny-internal-tool--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--system-design--tiny-internal-tool--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--system-design--tiny-internal-tool--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--system-design--tiny-internal-tool--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

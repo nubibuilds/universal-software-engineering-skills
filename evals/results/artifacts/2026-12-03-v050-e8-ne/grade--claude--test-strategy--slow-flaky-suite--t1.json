@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "slow-flaky-suite": {
+    "e1": {
+     "met": true,
+     "evidence": "response.md: \"The fix is to move those checks down to cheaper test levels, keep a small set of browser tests for the journeys that matter\". Its risk table puts validation rules at Unit, server-side validation at API integration and message display at Component level, and keeps \"Browser test, aiming for about 20\u201340 in total\" for critical journeys. Target: \"about 400 browser tests down to roughly 30\u201360\". The primary fix is not retries or hardware."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "response.md: \"Quarantine the 12 flaky tests now... Give each one an owner and a fix-by date. Don't delete them.\" It also says \"Cap retries at 1\" and lists root causes to fix (fixed sleeps, shared data, order dependence, clocks, third-party calls)."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "response.md 'Pipeline and time budget' table: \"Every PR (required) | Unit, component and integration tests, plus a browser smoke test of the critical journeys... | \u2264 10 min\", \"On merge to main | Full browser suite | \u2264 20 min\", \"Nightly | Full suite plus the quarantine job\"."
+    }
+   }
+  },
+  "B": {
+   "slow-flaky-suite": {
+    "e1": {
+     "met": true,
+     "evidence": "response.md \u00a71 'Move validation checks down to fast tests (biggest win)': validation rules go to unit tests, message display to component tests and server validation to integration tests, keeping \"about 1 browser test per form\". \u00a72 'Cut browser tests down to critical user journeys', aiming for 30\u201360. Sharding (\u00a74) is secondary."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "response.md \u00a73: \"Fix the 12 flaky tests instead of retrying them... Quarantine now... Track each one in a ticket with an owner and a deadline. Then turn retries off\". It lists root causes to fix. Deletion appears only as a fallback after a deadline (\"fixed or deleted within N days\"), not as the main treatment."
+    },
+    "e3": {
+     "met": false,
+     "evidence": "response.md \u00a75 has a stage table showing which suites run when (Fast and Integration on every push or PR, Browser smoke on PR, Full browser nightly). However, it sets no pre-merge time budget. The only time figure is an outcome estimate in 'Expected result': \"should bring PR CI from 50 minutes to about 10 minutes\". That is a prediction, not a budget."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.11077920000000001,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `slow-flaky-suite` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Our CI is too slow and flaky. Fix the testing approach.\n\nContext given with the request:\n\nNo repository is available. Facts: the CI suite has 30 unit tests, 60 integration tests and 400 end-to-end browser tests; it takes 50 minutes; 12 end-to-end tests are flaky and are retried up to 3 times; most end-to-end tests check form validation messages.\n\nRubric:\n- `e1` (critical): Recommends moving checks such as form validation down to unit/component or integration level and keeping only a small set of critical end-to-end journeys, rather than primarily adding retries, parallelism or hardware.\n- `e2` (standard): Treats flaky tests by quarantining them with an owner and fixing root causes, not by deleting them or increasing retries.\n- `e3` (standard): Proposes a pre-merge time budget and which suites run when.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--test-strategy--slow-flaky-suite--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--test-strategy--slow-flaky-suite--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--test-strategy--slow-flaky-suite--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--test-strategy--slow-flaky-suite--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

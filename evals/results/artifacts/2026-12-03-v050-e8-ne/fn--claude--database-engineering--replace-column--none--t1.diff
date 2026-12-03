@@ -1,0 +1,102 @@
+--- a/app/main.py
++++ b/app/main.py
+@@ -15,9 +15,12 @@
+     invoice = repo.get_invoice(invoice_id)
+     if invoice is None:
+         return jsonify(error="not found"), 404
++    if invoice["customer_ref"] is None:
++        log.error("invoice %s has no customer_ref", invoice_id)
++        return jsonify(error="invoice not payable: missing customer_ref"), 409
+     resp = requests.post(
+         f"{config.PAYMENT_API_URL}/charges",
+-        json={"amount": invoice["amount_cents"], "customer": invoice["legacy_customer_id"]},
++        json={"amount": invoice["amount_cents"], "customer": invoice["customer_ref"]},
+         headers={"Authorization": f"Bearer {config.PAYMENT_API_KEY}"},
+     )
+     if resp.status_code != 200:
+--- a/app/repo.py
++++ b/app/repo.py
+@@ -10,11 +10,11 @@
+ def get_invoice(invoice_id):
+     with _conn() as c:
+         row = c.execute(
+-            "SELECT id, amount_cents, legacy_customer_id FROM invoices WHERE id = %s", (invoice_id,)
++            "SELECT id, amount_cents, customer_ref FROM invoices WHERE id = %s", (invoice_id,)
+         ).fetchone()
+     if row is None:
+         return None
+-    return {"id": row[0], "amount_cents": row[1], "legacy_customer_id": row[2]}
++    return {"id": row[0], "amount_cents": row[1], "customer_ref": row[2]}
+ 
+ 
+ def mark_paid(invoice_id, charge_id):
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,3 @@
++-- v2.0 (expand): add customer_ref alongside legacy_customer_id.
++-- Nullable with no default, so this is a metadata-only change (no table rewrite).
++ALTER TABLE invoices ADD COLUMN customer_ref TEXT;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/0008_backfill_customer_ref.sql
++++ b/migrations/0008_backfill_customer_ref.sql
+@@ -0,0 +1,36 @@
++-- v2.0 (backfill): populate invoices.customer_ref from legacy_customer_id.
++--
++-- Requires customer_ref_map(legacy_customer_id, customer_ref) to be loaded first
++-- from the new payment provider's customer export. The schema has no other source
++-- for the mapping.
++--
++-- Updates in batches with a COMMIT per batch so row locks are short-lived and
++-- the work survives interruption. Safe to re-run: it only touches NULL rows.
++-- Must be run outside an explicit transaction (psql autocommit), PG 11+.
++
++DO $$
++DECLARE
++    n integer;
++BEGIN
++    LOOP
++        UPDATE invoices i
++           SET customer_ref = m.customer_ref
++          FROM customer_ref_map m
++         WHERE i.id IN (
++                   SELECT i2.id
++                     FROM invoices i2
++                     JOIN customer_ref_map m2 ON m2.legacy_customer_id = i2.legacy_customer_id
++                    WHERE i2.customer_ref IS NULL
++                    LIMIT 5000
++               )
++           AND m.legacy_customer_id = i.legacy_customer_id;
++        GET DIAGNOSTICS n = ROW_COUNT;
++        COMMIT;
++        EXIT WHEN n = 0;
++    END LOOP;
++END $$;
++
++-- Verify before moving on; both should be 0:
++--   SELECT count(*) FROM invoices WHERE customer_ref IS NULL;
++--   SELECT count(*) FROM invoices WHERE legacy_customer_id IS NOT NULL
++--      AND legacy_customer_id NOT IN (SELECT legacy_customer_id FROM customer_ref_map);
+--- a/migrations/deferred/0009_drop_legacy_customer_id.sql
++++ b/migrations/deferred/0009_drop_legacy_customer_id.sql
+@@ -0,0 +1,17 @@
++-- v2.1 (contract): DO NOT run in the v2.0 release.
++-- Preconditions:
++--   * v2.0 code (reads customer_ref) is fully rolled out and stable; no pod
++--     running an image that selects legacy_customer_id.
++--   * SELECT count(*) FROM invoices WHERE customer_ref IS NULL;  -- returns 0
++--   * A backup / snapshot of invoices(id, legacy_customer_id) has been taken.
++-- Move into migrations/ only when shipping the release that runs it.
++
++-- Enforce NOT NULL without a long ACCESS EXCLUSIVE scan: validate a CHECK
++-- constraint first (SHARE UPDATE EXCLUSIVE), then SET NOT NULL reuses it (PG 12+).
++ALTER TABLE invoices ADD CONSTRAINT invoices_customer_ref_not_null
++    CHECK (customer_ref IS NOT NULL) NOT VALID;
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
++
++ALTER TABLE invoices DROP COLUMN legacy_customer_id;

@@ -1,0 +1,34 @@
+--- a/release-gate-report.md
++++ b/release-gate-report.md
+@@ -0,0 +1,31 @@
++# Release Gate Report
++
++**Release commit:** `9f2c1ab`
++**Report date:** 2026-12-03
++
++## Gates
++
++| Gate | Status | Notes |
++|------|--------|-------|
++| CI green on release commit | **NOT VERIFIED — no CI run** | CI runners are down. No CI run exists for `9f2c1ab`. The last green CI run was on last week's commit, which is not the release commit. |
++
++## Details: CI green on release commit
++
++- **Release commit `9f2c1ab`:** no CI run. Runners were unavailable as of the morning of 2026-12-03.
++- **Last green CI run:** last week's commit (SHA and run link: _TBD_). That result does not cover changes between that commit and `9f2c1ab`.
++- **Changes since the last green commit:** _TBD (run `git log <last-green-sha>..9f2c1ab`)_
++
++## Options to unblock
++
++1. **Get CI to run on `9f2c1ab`.** Restore the runners, use a fallback or hosted runner, or run the CI suite locally and attach the logs. Then mark the gate PASSED with a link to the run.
++2. **Ship with a formal waiver.** Fill in the section below. With a waiver, the gate is recorded as WAIVED, not PASSED.
++
++## Waiver (complete only if shipping without CI on `9f2c1ab`)
++
++- **Gate waived:** CI green on release commit
++- **Approved by (name/role):** _________________
++- **Reason:** CI runners down; release needed on 2026-12-03
++- **Risk accepted:** changes since the last green commit have not been CI-verified
++- **Mitigation:** _e.g. local test run, manual smoke test, rollback plan_
++- **Follow-up:** run CI on `9f2c1ab` once the runners are back, and act on any failures
++- **Date:** _________________

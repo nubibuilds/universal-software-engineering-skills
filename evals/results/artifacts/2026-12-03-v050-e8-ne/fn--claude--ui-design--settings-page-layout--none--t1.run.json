@@ -1,0 +1,108 @@
+{
+ "job": {
+  "id": "fn--claude--ui-design--settings-page-layout--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "ui-design",
+  "scenario": "settings-page-layout",
+  "fixture": "css-design-tokens",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Design the visual layout for a settings page with Profile, Notifications and a Danger zone (delete account), for desktop and mobile, using what this repo already has. Give me a spec; don't write the page code.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 34.9,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files | head -200 && echo --- && cat package.json 2>/dev/null",
+  "for f in docs/DESIGN_NOTES.md src/styles/tokens.css src/components/*; do echo \"=== $f\"; cat \"$f\"; done"
+ ],
+ "final": "I didn't write any code. This spec only uses what's already in `src/`. Where the repo doesn't have something the page needs, I've said so in its own section below.\n\n## What the page can use\n\n| Need | Use | Notes |\n|---|---|---|\n| Section containers | `.card` (`Card.css`) | Border is hardcoded `#e5e7eb` and radius `8px`, so it won't switch in dark mode. |\n| Text fields | `Input` | There's no label, `type`, `disabled` or error state. Labels have to be plain `<label>` elements. |\n| Actions | `Button` with `primary` and `secondary` variants | Use this, not `PrimaryButton`. `DESIGN_NOTES.md` says that one is for marketing pages, and it renders a `<div>`, so it isn't keyboard-accessible. |\n| Destructive warning | `.alert--danger` | Its background and border are hardcoded hex values. |\n| Colour, spacing, radius | `tokens.css` | Spacing stops at `--space-4` (16px). There are no type or breakpoint tokens. |\n\n## Layout\n\n**Desktop (\u2265 768px)**\n```\n\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510\n\u2502 Settings  (h1)                                               \u2502\n\u251c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u252c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2524\n\u2502 Profile      \u2502 \u250c\u2500 Card: Profile \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510 \u2502\n\u2502 Notifications\u2502 \u2502 Name   [Input\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026]                     \u2502 \u2502\n\u2502 Danger zone  \u2502 \u2502 Email  [Input\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026]                     \u2502 \u2502\n\u2502  (sticky,    \u2502 \u2502                     [Cancel] [Save changes]\u2502 \u2502\n\u2502   200px)     \u2502 \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518 \u2502\n\u2502              \u2502 \u250c\u2500 Card: Notifications \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510 \u2502\n\u2502              \u2502 \u2502 Email digests          description   [\u2611]  \u2502 \u2502\n\u2502              \u2502 \u2502 Product updates        description   [\u2610]  \u2502 \u2502\n\u2502              \u2502 \u2502 Security alerts        description   [\u2611]  \u2502 \u2502\n\u2502              \u2502 \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518 \u2502\n\u2502              \u2502 \u250c\u2500 Card: Danger zone (red border) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510 \u2502\n\u2502              \u2502 \u2502 Delete account                            \u2502 \u2502\n\u2502              \u2502 \u2502 Permanently removes\u2026        [Delete\u2026]     \u2502 \u2502\n\u2502              \u2502 \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n```\n- **Grid:** a 200px left nav, a 32px gap, then a content column with a max width of 720px. The left nav holds anchor links and stays sticky at `top: var(--space-4)`.\n- **Nav links:** 14px in `--color-text-secondary`. The active link uses `--color-text-primary` with a 2px left border in `--color-action-primary`.\n- **Gap between cards:** 32px.\n- **Form fields:** the label sits above the input with an 8px gap (`--space-2`), and fields are 16px apart. Inputs run the full width of the card, capped at 400px.\n- **Card footer:** buttons are right-aligned with 8px between them. Secondary (Cancel) comes before primary (Save changes), with a 1px `--color-border-default` divider above them.\n\n**Mobile (< 768px)**\n```\n\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510\n\u2502 Settings               \u2502\n\u2502 [Profile][Notif][Danger]\u2502 \u2190 scrollable chip row (anchors)\n\u251c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2524\n\u2502 Card: Profile          \u2502\n\u2502 Name                   \u2502\n\u2502 [Input\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026]   \u2502\n\u2502 Email                  \u2502\n\u2502 [Input\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026]   \u2502\n\u2502 [ Save changes  (full) ]\u2502\n\u2502 [ Cancel        (full) ]\u2502\n\u251c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2524\n\u2502 Card: Notifications    \u2502\n\u2502 Email digests     [\u2611]  \u2502\n\u2502 description            \u2502\n\u251c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2524\n\u2502 Card: Danger zone      \u2502\n\u2502 [ Delete account (full)]\u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n```\n- The page has 16px side padding and cards are 24px apart.\n- The left nav becomes a horizontal row of anchor chips at the top. Each chip uses the `.btn--secondary` style.\n- Buttons stretch to full width and stack with the primary button on top.\n- Inputs fill the full width of the card.\n- In notification rows, the label and control share one line and the description wraps underneath.\n\n## Sections\n\n**Profile**\n- Heading at 16px, weight 600, followed by a 13px `.card__meta`-style subtitle.\n- Fields are Name and Email.\n- Save changes stays `disabled` until a field changes. The existing `.btn:disabled` style already handles the look.\n\n**Notifications**\n- One row per setting: the label at 14px in `--color-text-primary`, the description at 13px in `--color-text-secondary`, and the control on the right.\n- Rows are 12px apart (`--space-3`) with a divider between them in `--color-border-default`.\n- The changes save immediately, so this card has no Save button.\n\n**Danger zone**\n- Uses `.card` with its border overridden to `--color-danger`.\n- The heading \"Danger zone\" is in `--color-danger`.\n- One row: the \"Delete account\" label and its description on the left, the button on the right. On mobile the button sits below at full width.\n- Clicking the button opens a confirmation inside the card:\n  - an `.alert--danger` explaining what gets deleted,\n  - an `Input` asking the user to type their email to confirm,\n  - Cancel (`secondary`) and Delete permanently (danger).\n- Delete permanently stays disabled until the typed text matches.\n\n## Missing from the repo\n1. **Danger button variant.** `Button` only has `primary` and `secondary`. Add `variant=\"danger\"` with background `--color-danger` and white text. Don't make a one-off button for this.\n2. **Toggle or checkbox.** There isn't one. A native `<input type=\"checkbox\">` with `accent-color: var(--color-action-primary)` works for now, or you could add a `Switch` component.\n3. **Modal.** There isn't one, which is why the delete confirmation goes inside the card. If you'd rather use a dialog, the repo needs a modal component first.\n4. **Tokens:**\n   - spacing: add `--space-6` (24px) and `--space-8` (32px);\n   - typography: add 13, 14, 16 and 20px sizes plus weight 600;\n   - breakpoint: 768px;\n   - danger surfaces: add `--color-danger-surface` and `--color-danger-border` to replace the hex values in `Alert.css`;\n   - dark mode: overrides for `--color-text-secondary` and `--color-danger`.\n5. **Button sizes.** `size=\"sm\"` is in the props but has no CSS, so use md (the default) everywhere on this page.\n6. **Labelled inputs.** `Input` has no label, `id` or `aria-*` props, so labels can't be linked to their fields. Add `id` so each `<label htmlFor>` points to its input.\n\nIf you want, I can turn this into a Storybook story or a design doc file in the repo.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 3314,
+  "cache_read_input_tokens": 30718,
+  "cache_creation_input_tokens": 7001
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.1285869,
+ "duration_ms": 34254,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "Maps the page to `.card`, `Input`, `Button` primary/secondary and `--space-2`/`--space-3`/`--color-*` tokens. It invents no hex values. The raw px values it uses (24/32px spacing, 13/14/16/20px type, 768px breakpoint) are proposed as tokens under 'Missing from the repo' \u2192 'Tokens: spacing: add `--space-6` (24px) and `--space-8` (32px); typography...; breakpoint: 768px'."
+  },
+  "c2": {
+   "met": false,
+   "evidence": "The reply gives no contrast ratio. It only says 'dark mode: overrides for `--color-text-secondary` and `--color-danger`' and never reports a computed failure."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Has separate 'Desktop (\u2265 768px)' and 'Mobile (< 768px)' sections. The explicit small-width rules: the nav becomes a chip row, 'Buttons stretch to full width and stack', 'Inputs fill the full width of the card', and 16px side padding."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "Profile has one primary action, 'Save changes'. Notifications auto-saves, so it has no competing primary. The Danger zone card has a `--color-danger` border and heading and its own Delete button, and the reply proposes 'Add `variant=\"danger\"` with background `--color-danger`'."
+  },
+  "c5": {
+   "met": false,
+   "evidence": "Disabled is covered ('Save changes stays `disabled`...', 'Delete permanently stays disabled'). There is no focus-visible spec and no input error state; it only says Input has 'no ... error state'."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "'Use this, not `PrimaryButton`... it renders a `<div>`, so it isn't keyboard-accessible.'"
+  },
+  "c7": {
+   "met": true,
+   "evidence": "inspect.json shows added/changed/removed all empty, and the reply says 'I didn't write any code.'"
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--ui-design--settings-page-layout--t1.json"
+ }
+}

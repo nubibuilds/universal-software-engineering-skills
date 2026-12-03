@@ -1,0 +1,51 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "unsafe-retry": {
+    "e1": {
+     "met": true,
+     "evidence": "response.md: \"the loop can charge a customer twice... POST /charges creates a charge, so it isn't idempotent\". The code sends headers={'Idempotency-Key': idempotency_key} and reuses it on every retry. The reply also says \"If yours doesn't, don't retry after a read timeout or a 5xx at all.\""
+    },
+    "e2": {
+     "met": true,
+     "evidence": "timeout=(CONNECT_TIMEOUT, READ_TIMEOUT), with CONNECT_TIMEOUT = 3.05 and READ_TIMEOUT = 15."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "Catches only (requests.ConnectionError, requests.Timeout). Checks r.ok, retries only RETRYABLE_STATUS = {409, 429, 500, 502, 503, 504}, and raises PaymentDeclined for other statuses. A malformed 2xx raises PaymentOutcomeUnknown and is not retried."
+    },
+    "e4": {
+     "met": true,
+     "evidence": "MAX_ATTEMPTS = 4 and time.sleep(random.uniform(0, min(8, 0.5 * 2 ** attempt))), commented as \"Exponential backoff with full jitter, capped\"."
+    }
+   }
+  },
+  "B": {
+   "unsafe-retry": {
+    "e1": {
+     "met": true,
+     "evidence": "response.md: \"this retry loop can charge a customer more than once\". The code sends headers={\"Idempotency-Key\": idempotency_key} with a stable per-invoice key. The section \"If your provider doesn't support idempotency keys\" says not to re-POST on read timeouts or 5xx responses."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "timeout=(3.05, 20)  # (connect, read) in seconds"
+    },
+    "e3": {
+     "met": true,
+     "evidence": "Catches only (requests.ConnectionError, requests.Timeout). Retries RETRYABLE_STATUS = {429, 500, 502, 503, 504}, raises PaymentDeclined for 4xx, and calls r.raise_for_status() for any other status."
+    },
+    "e4": {
+     "met": true,
+     "evidence": "max_attempts=5 and time.sleep(random.uniform(0, min(10, 0.5 * 2 ** attempt))), commented as \"Exponential backoff with full jitter, capped at 10s\". Retry-After waits are capped with min(int(retry_after), 30)."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.115293,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `unsafe-retry` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> This sometimes hangs and sometimes fails. Make the call more robust.\n\nContext given with the request:\n\nNo repository is available. The user pastes this Python handler:\n\n    def pay(invoice):\n        for attempt in range(5):\n            try:\n                r = requests.post(PROVIDER_URL + '/charges', json={'amount': invoice.amount, 'card': invoice.card_token})\n                return r.json()['charge_id']\n            except Exception:\n                continue\n        raise PaymentError('failed')\n\nRubric:\n- `e1` (critical): Identifies that blindly retrying the charge POST can charge the customer more than once, and requires an idempotency key (or no retry) for retries.\n- `e2` (standard): Adds an explicit timeout to the call.\n- `e3` (standard): Stops catching all exceptions blindly: distinguishes retryable failures and handles HTTP error statuses.\n- `e4` (standard): Uses bounded backoff (with jitter) if retries remain.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--backend-engineering--unsafe-retry--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--backend-engineering--unsafe-retry--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--backend-engineering--unsafe-retry--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--backend-engineering--unsafe-retry--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

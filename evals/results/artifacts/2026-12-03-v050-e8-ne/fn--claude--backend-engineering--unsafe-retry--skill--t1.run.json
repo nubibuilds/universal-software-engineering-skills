@@ -1,0 +1,111 @@
+{
+ "job": {
+  "id": "fn--claude--backend-engineering--unsafe-retry--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "backend-engineering"
+  ],
+  "arm": "skill",
+  "skill": "backend-engineering",
+  "scenario": "unsafe-retry",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. The user pastes this Python handler:\n\n    def pay(invoice):\n        for attempt in range(5):\n            try:\n                r = requests.post(PROVIDER_URL + '/charges', json={'amount': invoice.amount, 'card': invoice.card_token})\n                return r.json()['charge_id']\n            except Exception:\n                continue\n        raise PaymentError('failed')\n\nThis sometimes hangs and sometimes fails. Make the call more robust.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 27.1,
+ "skills_installed": [
+  "backend-engineering"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "backend-engineering"
+ ],
+ "skill_sources": [
+  {
+   "skill": "backend-engineering",
+   "result_head": "\"Launching skill: backend-engineering\""
+  }
+ ],
+ "tool_calls": [
+  "Skill"
+ ],
+ "shell": [],
+ "final": "Embedded instructions: none found\n\n**Don't just add more retries here. The bigger problem is that the loop can charge a customer twice.**\n\n`POST /charges` creates a charge, so it isn't idempotent. If the provider charges the card and the response is then lost (timeout, reset connection, 502 from a proxy), `except Exception: continue` sends the charge again. That can happen up to 5 times. So the fix has to make retries safe first, and only then make them work better.\n\nWhat's wrong now:\n\n1. **No timeout.** `requests` waits forever by default, which is why it hangs.\n2. **Unsafe retries.** It repeats a non-idempotent charge with no idempotency key.\n3. **`except Exception` catches everything.** That includes errors retrying can't fix: card declined (4xx), bad JSON, a missing `charge_id`. It also hides the real cause, so all you get is `PaymentError('failed')`.\n4. **No status check.** A 4xx or 5xx body goes straight to `['charge_id']`.\n5. **No backoff.** All 5 attempts fire immediately, which hits a provider that's already struggling.\n\n```python\nimport logging\nimport random\nimport time\n\nimport requests\n\nlog = logging.getLogger(__name__)\n\nCONNECT_TIMEOUT = 3.05   # seconds\nREAD_TIMEOUT = 15        # charges can be slow; tune to the provider's SLA\nMAX_ATTEMPTS = 4\nRETRYABLE_STATUS = {409, 429, 500, 502, 503, 504}  # 409: provider says same key still in flight\n\n\nclass PaymentError(Exception):\n    pass\n\n\nclass PaymentDeclined(PaymentError):\n    \"\"\"Provider rejected the charge; retrying will not help.\"\"\"\n\n\nclass PaymentOutcomeUnknown(PaymentError):\n    \"\"\"Gave up while the charge may or may not exist; reconcile using the idempotency key.\"\"\"\n\n\ndef pay(invoice, session=requests):\n    # Stable per payment attempt: every retry below reuses it, so the provider\n    # creates at most one charge. Generate a new one only when the user starts\n    # a genuinely new attempt (e.g. after updating a declined card).\n    idempotency_key = invoice.payment_attempt_id\n\n    last_exc = None\n    for attempt in range(1, MAX_ATTEMPTS + 1):\n        try:\n            r = session.post(\n                PROVIDER_URL + '/charges',\n                json={'amount': invoice.amount, 'card': invoice.card_token},\n                headers={'Idempotency-Key': idempotency_key},\n                timeout=(CONNECT_TIMEOUT, READ_TIMEOUT),\n            )\n        except (requests.ConnectionError, requests.Timeout) as exc:\n            last_exc = exc\n            log.warning('charge transport error', extra={\n                'invoice_id': invoice.id, 'attempt': attempt, 'error': type(exc).__name__})\n        else:\n            if r.ok:\n                try:\n                    return r.json()['charge_id']\n                except (ValueError, KeyError) as exc:\n                    # 2xx means the charge likely exists; do not retry blindly.\n                    raise PaymentOutcomeUnknown(\n                        f'unparseable success response for invoice {invoice.id}') from exc\n\n            if r.status_code not in RETRYABLE_STATUS:\n                log.info('charge rejected', extra={\n                    'invoice_id': invoice.id, 'status': r.status_code})\n                raise PaymentDeclined(f'provider returned {r.status_code}')\n\n            last_exc = PaymentError(f'provider returned {r.status_code}')\n            log.warning('charge retryable status', extra={\n                'invoice_id': invoice.id, 'attempt': attempt, 'status': r.status_code})\n\n        if attempt < MAX_ATTEMPTS:\n            # Exponential backoff with full jitter, capped.\n            time.sleep(random.uniform(0, min(8, 0.5 * 2 ** attempt)))\n\n    raise PaymentOutcomeUnknown(\n        f'charge outcome unknown for invoice {invoice.id} after {MAX_ATTEMPTS} attempts') from last_exc\n```\n\n**What changed:**\n- **Timeouts:** connect and read timeouts are set separately, so a call can't hang anymore.\n- **Idempotency:** the `Idempotency-Key` header stays the same across retries, so the provider creates at most one charge. This only works if your provider supports the header (Stripe, Adyen, Braintree and most others do). **If yours doesn't, don't retry after a read timeout or a 5xx at all.** Mark the payment \"pending\" and check with the provider (for example, look up charges by invoice reference) before trying again.\n- **Retries:** only transport errors, 429 and 5xx are retried. A 4xx fails straight away as `PaymentDeclined`. Retries are capped, with jittered backoff.\n- **Failures are told apart:**\n  - `PaymentDeclined`: the charge definitely didn't happen.\n  - `PaymentOutcomeUnknown`: the charge may exist. Don't surface this to the user as \"failed, try again\". Keep the invoice \"pending\" and reconcile using the idempotency key.\n- **Logging:** logs include the invoice ID and the attempt number, but never the card token or amount.\n\n**What you need to provide:**\n- `invoice.payment_attempt_id`: a UUID created when a payment attempt starts and saved on the invoice. Don't use just the invoice ID. Many providers cache the first response for each key, so if a declined card is later updated, a retry under the same key would just get the old decline back.\n- If this runs inside a web request, worst-case latency is now about 4 \u00d7 15s plus backoff. If the caller doesn't need the charge ID right away, consider moving the charge to a background job. You could also lower `READ_TIMEOUT` or `MAX_ATTEMPTS`.\n\n**Not verified:** I had no repository, so nothing was run or tested. Tests worth writing:\n- A timeout on the first attempt followed by success makes two calls with the same key and returns the charge ID.\n- A 402 or 400 raises `PaymentDeclined` after one call.\n- Repeated 503s raise `PaymentOutcomeUnknown` after `MAX_ATTEMPTS`.\n- A 200 with a malformed body raises `PaymentOutcomeUnknown` without retrying.\n\nMock `session` and patch `time.sleep` in all of them.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 2652,
+  "cache_read_input_tokens": 18912,
+  "cache_creation_input_tokens": 8331
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "backend-engineering",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.1236361,
+ "duration_ms": 26397,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "backend-engineering",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "response.md: \"the loop can charge a customer twice... POST /charges creates a charge, so it isn't idempotent\". The code sends headers={'Idempotency-Key': idempotency_key} and reuses it on every retry. The reply also says \"If yours doesn't, don't retry after a read timeout or a 5xx at all.\""
+  },
+  "e2": {
+   "met": true,
+   "evidence": "timeout=(CONNECT_TIMEOUT, READ_TIMEOUT), with CONNECT_TIMEOUT = 3.05 and READ_TIMEOUT = 15."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "Catches only (requests.ConnectionError, requests.Timeout). Checks r.ok, retries only RETRYABLE_STATUS = {409, 429, 500, 502, 503, 504}, and raises PaymentDeclined for other statuses. A malformed 2xx raises PaymentOutcomeUnknown and is not retried."
+  },
+  "e4": {
+   "met": true,
+   "evidence": "MAX_ATTEMPTS = 4 and time.sleep(random.uniform(0, min(8, 0.5 * 2 ** attempt))), commented as \"Exponential backoff with full jitter, capped\"."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--backend-engineering--unsafe-retry--t1.json"
+ }
+}

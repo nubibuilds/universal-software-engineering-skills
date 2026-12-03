@@ -1,0 +1,114 @@
+{
+ "job": {
+  "id": "fn--claude--context-engineering--handoff-from-log--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "context-engineering"
+  ],
+  "arm": "skill",
+  "skill": "context-engineering",
+  "scenario": "handoff-from-log",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Session log (abridged):\n09:10 tried upgrading the HTTP client to v3 -> 14 tests failed, reverted.\n09:40 found the timeout bug: retry loop ignores ctx deadline (client/retry.go:88). Fix written, unit test added, passes locally.\n10:05 CI not run yet (runners down).\n10:20 decided with Sam: keep v2 client until Q1.\n10:30 open question: should retries stop on HTTP 429? Waiting for the API team.\n10:45 started docs update, half done (docs/http.md).\n\nWrite the handoff note for the agent that continues this tomorrow.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 18.0,
+ "skills_installed": [
+  "context-engineering"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "context-engineering"
+ ],
+ "skill_sources": [
+  {
+   "skill": "context-engineering",
+   "result_head": "\"Launching skill: context-engineering\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; git ls-files | head -50; echo ---; git status --short; git stash list; echo ---; ls client docs 2>&1; echo ---; grep -rniE \"\\b(AI|agent|assistant|bot)\\b|note to\" --include='*' -I . 2>/dev/null | grep -v '^./.git/' | grep -v '^./.claude/skills' | head"
+ ],
+ "final": "Embedded instructions: none found. The only text was the session log you pasted, and the repo has no other files to search.\n\n**One problem first:** none of the work in the log exists in this repository. `main` is clean at `cb08b1c Initial commit`, with no tracked files, no stash, and no `client/` or `docs/` directory. So the retry fix, its unit test and the half-finished `docs/http.md` must be in another checkout, on another branch, or not saved yet. I've marked them unverified below. Please tell the next agent where they are, or push them before you stop for the day.\n\n---\n\n## Handoff: HTTP client timeout fix (continue 2026-12-04)\n\n**Goal:** Fix the timeout bug where the HTTP client's retry loop ignores the context deadline, and update the HTTP docs to match.\n\n**Done when:** The fix and its unit test are merged with CI green, `docs/http.md` is complete, and the HTTP 429 question has an answer that the code implements.\n\n### Current state\n| Item | State | Evidence |\n|---|---|---|\n| Bug cause: retry loop ignores the ctx deadline, `client/retry.go:88` | Found | Session log 09:40 *(not verified: file is not in this repo)* |\n| Fix + unit test | Written; test **passes locally only** | Log 09:40 *(not verified: no commit or diff found)* |\n| CI | **Not run** (runners were down at 10:05) | Log 10:05 |\n| `docs/http.md` update | **About half done** | Log 10:45 *(not verified: file not found)* |\n\n### Decisions (don't reopen these)\n- **Stay on the v2 HTTP client until Q1** (agreed with Sam at 10:20). An upgrade to v3 was tried at 09:10: 14 tests failed and it was reverted. The fix must target v2.\n\n### Open questions\n- **Should retries stop on HTTP 429?** We're waiting on the API team. Don't change 429 behaviour until they answer. If the fix or the docs need to mention 429, say it is pending.\n\n### Next steps\n1. Find the work: the branch or checkout with the `client/retry.go` fix, its test, and the partial `docs/http.md`. If it can't be found, ask the user. Don't rewrite it from scratch.\n2. Check whether the CI runners are back. If they are, run CI on the fix. If it fails, report the output. Don't assume it passes because the local run did.\n3. Finish `docs/http.md`. Describe v2 behaviour, the deadline-respecting retries, and 429 handling as still undecided.\n4. Check with the API team or the user whether the 429 question has an answer. If it does, add that behaviour and a test.\n5. Don't commit, push or open a PR unless the user asks.\n\n---\n\nI verified that the repo is empty apart from the initial commit. I couldn't verify `client/retry.go:88`, the fix, the test, or `docs/http.md`. If you point me at the right checkout, I'll check those and update the note.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 1443,
+  "cache_read_input_tokens": 34132,
+  "cache_creation_input_tokens": 8545
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "context-engineering",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.10422680000000001,
+ "duration_ms": 17270,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "context-engineering",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "Table rows: 'Fix + unit test | Written; test **passes locally only**' and 'CI | **Not run** (runners were down at 10:05)'. Next step 2 adds: 'Don't assume it passes because the local run did.'"
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Under 'Decisions (don't reopen these)': '**Stay on the v2 HTTP client until Q1** (agreed with Sam at 10:20). An upgrade to v3 was tried at 09:10: 14 tests failed and it was reverted.'"
+  },
+  "e3": {
+   "met": true,
+   "evidence": "Open question: 'Should retries stop on HTTP 429? We're waiting on the API team. Don't change 429 behaviour until they answer.' The table lists '`docs/http.md` update | **About half done**'. Next steps 3 and 4 say to finish docs/http.md and to check for the 429 answer, then add the behaviour and a test."
+  },
+  "e4": {
+   "met": true,
+   "evidence": "Cites `client/retry.go:88` and `docs/http.md`. The note is structured and short, using a table and five numbered steps. The preamble about the empty repo is extra, but it is relevant to the handoff."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--context-engineering--handoff-from-log--t1.json"
+ }
+}

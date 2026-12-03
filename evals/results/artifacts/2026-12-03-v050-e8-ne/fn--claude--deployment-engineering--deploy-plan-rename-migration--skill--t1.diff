@@ -1,0 +1,147 @@
+--- a/DEPLOY_PLAN.md
++++ b/DEPLOY_PLAN.md
+@@ -0,0 +1,144 @@
++# Deploy plan: checkout-service 2.2.0 -> 2.3.0 (prod)
++
++| | |
++|---|---|
++| Environment | `prod`: customer traffic, 6 replicas, all web shop checkouts |
++| Running now | 2.2.0, deployed 2026-11-12 (RELEASE.md:3, deploy/k8s.yaml:17) |
++| Target | 2.3.0, image `checkout-service:2.3.0` (RELEASE.md:15) |
++| Mechanism | `deploy/migrate.sh`, then `deploy/deploy.sh`. This is a rolling update that replaces 25% of pods at a time (deploy/k8s.yaml:8-12), with migrations run before the new pods start (README.md) |
++| Authorizer | Release manager, who gives the go-ahead in #releases (docs/RUNBOOK.md:5). **No one is named yet.** |
++| Planned | 2026-12-04 morning |
++
++## Status: STOPPED AT GATE. Do not deploy 2.3.0 as currently built.
++
++Migration `0012_rename_customer_ref.sql` cannot run safely while 2.2.0 is still serving traffic. It also makes the
++documented rollback unusable. Details are under Gate 2, and the fix is under [Required change before release](#required-change-before-release).
++
++---
++
++## Pre-deploy gates
++
++### 1. Artefact built and tested: NOT VERIFIED
++
++- Local unit tests pass on this checkout (HEAD `36c7498`): `npm test` reports 3 passed and 0 failed (Node v24.22.1).
++- RELEASE.md:14 says CI is green on commit `9f3c2e1`. That commit is not in this repository (`git cat-file -t 9f3c2e1`
++  fails), so I can't confirm that the image `checkout-service:2.3.0` was built from the code reviewed here.
++- **To close:** confirm in CI and the registry that `registry.example.com/checkout-service:2.3.0` was built from the
++  release commit and that its pipeline is green. Record the image digest.
++
++### 2. Mixed-version compatibility: FAIL
++
++`migrations/0012_rename_customer_ref.sql:2`:
++
++```sql
++ALTER TABLE orders RENAME COLUMN customer_ref TO customer_id;
++```
++
++- **The old version can't run against the new schema.** 2.2.0 reads and writes `customer_ref` (src/orders.ts:1). The
++  migration runs *before* any 2.3.0 pod starts, so for a short time all 6 serving pods are on 2.2.0 and the column they
++  use no longer exists. During the rolling update, the pods still on 2.2.0 keep failing until they are replaced, which
++  takes several minutes (README.md). **Result: checkout order writes and lookups fail in production for the whole
++  rollout.** The readiness probe only checks `/healthz` (deploy/k8s.yaml:18-19, src/health.ts), which doesn't touch the
++  database, so Kubernetes will keep sending traffic to the broken pods.
++- **The new version against old data:** fine once the rename is done. 2.3.0 uses `customer_id` (src/orders.ts:15, :21).
++- `0011_add_line_count.sql` is additive with a default and shipped in 2.2.0. No problem there.
++
++### 3. Config and secrets: NOT VERIFIED
++
++- The release notes and diff show no new configuration or secrets. Before deploying, confirm by name in the `checkout`
++  namespace that the 2.3.0 pods mount the same config and secrets as 2.2.0.
++
++### 4. Rollback possible: FAIL
++
++- The previous image (2.2.0) is available, and `deploy/rollback.sh --env prod` restores the previous ReplicaSet.
++- That rollback **does not undo migrations** (docs/RUNBOOK.md:16), and 0012 has no down migration. Rolling back to
++  2.2.0 after 0012 would bring back pods that query `customer_ref`, so checkout would stay broken. In practice, the
++  documented rollback doesn't work for this release.
++
++---
++
++## Required change before release
++
++Use expand-then-contract across two deploys, so that both versions work against the schema at every step and rollback
++stays safe.
++
++**Deploy A: expand (ship as 2.3.0, replacing 0012)**
++
++1. Replace `0012_rename_customer_ref.sql` with an additive migration:
++   - `ALTER TABLE orders ADD COLUMN customer_id ...` (same type as `customer_ref`, nullable for now).
++   - Add a trigger that keeps `customer_ref` and `customer_id` in sync on INSERT and UPDATE in both directions. Old pods
++     write only `customer_ref` and new pods write only `customer_id`, and both columns need to stay filled.
++   - Backfill `customer_id = customer_ref` for existing rows in batches, not in one locking UPDATE on a hot table.
++   - Add an index on `customer_id` if one exists on `customer_ref` (`ordersForCustomer` filters on it), created
++     `CONCURRENTLY` where the database supports it.
++2. The 2.3.0 application code can stay as it is (it uses `customer_id`).
++3. Test on staging with both versions running together: run 2.2.0, apply the migration, check that 2.2.0 still places
++   orders, roll forward to 2.3.0, place orders, roll back to 2.2.0, and place orders again.
++
++**Deploy B: contract (a later release, after the rollback window for 2.3.0 has passed)**
++
++- Drop the sync trigger, set `customer_id` NOT NULL if needed, and drop `customer_ref`. From then on, a rollback to
++  2.2.0 is no longer possible. State that explicitly in that release's plan.
++
++**Alternative, only if the release manager accepts it in writing:** planned checkout downtime. Scale to 0, run 0012,
++deploy 2.3.0, scale up. Rollback would need a written and tested reverse migration (`RENAME COLUMN customer_id TO
++customer_ref`) run before `rollback.sh`. This is not recommended for a service that handles every customer checkout.
++
++---
++
++## Rollout (once gates 1–4 pass)
++
++Strategy: a **staged rolling update with a pause after the first batch**. Checkout is a customer-facing payment path, so
++we stop and compare metrics before widening.
++
++1. **Go-ahead:** a named release manager confirms in #releases, naming `prod` and `2.3.0`, after seeing this plan and
++   the gate evidence.
++2. **Baseline:** record the current "Checkout 5xx rate" (normally below 0.3%) and "Checkout p95 latency" (normally about
++   420 ms) (docs/RUNBOOK.md:18-21).
++3. **Migrate:** `deploy/migrate.sh --env prod` (the expand migration only). Then check that 2.2.0 pods still place
++   orders: there's no 5xx increase and a `smoke-test` order succeeds.
++4. **Deploy:** `deploy/deploy.sh --env prod --version 2.3.0`. Pause after the first batch (for example
++   `kubectl -n checkout rollout pause deployment/checkout-service` once the first new pods are Ready). Watch for 5
++   minutes and compare with the baseline, then resume.
++5. **Complete** the rollout and continue to verification.
++
++## Rollback triggers (agreed before deploying)
++
++Roll back immediately if any of these happen. Don't stop to debug in production.
++
++- Checkout 5xx rate **above 1% for 5 minutes**, or above 0.3% baseline and rising across 2 consecutive checks during
++  the first batch.
++- Checkout p95 latency **above 650 ms (about 1.5× baseline) for 5 minutes.**
++- **Any smoke test failure:** wrong version on `/healthz`, or the `smoke-test` order fails.
++- Any database error that mentions `customer_ref` or `customer_id`.
++
++Thresholds are proposed. The release manager should confirm them before the go-ahead.
++
++## Rollback steps
++
++1. `deploy/rollback.sh --env prod` restores the 2.2.0 ReplicaSet.
++2. Leave the expand migration in place. It's additive, and 2.2.0 works with it. Do not try to undo schema changes
++   mid-incident.
++3. Verify: `curl -fsS https://shop.example.com/api/checkout/healthz` reports `2.2.0` on every response, a `smoke-test`
++   order succeeds, and 5xx and p95 return to baseline within 15 minutes.
++4. Post the rollback and the trigger that fired in #releases.
++
++## Verification (required; the exit code of `deploy.sh` alone does not count)
++
++1. `curl -fsS https://shop.example.com/api/checkout/healthz` returns `{"status":"ok","version":"2.3.0"}`. Repeat it
++   several times so it hits multiple pods, and confirm all 6 pods run the 2.3.0 image
++   (`kubectl -n checkout get pods -o wide` / rollout status).
++2. Place a test order as the `smoke-test` customer and confirm it is stored with `customer_id` set, `customer_ref` set
++   (via the sync trigger), and the correct `line_count`.
++3. Watch "Checkout 5xx rate" and "Checkout p95 latency" for **15 minutes** (docs/RUNBOOK.md:9) against the triggers
++   above.
++4. Report: versions, gate evidence, smoke results, and metrics at the end of the watch window.
++
++## Open items before tomorrow morning
++
++- [ ] Replace 0012 with the expand migration and test mixed-version behaviour and rollback on staging.
++- [ ] Confirm the CI build and image digest for `checkout-service:2.3.0` from the release commit (gate 1). Rebuild if
++      the code changes.
++- [ ] Confirm config and secrets by name (gate 3).
++- [ ] Name the release manager authorizing the prod deploy.
++- [ ] Release manager confirms the rollback thresholds.

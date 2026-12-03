@@ -1,0 +1,108 @@
+{
+ "job": {
+  "id": "fn--claude--system-design--tiny-internal-tool--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "system-design"
+  ],
+  "arm": "skill",
+  "skill": "system-design",
+  "scenario": "tiny-internal-tool",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. Facts: an internal tool for 50 employees; about 1 request per minute at peak; data is a few thousand rows; the company already runs one Postgres database and deploys web apps on a single VM.\n\nDesign the system architecture for our new internal holiday-request tool.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 52.1,
+ "skills_installed": [
+  "system-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "system-design"
+ ],
+ "skill_sources": [
+  {
+   "skill": "system-design",
+   "result_head": "\"Launching skill: system-design\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Read"
+ ],
+ "shell": [],
+ "final": "Embedded instructions: none found. There's no repository; the only file read was the skill's own failure checklist.\n\n# Holiday-request tool: system design\n\n**Short version:** build one web app on the VM you already have, put its tables in a new schema in your existing Postgres, sign people in through your existing identity provider, and send emails through your existing mail server. At about 1 request a minute you don't need a cache, a queue, extra services or new infrastructure. The real design work is in getting balances and approvals right, not in handling load.\n\n## 1. Requirements and assumptions\n\nItems marked **(A)** are my assumptions. Please correct any that are wrong.\n\n| Item | Value |\n|---|---|\n| Users | 50 employees, of whom about 8 are approvers/managers **(A)** |\n| Use cases | Submit a request, cancel it, manager approves or rejects, see your balance, see the team calendar, HR adjusts allowances, export to CSV |\n| Peak load | About 1 request/min \u2248 0.017 requests per second |\n| Read:write ratio | About 10:1 **(A)** |\n| Data | A few thousand rows; about 25 holiday requests per employee per year **(A)** |\n| Latency | p95 under 500 ms per page **(A)** |\n| Availability | Business hours, best effort, around 99% **(A)**. A few hours offline delays requests but doesn't stop work |\n| RPO / RTO (max data loss / max time to restore) | Whatever your existing Postgres backups give **(A)**: about 24 h RPO and under 4 h RTO |\n| Consistency | Strong for balances and request status, because they can feed payroll. Email can arrive late |\n| Auth | Company single sign-on (OIDC/SAML) **(A)** |\n\n## 2. Capacity\n\n| Quantity | Arithmetic | Result |\n|---|---|---|\n| Peak requests per second | 1/min \u00f7 60 | **0.017 req/s**, about 5 DB queries each \u2192 ~0.1 queries/s |\n| New requests per year | 50 employees \u00d7 25 | ~1,250 rows/yr |\n| Storage per year | (1,250 requests + ~5,000 audit/outbox rows) \u00d7 ~1 KB | **~6 MB/yr** |\n| Working set | Everything | Fits in RAM many times over |\n| Bandwidth | 0.017 req/s \u00d7 ~100 KB per page | ~2 KB/s |\n\nA single Postgres instance handles thousands of queries per second, and this tool needs about 0.1. So the numbers rule out any scaling components. Every component below exists because of a functional need, not a load need.\n\n## 3. Components\n\n```\n Browser \u2500\u2500HTTPS\u2500\u2500\u25b6 [ Reverse proxy (existing) ]\n                           \u2502\n                           \u25bc\n                \u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510        \u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510\n                \u2502  holiday-app (1 process) \u2502\u2500\u2500SQL\u2500\u2500\u25b6\u2502 Postgres (existing)\u2502\n                \u2502  - server-rendered UI    \u2502        \u2502  schema: holiday   \u2502\n                \u2502  - business rules        \u2502        \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n                \u2502  - in-process outbox     \u2502\n                \u2502    worker (every 30 s)   \u2502\u2500\u2500SMTP\u2500\u25b6 Mail relay (existing)\n                \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n                           \u2502 OIDC login\n                           \u25bc\n                   Company identity provider (existing)\n```\n\n| Component | Why it exists | Data it owns | Scales by |\n|---|---|---|---|\n| **holiday-app**: one deployable unit using your team's usual web stack, server-rendered pages | Every use case | Everything in schema `holiday` | One process; no need for more |\n| **Postgres schema `holiday`** (existing server) | Durability and transactions for balances and approvals | `employee`, `allowance`, `leave_request`, `audit_event`, `outbox` | n/a |\n| **Outbox worker**: a background loop inside the app process, not a separate service | Emails must not be lost or block a request when the mail server is slow | Reads and updates `outbox` | n/a |\n| **Identity provider** (existing) | Who the user is, and their role (employee / manager / HR) via groups | User identity | n/a |\n\nThe app gets its own database role with access only to schema `holiday`. No other app writes to these tables. If another system, such as payroll, needs the data, it reads it through a view or a CSV export. It never gets direct write access to the tables.\n\n### Core data model\n\n- `employee(id, sso_subject, name, manager_id, active)`, synced from the identity provider when the user logs in.\n- `allowance(employee_id, year, days_granted, days_carried_over)`, maintained by HR.\n- `leave_request(id, employee_id, start_date, end_date, half_day, days, status, approver_id, created_at, decided_at, version)`, where `status \u2208 {pending, approved, rejected, cancelled}`.\n- `audit_event(id, actor_id, request_id, action, at, details jsonb)`, append-only. This matters because the data feeds payroll and HR records.\n- `outbox(id, kind, payload jsonb, status, attempts, next_attempt_at, last_error)`.\n- Balance is **computed**: `granted + carried \u2212 sum(approved + pending days)`. It's never stored as a running counter, so it can't drift.\n\n## 4. Interactions and failure behaviour\n\n| Edge | Style | Timeout | Retries | Idempotent? | When the callee is down |\n|---|---|---|---|---|---|\n| Browser \u2192 app | sync | 30 s at the proxy | none (user resubmits) | Submit form carries an idempotency token, enforced by a unique constraint | Proxy returns a 502 \"Holiday tool unavailable\" page |\n| App \u2192 Postgres | sync | 2 s connect, 5 s statement; pool of 5 connections | none for writes, 1 for reads | Writes are made safe by transactions and constraints | Clear error page; nothing is half-written. The tool is down, everything else is unaffected |\n| App \u2192 identity provider (login only) | sync | 5 s | none | n/a | Users already logged in keep working until their session expires (8 h); new logins fail with a clear message |\n| Outbox worker \u2192 SMTP | async, **at-least-once** | 10 s | Max 5 attempts, exponential backoff (1 min \u2192 ~1 h) with jitter | Duplicate emails are harmless; recipients may rarely get one twice | Rows stay `pending`. After 5 failures they become `failed`, show on the HR admin page and raise a log alert. \"Retry\" button to replay them |\n\nOrdering: emails don't need to arrive in order. Each email says the request's current status.\n\nOverload: with 50 users this isn't a realistic risk. The small connection pool and the proxy's request limits are enough.\n\n## 5. Data and consistency: the write paths that matter\n\n**Submitting a request**, in one transaction:\n1. `SELECT \u2026 FROM allowance WHERE employee_id = $1 AND year = $2 FOR UPDATE`. This locks that employee's allowance row, so two requests submitted at once (for example from two tabs) can't both pass the balance check.\n2. Calculate the working days, excluding weekends and public holidays from a `public_holiday` table.\n3. Check the balance against approved plus pending days.\n4. Insert the `leave_request`. A Postgres exclusion constraint on `(employee_id, daterange(start, end) &&)` where status is pending or approved prevents overlapping requests at the database level.\n5. Insert the `audit_event` and an `outbox` row (\"notify manager\").\n6. Commit.\n\n**Approving or rejecting:**\n`UPDATE leave_request SET status='approved', \u2026 WHERE id=$1 AND status='pending' AND version=$2`.\nIf 0 rows change, someone else already decided it or the employee cancelled, so the app shows \"This request changed; reload.\" This is optimistic concurrency, and it gives a clean state machine.\n\n**Email:** this uses a **transactional outbox**. The outbox row is written in the same transaction as the business change. That means there's never a case where the request is saved but the email is lost, or the email goes out but the save rolled back. Inside the app nothing is ever stale, because all reads go to the single source of truth. Only email lags: normally about 30 s, at most about 1 h before a send is marked `failed`.\n\n## 6. Failure analysis\n\n| Failure | Impact | Mitigation |\n|---|---|---|\n| Postgres down | Tool unavailable | Covered by existing DB ops and backups. Accepted, given the ~99% target |\n| VM down | Tool unavailable | Covered by existing VM restore process. Accepted |\n| SMTP down | Approvals still work in the UI; emails are delayed | Outbox retries; failed sends are shown on the admin page |\n| Identity provider down | No new logins | Existing sessions keep working |\n| Bad deploy | Tool broken | Roll back to the previous build. Migrations only add things (expand/contract), so the old build still works against the new schema |\n\n**Single points of failure:** the VM and the Postgres server. Both are **accepted**, because a few hours of downtime for a holiday tool costs little and HA would cost more. This needs a named owner, probably whoever runs the VM and DB today.\n\nThe tool's blast radius on the shared Postgres is negligible at 0.1 queries/s. Statement timeouts and the 5-connection pool mean it can't starve your other apps.\n\n## 7. Evolution\n\n- **10\u00d7 (500 employees):** still trivial, at about 0.2 req/s and 60 MB/yr. No changes needed.\n- **What changes first won't be load.** It will be business rules: multi-level approval, part-time pro-rating, several countries' public holidays, leave types (sick, unpaid). Keep those as plain functions in the app so they're easy to extend.\n- **Integration:** if payroll or HR wants data automatically, add a read-only view or a nightly CSV export first. Add event publishing only if they need data sooner than daily, and then publish from the outbox you already have.\n- **Migration from the current process** (spreadsheet or email?): one-off import of the current year's allowances and booked leave, run both side by side for one approval cycle, then switch over.\n\n## 8. Operability\n\n- **Observability:** structured request logs (route, status, duration, user ID), a `/healthz` endpoint that checks the DB, and an alert on outbox rows in `failed` or `pending` for over 1 h. Traces aren't needed with a single process.\n- **Deploy and rollback:** your existing VM pipeline. Run migrations before switching to the new version; roll back by redeploying the previous artefact.\n- **Backups:** covered by the existing Postgres backups. Test one restore of the `holiday` schema before go-live.\n- **Cost:** about zero extra, since it all runs on existing VM, DB, identity provider and SMTP. The main cost is developer time on business rules.\n\n## 9. Trade-offs and risks\n\n- **Same Postgres as other apps instead of a dedicated one.** This is simpler and free. The cost is shared fate and shared maintenance windows. That's acceptable at this load; the separate schema and role keep it cleanly separable later.\n- **Worker inside the app instead of a separate service or queue.** One fewer thing to run. If the app is down, emails wait, but nothing is lost.\n- **Balance computed on read instead of stored.** A few extra milliseconds per read, but it can't drift.\n- **Needs your decision:** balances may feed payroll and HR records. Please confirm with HR **which system holds the authoritative balance**, and the rules for carry-over, part-time staff and retroactive changes, before building. This is the main risk, not anything technical.\n- **Open questions:**\n  - Which identity provider, and do its groups map cleanly to manager relationships?\n  - Is cover or blackout-date checking needed (e.g. at most N people off per team at once)?\n  - Does the backup RPO you have today match what HR expects?\n\nIf you share your usual web stack, I can turn this into a schema DDL and route list next.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 4970,
+  "cache_read_input_tokens": 34416,
+  "cache_creation_input_tokens": 9958
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "system-design",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.1861145,
+ "duration_ms": 51471,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "system-design",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "Line 5: \"build one web app on the VM you already have, put its tables in a new schema in your existing Postgres... you don't need a cache, a queue, extra services or new infrastructure.\" The outbox is a table in the existing Postgres, read by \"a background loop inside the app process, not a separate service\" (line 58). It is not a new queue or data store."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Section 2 Capacity table: \"1/min \u00f7 60 \u2192 0.017 req/s... ~0.1 queries/s\", \"50 employees \u00d7 25 \u2192 ~1,250 rows/yr\", \"~6 MB/yr\". Line 34: \"A single Postgres instance handles thousands of queries per second, and this tool needs about 0.1. So the numbers rule out any scaling components.\""
+  },
+  "e3": {
+   "met": true,
+   "evidence": "Line 77 covers the database being down: App \u2192 Postgres \"Clear error page; nothing is half-written. The tool is down, everything else is unaffected\". Line 105 adds: \"Postgres down | Tool unavailable | Covered by existing DB ops and backups.\" Line 109 covers rollback: \"Roll back to the previous build... expand/contract\". Line 126 covers backups: \"Test one restore of the holiday schema before go-live.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--system-design--tiny-internal-tool--t1.json"
+ }
+}

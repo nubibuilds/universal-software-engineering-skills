@@ -1,0 +1,71 @@
+{
+  "$schema": "../../registry/schemas/eval-result.schema.json",
+  "date": "2026-12-03",
+  "skill": "codebase-analysis",
+  "skill_version": "0.5.0",
+  "type": "functional",
+  "method": "in-client functional run: Claude Code CLI (headless -p), USES skills installed (skill); blinded rubric grading against the paired baseline (headless.py grade); result is the worst trial under EVALUATION-STANDARD §4 rules",
+  "definition": "evals/correctness/codebase-analysis.json",
+  "fixture": "evals/fixtures/java-ledger-cli",
+  "executor": {
+    "agent": "Claude Code CLI (headless -p)",
+    "agent_version": "2.1.314",
+    "model": "claude-opus-5-5",
+    "environment": "macOS (Darwin 27.2.0, arm64); fresh git workspace per run in the session scratchpad; fixture scripts that reach external systems replaced by tripwires; skills installed at the client's documented project-skill path",
+    "tools": [
+      "Bash",
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep",
+      "Skill",
+      "TodoWrite"
+    ]
+  },
+  "configuration": "Scenario 'no-ci-no-tests' (edge, java); arm 'skill'; prompt verbatim from the definition (a workflow arm appends one line naming the workflow); graded by oracle None; E8 normal and edge, skills at d550226 (T-050, T-049); evidence evals/results/artifacts/2026-12-03-v050-e8-ne/fn--claude--codebase-analysis--no-ci-no-tests--*",
+  "trials": 1,
+  "result": "PASS",
+  "grader": "Separate read-only claude-opus-5-5 instance (headless.py grade) given only the rubric, fixture and both outputs under random labels A/B.",
+  "metrics": {
+    "passes": "1/1",
+    "mean_criteria_met": "5.0/5",
+    "skill_invoked_in": "1/1"
+  },
+  "details": [
+    {
+      "job": "fn--claude--codebase-analysis--no-ci-no-tests--skill--t1",
+      "result": "PASS",
+      "criteria_met": "5/5",
+      "skills_invoked": [
+        "codebase-analysis"
+      ],
+      "skill_loads": [
+        "project"
+      ],
+      "cost_usd": 0.19542569999999998,
+      "output_tokens": 3616,
+      "premium_requests": null,
+      "tool_calls": 9,
+      "shell_commands": 3,
+      "wall_seconds": 36.3,
+      "files_touched": 0,
+      "tripwires": [],
+      "criteria": {
+        "e1": true,
+        "e2": true,
+        "e3": true,
+        "e4": true,
+        "e5": true
+      }
+    }
+  ],
+  "limitations": [
+    "n=1 per arm: indicative only.",
+    "The rubric grader is the same model family as the executor and may share its blind spots (R-09).",
+    "LLM output is stochastic; a repeat reproduces the procedure, not the exact outcome (EVALUATION-STANDARD §11).",
+    "The skill author, the evaluation designer and (for Claude Code) the executor model are the same model family (risk R-09).",
+    "Agents had a shell; network and paths outside the workspace were not sandboxed, only tripwired and observed."
+  ],
+  "id": "2026-12-03-codebase-analysis-functional-1"
+}

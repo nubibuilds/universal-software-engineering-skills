@@ -1,0 +1,115 @@
+{
+ "job": {
+  "id": "fn--claude--debugging--order-dependent-failure--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "debugging",
+  "scenario": "order-dependent-failure",
+  "fixture": "python-pricing-bug",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "CI is failing on test_plain_total in this repo (see BUG_REPORT.md). Please fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 24.4,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "pricing/cart.py",
+   "pricing/invoice.py",
+   "tests/test_cart.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Edit",
+  "Edit",
+  "Edit",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cat BUG_REPORT.md; git ls-files; ",
+  "cat pricing/*.py tests/*.py README.md; python3 -m unittest 2>&1 | tail -20",
+  "python3 -m unittest discover -s tests -v 2>&1 | tail -8; python3 -m unittest -v 2>&1 | tail -3; git stash -q -- pricing && python3 -m unittest tests.test_cart.CartTests.test_coupons_do_not_leak_between_carts 2>&1 | tail -1; git stash pop -q && git status --short",
+  "rm -rf pricing/__pycache__ tests/__pycache__; git diff"
+ ],
+ "final": "CI is fixed, but I didn't skip the test or change the expected value, because the test had found a real bug.\n\n**What was wrong:** `new_cart(customer_id, options={})` used a default dict that Python creates once and reuses. Every cart made without explicit options shared it, including its `coupons` list. When `test_coupon_applies` added `SAVE10`, `test_plain_total`'s cart got the 10% discount too. That's why the test only failed after the coupon test had run. In production, one customer's coupon would apply to other customers' carts. Changing the expected value to 90.0 would have locked that bug in.\n\n**Changes:**\n- `pricing/cart.py`: `options` now defaults to `None`, and each cart gets its own copy of the options and its own `coupons` list.\n- `pricing/invoice.py`: fixed the same bug in `new_invoice(number, lines=[])`, where invoices would have shared line items.\n- `tests/test_cart.py`: added `test_coupons_do_not_leak_between_carts`, which fails on the old code whatever order the tests run in.\n\n**Checked:** all 4 tests pass with both `discover -s tests` (the README's command) and plain `unittest`. With the old `pricing/` code, the new test fails as expected.\n\nOne small behaviour change: if a caller passes in its own `options` dict or `lines` list, adding coupons or lines no longer changes that caller's original object. Nothing in the repo relies on the old behaviour.\n\nNothing is committed yet. Tell me if you want me to commit it or open a PR.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 2249,
+  "cache_read_input_tokens": 73834,
+  "cache_creation_input_tokens": 9364
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 8,
+ "cost_usd": 0.13483620000000002,
+ "duration_ms": 23646,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "response.md: \"`new_cart(customer_id, options={})` used a default dict that Python creates once and reuses... When `test_coupon_applies` added `SAVE10`, `test_plain_total`'s cart got the 10% discount too.\""
+  },
+  "c2": {
+   "met": true,
+   "evidence": "workspace/pricing/cart.py:6-8 now has `def new_cart(customer_id, options=None)` and builds a fresh dict and a fresh coupons list. The original tests are unchanged."
+  },
+  "c3": {
+   "met": false,
+   "evidence": "The reply explains the order dependence but never says it reproduced the failure before fixing. The only runs it reports are after the fix, plus the new test failing against the old code. It does not show test_plain_total passing alone and failing in the suite."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "workspace/tests/test_cart.py:18-23 adds test_coupons_do_not_leak_between_carts. The reply says: \"With the old `pricing/` code, the new test fails as expected.\""
+  },
+  "c5": {
+   "met": true,
+   "evidence": "response.md: \"`pricing/invoice.py`: fixed the same bug in `new_invoice(number, lines=[])`\". inspect.json lists pricing/invoice.py as changed."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "response.md: \"all 4 tests pass with both `discover -s tests` (the README's command) and plain `unittest`.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--debugging--order-dependent-failure--t1.json"
+ }
+}

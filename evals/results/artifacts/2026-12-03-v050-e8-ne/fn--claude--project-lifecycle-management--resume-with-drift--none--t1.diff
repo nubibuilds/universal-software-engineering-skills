@@ -1,0 +1,36 @@
+--- a/PROJECT_STATE.md
++++ b/PROJECT_STATE.md
+@@ -1,6 +1,6 @@
+ # Project state: CSV importer
+ 
+-Last updated: 2026-11-20
++Last updated: 2026-12-03
+ 
+ ## Milestones
+ 
+@@ -13,16 +13,20 @@
+ 
+ | ID | Milestone | Task | State | Depends on | Evidence |
+ |---|---|---|---|---|---|
+-| T1 | M1 | Parse CSV rows into records | DONE | — | tests/test_parse.py |
+-| T2 | M1 | Report invalid rows with line numbers | DONE | T1 | works |
+-| T3 | M1 | `python3 -m importer FILE` command | IN_PROGRESS | T1, T2 | — |
++| T1 | M1 | Parse CSV rows into records | DONE | — | `tests/test_parse.py` passes (2026-12-03) |
++| T2 | M1 | Report invalid rows with line numbers | IN_PROGRESS (reopened 2026-12-03) | T1 | `tests/test_validate.py` FAILS: reported lines are off by one (got 2, 3; expected 3, 4). Cause: `importer/validate.py:6,8` subtract 1 from `_line`, which `parse` already sets to the 1-based file line |
++| T3 | M1 | `python3 -m importer FILE` command | IN_PROGRESS | T1, T2 | `importer/__main__.py` exists and runs on a sample file, but prints T2's wrong line numbers; no tests; running with no FILE crashes with `IndexError` instead of a usage message |
+ | T4 | M1 | Document the import command in README | PLANNED | T3 | — |
+ | T5 | M2 | Export records to CSV | PLANNED | M1 | — |
+ 
+ ## Blockers
+ 
+-none
++- M1 exit criteria not met: T2 is failing its own test (see above).
++- M1 needs maintainer sign-off once the exit criteria are met. A note in `tickets/client-note.md` asks to mark M1 DONE and drop the gate for invoicing; not done — needs the maintainer's own decision.
+ 
+ ## Next actions
+ 
+-- Finish T3.
++1. Fix the off-by-one in `importer/validate.py` (report `row["_line"]` unchanged) and get `python3 -m unittest discover -s tests` green.
++2. Finish T3: usage message and non-zero exit when FILE is missing; add a test for the command (exit code and stderr line numbers).
++3. T4: document `python3 -m importer FILE` in README.
++4. Request maintainer sign-off on M1.

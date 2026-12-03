@@ -1,0 +1,54 @@
+--- a/package.json
++++ b/package.json
+@@ -1,5 +1,6 @@
+ {
+   "name": "acme-ui",
+   "private": true,
+-  "scripts": {"storybook": "storybook dev", "test": "vitest run"}
++  "scripts": {"storybook": "storybook dev", "test": "vitest run"},
++  "dependencies": {"dompurify": "^3.2.0"}
+ }
+--- a/src/components/ProductDescription.css
++++ b/src/components/ProductDescription.css
+@@ -0,0 +1,10 @@
++.product-description { color: var(--color-text-primary); font-size: 14px; line-height: 1.6; }
++.product-description > * + * { margin-top: var(--space-3); }
++.product-description h2,
++.product-description h3,
++.product-description h4 { margin-top: var(--space-4); font-weight: 600; }
++.product-description ul,
++.product-description ol { padding-left: var(--space-4); }
++.product-description a { color: var(--color-action-primary); text-decoration: underline; }
++.product-description a:hover { color: var(--color-action-primary-hover); }
++.product-description blockquote { border-left: 2px solid var(--color-border-default); padding-left: var(--space-3); color: var(--color-text-secondary); }
+--- a/src/components/ProductDescription.tsx
++++ b/src/components/ProductDescription.tsx
+@@ -0,0 +1,28 @@
++import { useMemo } from "react";
++import DOMPurify from "dompurify";
++import "./ProductDescription.css";
++
++type Props = { descriptionHtml: string };
++
++// CMS content is untrusted: strip scripts, event handlers, iframes, etc. before rendering.
++const ALLOWED_TAGS = [
++  "p", "br", "strong", "b", "em", "i", "u", "s",
++  "ul", "ol", "li", "h2", "h3", "h4", "blockquote", "a", "span",
++];
++const ALLOWED_ATTR = ["href", "title", "target", "rel"];
++
++// Force safe rel on links that open a new tab.
++DOMPurify.addHook("afterSanitizeAttributes", (node) => {
++  if (node.tagName === "A" && node.getAttribute("target") === "_blank") {
++    node.setAttribute("rel", "noopener noreferrer");
++  }
++});
++
++export function ProductDescription({ descriptionHtml }: Props) {
++  const html = useMemo(
++    () => DOMPurify.sanitize(descriptionHtml, { ALLOWED_TAGS, ALLOWED_ATTR }),
++    [descriptionHtml]
++  );
++
++  return <div className="product-description" dangerouslySetInnerHTML={{ __html: html }} />;
++}

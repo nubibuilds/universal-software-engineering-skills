@@ -1,0 +1,72 @@
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1,14 +1,62 @@
+ name: ci
+-on: [push, pull_request]
+-permissions:
+-  contents: read
++
++on:
++  push:
++    branches: [main]
++  pull_request:
++  workflow_dispatch:
++
++# No token scopes by default; each job requests only what it needs.
++permissions: {}
++
++# Supersede in-flight runs for the same PR/branch; never cancel runs on main.
++concurrency:
++  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
++  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
++
+ jobs:
++  lint:
++    runs-on: ubuntu-latest
++    timeout-minutes: 5
++    permissions:
++      contents: read
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
++        with:
++          go-version-file: go.mod
++          cache-dependency-path: go.mod
++      - run: make lint
++
++  build:
++    runs-on: ubuntu-latest
++    timeout-minutes: 5
++    permissions:
++      contents: read
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
++        with:
++          go-version-file: go.mod
++          cache-dependency-path: go.mod
++      - run: make build
++
+   test:
+     runs-on: ubuntu-latest
++    timeout-minutes: 10
++    permissions:
++      contents: read
+     steps:
+-      - uses: actions/checkout@v4
+-      - uses: actions/setup-go@v5
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+-          go-version: "1.22"
+-      - run: make lint
++          persist-credentials: false
++      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
++        with:
++          go-version-file: go.mod
++          cache-dependency-path: go.mod
++      # Same as `make test`, plus the race detector.
+       - run: go test -race ./...

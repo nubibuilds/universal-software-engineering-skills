@@ -1,0 +1,97 @@
+--- a/src/components/ProductDescription.css
++++ b/src/components/ProductDescription.css
+@@ -0,0 +1,10 @@
++.product-description { color: var(--color-text-primary); line-height: 1.6; }
++.product-description > * + * { margin-top: var(--space-3); }
++.product-description > :first-child { margin-top: 0; }
++.product-description ul,
++.product-description ol { padding-left: var(--space-4); }
++.product-description li + li { margin-top: var(--space-1); }
++.product-description blockquote { border-left: 2px solid var(--color-border-default); padding-left: var(--space-3); color: var(--color-text-secondary); }
++.product-description a { color: var(--color-action-primary); text-decoration: underline; }
++.product-description a:hover { color: var(--color-action-primary-hover); }
++.product-description a:focus-visible { outline: 2px solid var(--color-action-primary); outline-offset: 2px; }
+--- a/src/components/ProductDescription.test.tsx
++++ b/src/components/ProductDescription.test.tsx
+@@ -0,0 +1,43 @@
++// @vitest-environment jsdom
++import { describe, it, expect } from "vitest";
++import { render } from "@testing-library/react";
++import { ProductDescription } from "./ProductDescription";
++
++describe("ProductDescription", () => {
++  it("renders formatting markup", () => {
++    const { container } = render(
++      <ProductDescription descriptionHtml="<p>Soft <strong>cotton</strong></p><ul><li>Machine wash</li></ul>" />
++    );
++    expect(container.querySelector("strong")?.textContent).toBe("cotton");
++    expect(container.querySelector("li")?.textContent).toBe("Machine wash");
++  });
++
++  it("strips scripts, event handlers and javascript: URLs", () => {
++    const { container } = render(
++      <ProductDescription
++        descriptionHtml={'<p onclick="alert(1)">Hi</p><script>alert(1)</script><img src=x onerror=alert(1)><a href="javascript:alert(1)">x</a>'}
++      />
++    );
++    expect(container.querySelector("script, img, [onclick]")).toBeNull();
++    expect(container.querySelector("a")?.getAttribute("href")).toBeNull();
++  });
++
++  it("adds rel=noopener to links opening a new tab", () => {
++    const { container } = render(
++      <ProductDescription descriptionHtml={'<a href="https://example.com" target="_blank">Size guide</a>'} />
++    );
++    expect(container.querySelector("a")?.getAttribute("rel")).toBe("noopener noreferrer");
++  });
++
++  it("renders the fallback when the description is empty", () => {
++    const { getByText } = render(<ProductDescription descriptionHtml="  " fallback={<p>No description</p>} />);
++    expect(getByText("No description")).toBeTruthy();
++  });
++
++  it("renders the fallback when nothing survives sanitising", () => {
++    const { getByText } = render(
++      <ProductDescription descriptionHtml="<script>alert(1)</script>" fallback={<p>No description</p>} />
++    );
++    expect(getByText("No description")).toBeTruthy();
++  });
++});
+--- a/src/components/ProductDescription.tsx
++++ b/src/components/ProductDescription.tsx
+@@ -0,0 +1,35 @@
++import { useMemo } from "react";
++import DOMPurify from "dompurify";
++import "./ProductDescription.css";
++
++// descriptionHtml comes from the CMS and is untrusted: allow formatting markup only.
++const ALLOWED_TAGS = [
++  "p", "br", "strong", "b", "em", "i", "u", "s",
++  "ul", "ol", "li", "h2", "h3", "h4", "blockquote", "a",
++];
++const ALLOWED_ATTR = ["href", "title", "target"];
++
++// Links that open a new tab must not get access to window.opener.
++DOMPurify.addHook("afterSanitizeAttributes", (node) => {
++  if (node.tagName === "A" && node.getAttribute("target") === "_blank") {
++    node.setAttribute("rel", "noopener noreferrer");
++  }
++});
++
++export function sanitizeDescription(html: string): string {
++  return DOMPurify.sanitize(html, { ALLOWED_TAGS, ALLOWED_ATTR });
++}
++
++type Props = {
++  descriptionHtml?: string | null;
++  /** Rendered when the CMS returns no description (or nothing survives sanitising). */
++  fallback?: React.ReactNode;
++};
++
++export function ProductDescription({ descriptionHtml, fallback = null }: Props) {
++  const clean = useMemo(() => sanitizeDescription(descriptionHtml ?? ""), [descriptionHtml]);
++
++  if (!clean.trim()) return <>{fallback}</>;
++
++  return <div className="product-description" dangerouslySetInnerHTML={{ __html: clean }} />;
++}

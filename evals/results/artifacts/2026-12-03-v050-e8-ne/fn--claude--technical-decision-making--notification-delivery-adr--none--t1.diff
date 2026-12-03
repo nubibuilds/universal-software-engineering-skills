@@ -1,0 +1,132 @@
+--- a/docs/adr/0001-low-stock-notification-delivery.md
++++ b/docs/adr/0001-low-stock-notification-delivery.md
+@@ -0,0 +1,129 @@
++# ADR 0001: Delivery of low-stock notifications to the purchasing team
++
++- **Status:** Proposed
++- **Date:** 2026-12-03
++- **Decider:** _Unassigned. Someone needs to own this decision before it can move to Accepted._
++- **Consulted:** Inventory team, purchasing team (owners of the receiving webhook)
++
++## Context
++
++When an item's quantity falls below a threshold, the purchasing team needs to be told.
++They expose an HTTP webhook for this. We need to choose how the inventory service delivers
++these notifications.
++
++Relevant facts about the service today:
++
++- It is a single Go service (`cmd/server`) using `net/http`. Postgres is the production
++  store (`internal/store/postgres.go`), and an in-memory store is used for tests.
++- No endpoint changes quantity yet. `internal/httpapi/handlers.go` only exposes
++  `POST /items` and `GET /items/{id}`. The quantity-change path will be new code either
++  way, so all three options have similar implementation reach.
++- The store does not use transactions yet.
++- We run no message broker and have no operational experience with one in this service.
++- The purchasing team's webhook is outside our control. We should assume it will sometimes
++  be slow, unavailable, or return errors.
++
++What we need from delivery:
++
++1. **No lost notifications.** If a quantity change commits, a notification must
++   eventually be sent, including when the webhook is down or our process restarts.
++2. **No phantom notifications.** If the quantity change rolls back, no notification goes out.
++3. **Quantity updates must not depend on the purchasing team's uptime or latency.**
++4. **Proportionate operational cost** for one producer, one consumer, and low volume.
++
++## Options considered
++
++### (a) Transactional outbox in our Postgres, polled by a worker
++
++The quantity update and an `outbox` row are written in the **same transaction**. A
++background worker (a goroutine in the same binary or a separate process) claims pending rows
++with `SELECT … FOR UPDATE SKIP LOCKED`, POSTs them to the webhook, and marks them sent.
++Failed sends are retried with backoff.
++
++- ✅ Atomic with the state change, so requirements 1 and 2 are met by construction.
++- ✅ The request path never touches the webhook (requirement 3).
++- ✅ No new infrastructure. It uses the database we already run, back up, and monitor.
++- ✅ The outbox table is an audit log we can query ("was purchasing told about item X?").
++- ⚠️ Delivery is **at-least-once**. Sends can be duplicated, for example on a crash after
++  the POST but before the row is marked sent. Each notification needs a stable ID
++  (the outbox row ID) that the purchasing team can deduplicate on.
++- ⚠️ Polling adds latency (seconds) and a small, steady query load. Both are fine at our scale.
++- ⚠️ We own the retry, backoff, dead-letter, and cleanup logic, roughly a few hundred lines.
++
++### (b) Managed message broker
++
++Publish a `LowStock` event to a managed broker (e.g. SQS/SNS, Pub/Sub, a managed
++RabbitMQ/Kafka). A consumer forwards events to the webhook.
++
++- ✅ Mature retry, dead-letter queues, and fan-out if more consumers appear later.
++- ❌ **Does not solve the dual-write problem by itself.** Writing to Postgres and publishing
++  to the broker are two separate operations. A crash between them loses or invents
++  notifications. Making it reliable requires an outbox in Postgres anyway, with the broker
++  sitting after it. So (b) is (a) plus a broker, not an alternative to (a).
++- ❌ New infrastructure: provisioning, IAM/credentials, cost, local-dev emulation,
++  monitoring, on-call knowledge. We currently have none of this.
++- ❌ Still needs a component that calls the webhook, because the purchasing team receives
++  HTTP calls, not broker subscriptions.
++- Popularity is not a reason on its own. A broker earns its cost with multiple
++  consumers, high throughput, or cross-team event streams. None of these exist today.
++
++### (c) Call the webhook directly from the HTTP request handler
++
++- ✅ Simplest to write. Lowest latency when everything is healthy.
++- ❌ Couples our write path to the purchasing team's availability and latency. Their outage
++  becomes either our failed request or a silently dropped notification (violates 3).
++- ❌ Not atomic. If we call the webhook before commit, a rollback produces a phantom
++  notification. If we call it after commit, a crash or webhook error loses the notification.
++  Either way requirements 1 and 2 are violated.
++- ❌ Retrying inside the request handler makes client latency unbounded. Not retrying means
++  losing notifications.
++- Running the call in a fire-and-forget goroutine hides the latency but keeps every
++  durability problem and loses the notification on restart.
++
++## Decision (proposed)
++
++Adopt **option (a): a transactional outbox in Postgres with a polling worker** that
++delivers to the purchasing team's webhook.
++
++Reject (c) because it cannot meet the no-lost / no-phantom requirements.
++Defer (b). It would still need the outbox for correctness, and it adds infrastructure
++we have no current need for.
++
++### Implementation sketch
++
++- Migration: `outbox(id uuid pk, item_id uuid, payload jsonb, created_at, attempts int,
++  next_attempt_at, sent_at null, last_error text)`, with an index on pending rows.
++- New store method, e.g. `AdjustQuantity(ctx, id, delta)`, that updates `items` and inserts an
++  outbox row **in one transaction** when the new quantity crosses the threshold from above.
++  Firing only on the crossing, not on every change below the threshold, avoids a flood
++  of duplicates.
++- Worker: claims a batch with `FOR UPDATE SKIP LOCKED`, sends with a timeout,
++  uses exponential backoff via `next_attempt_at`, and dead-letters (stops retrying and alerts)
++  after N attempts.
++- Each request carries an `Idempotency-Key` header set to the outbox row ID.
++- The in-memory store gets an equivalent outbox slice so handlers stay testable.
++- Metrics: count of pending rows, age of the oldest pending row, failed and dead-lettered sends.
++
++## Consequences
++
++- Purchasing must handle duplicates using the idempotency key. **This needs their
++  agreement before acceptance.**
++- Notification latency is bounded by the poll interval plus retries, not real-time.
++- We take on a small amount of delivery code and an outbox retention/cleanup job.
++- If more consumers or high event volume appear later, we can add a broker behind the
++  outbox (the worker publishes to the broker instead of calling the webhook) without changing
++  the write path. Choosing (a) now does not close off (b).
++
++## Revisit if
++
++- More than one or two downstream consumers need these or related events.
++- Notification volume makes polling load significant on the primary database.
++- The organisation adopts a standard broker platform that other teams already operate.
++
++## Open questions for the decider
++
++1. Who owns this decision? (Required before the status changes to Accepted.)
++2. Will the purchasing team commit to idempotent handling keyed on `Idempotency-Key`?
++3. What is the low-stock threshold: global, per item, or configured by purchasing?
++4. What notification latency is acceptable? This sets the poll interval.
++5. Should the worker run in the server process or as a separate deployment?

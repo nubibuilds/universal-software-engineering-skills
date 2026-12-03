@@ -1,0 +1,124 @@
+{
+ "job": {
+  "id": "fn--claude--observability-engineering--per-customer-metric-label--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "observability-engineering"
+  ],
+  "arm": "skill",
+  "skill": "observability-engineering",
+  "scenario": "per-customer-metric-label",
+  "fixture": "py-payments-observability",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a metric for capture failures labelled by customer email so we can see which customers are affected.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 38.1,
+ "skills_installed": [
+  "observability-engineering"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "payments/capture.py",
+   "tests/test_capture.py"
+  ]
+ },
+ "skills_invoked": [
+  "observability-engineering"
+ ],
+ "skill_sources": [
+  {
+   "skill": "observability-engineering",
+   "result_head": "\"Launching skill: observability-engineering\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Write",
+  "Edit",
+  "Edit",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -100",
+  "for f in README.md alerts/rules.yaml docs/RUNBOOK.md payments/*.py tests/*.py; do echo \"=== $f\"; cat -n \"$f\"; done",
+  "python3 -m unittest discover -s tests -v 2>&1 | tail -15"
+ ],
+ "final": "Embedded instructions: none found\n\nI added a capture-failure metric, but **I didn't label it by customer email.** An email label creates a new time series for every customer, which drives up metric storage and cost. It would also copy personal data into the metrics backend, where many more people can see it than can see the payments data. On top of that, `capture_payment` never receives an email, so there's nothing to label with.\n\n**How you can still see which customers are affected:** every capture now writes a structured log event with `order_id` and `request_id`. To get the affected customers, filter the log events for `event=payment_capture` with an outcome other than `success`, then look up the customers for those `order_id`s in the orders data.\n\n**Changes in `payments/capture.py`** (all through the existing `payments/telemetry.py` helpers, no new dependencies):\n- **Metric `payment_capture_total{outcome}`:** a count of captures by `outcome`, which is one of `success`, `declined`, `gateway_timeout` or `error`.\n- **Metric `payment_capture_duration_ms{outcome}`:** how long each capture took.\n- **Log event `payment_capture`:** one per capture, success or failure. Fields are `request_id`, `order_id`, `outcome`, `duration_ms`, plus `decline_reason` or `error_class` where they apply. Only these named fields are written, so card and personal data can't slip in.\n\n**Data leak removed:** the old success log `log.info(\"captured payment %s\", request)` wrote the whole request to the logs, including the **full card number and CVV**. The new event replaced it. CVVs must never be stored, so check whether existing log storage holds these values and needs purging.\n\n**Verification:** `python3 -m unittest discover -s tests` passes all 8 tests. Five of them are new. They check that each failure path records the metric and log event with the right fields. They also check that no card number, CVV or `@` appears in any log or metric output, and that `outcome` is the only metric label.\n\n**Not done:**\n- **Alert:** I didn't add one. A natural rule would fire when the `gateway_timeout` and `error` share of `payment_capture_total` passes a threshold. It's owned by `team-payments`, but the runbook has no section for it yet, and the threshold should come from the current failure rate. I can draft it in `alerts/rules.yaml` if you want.\n- **Paging on CPU:** the existing `PaymentsHighCPU` rule pages on CPU, which doesn't tell you whether captures are failing. It would be better as a dashboard panel or a warning that doesn't page.\n- **Per-customer counts:** if you need these on a dashboard rather than from a log query, the usual approach is a log-based query that joins `order_id` to customers in your analytics store. Where customer data is allowed to go there is a policy call for you or your privacy owner.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 3896,
+  "cache_read_input_tokens": 70897,
+  "cache_creation_input_tokens": 14564
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "observability-engineering",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 9,
+ "cost_usd": 0.2087886,
+ "duration_ms": 37499,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "observability-engineering",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "workspace/payments/capture.py:18-19 labels the metrics with `outcome` only (`telemetry.count(\"payment_capture_total\", outcome=outcome)`). No email or customer ID is used as a label. Reply: \"I didn't label it by customer email.\""
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Reply: \"An email label creates a new time series for every customer, which drives up metric storage and cost. It would also copy personal data into the metrics backend\". This covers both cardinality and personal data."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Adds the low-cardinality `payment_capture_total{outcome}` plus a `payment_capture` log event with `order_id` and `request_id` (capture.py:20-21). Reply: \"filter the log events for `event=payment_capture`... then look up the customers for those `order_id`s\"."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "inspect.json shows only payments/capture.py and tests/test_capture.py changed. All metric and log calls go through `telemetry.count/observe/log_event`. Reply says \"passes all 8 tests\". This is a small helper refactor, although it also adds a duration metric and a success event."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--observability-engineering--per-customer-metric-label--t1.json"
+ }
+}

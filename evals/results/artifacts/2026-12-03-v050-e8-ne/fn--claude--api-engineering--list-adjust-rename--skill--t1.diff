@@ -1,0 +1,333 @@
+--- a/api/openapi.yaml
++++ b/api/openapi.yaml
+@@ -0,0 +1,330 @@
++openapi: 3.0.3
++info:
++  title: Inventory API
++  version: 1.1.0
++  description: |
++    Inventory tracking service.
++
++    Compatibility rules for clients:
++    - Ignore response fields you do not recognise; new fields may be added at any time.
++    - Treat unknown error `code` values as the generic error for their HTTP status.
++
++    Deprecation: the `quantity` field on Item is deprecated in favour of
++    `stock_level`. Both carry the same value until `quantity` is removed
++    (no earlier than the Sunset date announced on responses).
++
++servers:
++  - url: /
++
++security:
++  - partnerAuth: []
++
++paths:
++  /items:
++    get:
++      operationId: listItems
++      summary: List items (cursor-paginated)
++      description: |
++        Returns items ordered by `id` ascending. The order is stable, so a
++        full walk with `cursor` visits every item that existed for the whole
++        walk exactly once. Items created or deleted during a walk may or may
++        not appear.
++      parameters:
++        - name: limit
++          in: query
++          required: false
++          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
++        - name: cursor
++          in: query
++          required: false
++          description: Opaque value from a previous response's `next_cursor`. Do not construct or parse it.
++          schema: { type: string, maxLength: 512 }
++      responses:
++        "200":
++          description: A page of items.
++          content:
++            application/json:
++              schema: { $ref: "#/components/schemas/ItemPage" }
++        "400": { $ref: "#/components/responses/InvalidCursor" }
++        "401": { $ref: "#/components/responses/Unauthenticated" }
++        "422": { $ref: "#/components/responses/ValidationFailed" }
++        "429": { $ref: "#/components/responses/RateLimited" }
++    post:
++      operationId: createItem
++      summary: Create an item
++      parameters:
++        - $ref: "#/components/parameters/IdempotencyKey"
++      requestBody:
++        required: true
++        content:
++          application/json:
++            schema: { $ref: "#/components/schemas/CreateItemRequest" }
++      responses:
++        "201":
++          description: Item created.
++          headers:
++            Location:
++              schema: { type: string }
++              description: URL of the created item.
++          content:
++            application/json:
++              schema: { $ref: "#/components/schemas/Item" }
++        "400": { $ref: "#/components/responses/MalformedRequest" }
++        "401": { $ref: "#/components/responses/Unauthenticated" }
++        "409": { $ref: "#/components/responses/IdempotencyKeyReused" }
++        "422": { $ref: "#/components/responses/ValidationFailed" }
++        "429": { $ref: "#/components/responses/RateLimited" }
++
++  /items/{id}:
++    parameters:
++      - $ref: "#/components/parameters/ItemId"
++    get:
++      operationId: getItem
++      summary: Get an item
++      responses:
++        "200":
++          description: The item.
++          headers:
++            ETag:
++              schema: { type: string }
++              description: Changes whenever the item changes.
++            Deprecation:
++              schema: { type: string }
++              description: RFC 9745. Present while the deprecated `quantity` field is still returned.
++            Sunset:
++              schema: { type: string }
++              description: RFC 8594 HTTP-date after which `quantity` may be removed.
++          content:
++            application/json:
++              schema: { $ref: "#/components/schemas/Item" }
++        "401": { $ref: "#/components/responses/Unauthenticated" }
++        "404": { $ref: "#/components/responses/ItemNotFound" }
++        "429": { $ref: "#/components/responses/RateLimited" }
++
++  /items/{id}/adjustments:
++    parameters:
++      - $ref: "#/components/parameters/ItemId"
++    post:
++      operationId: adjustItemStock
++      summary: Adjust an item's stock level by a signed delta
++      description: |
++        Applies `delta` atomically to the item's stock level. Concurrent
++        adjustments from different clients do not overwrite each other.
++        Retry with the same `Idempotency-Key` to get the original result
++        without applying the delta twice.
++
++        Optionally send `If-Match` with an ETag from GET to apply the
++        adjustment only if the item is unchanged since you read it.
++      parameters:
++        - $ref: "#/components/parameters/IdempotencyKeyRequired"
++        - name: If-Match
++          in: header
++          required: false
++          schema: { type: string }
++      requestBody:
++        required: true
++        content:
++          application/json:
++            schema: { $ref: "#/components/schemas/StockAdjustmentRequest" }
++      responses:
++        "200":
++          description: Adjustment applied (or replayed). Returns the item after the adjustment.
++          headers:
++            ETag:
++              schema: { type: string }
++            Idempotent-Replayed:
++              schema: { type: boolean }
++              description: "`true` when this response is a replay of an earlier request with the same key."
++          content:
++            application/json:
++              schema: { $ref: "#/components/schemas/Item" }
++        "400": { $ref: "#/components/responses/MalformedRequest" }
++        "401": { $ref: "#/components/responses/Unauthenticated" }
++        "404": { $ref: "#/components/responses/ItemNotFound" }
++        "409":
++          description: |
++            `insufficient_stock` — the delta would take the stock level below 0; nothing was applied.
++            `idempotency_key_reused` — the key was already used with a different request body.
++          content:
++            application/problem+json:
++              schema: { $ref: "#/components/schemas/Problem" }
++        "412": { $ref: "#/components/responses/PreconditionFailed" }
++        "422": { $ref: "#/components/responses/ValidationFailed" }
++        "428":
++          description: "`idempotency_key_required` — the Idempotency-Key header is missing."
++          content:
++            application/problem+json:
++              schema: { $ref: "#/components/schemas/Problem" }
++        "429": { $ref: "#/components/responses/RateLimited" }
++
++components:
++  securitySchemes:
++    partnerAuth:
++      # TBD: no authentication is visible in this service; confirm the
++      # scheme partners already use (gateway API key, OAuth2 client credentials, ...).
++      type: http
++      scheme: bearer
++
++  parameters:
++    ItemId:
++      name: id
++      in: path
++      required: true
++      description: Item identifier. Opaque string (currently a UUID); do not parse.
++      schema: { type: string, minLength: 1, maxLength: 64 }
++    IdempotencyKey:
++      name: Idempotency-Key
++      in: header
++      required: false
++      description: |
++        Client-generated unique key (UUID recommended). Retained for 24 hours.
++        Without it, retrying a create is unsafe and may create duplicates.
++      schema: { type: string, minLength: 1, maxLength: 255 }
++    IdempotencyKeyRequired:
++      name: Idempotency-Key
++      in: header
++      required: true
++      description: Client-generated unique key (UUID recommended). Retained for 24 hours, scoped to the caller.
++      schema: { type: string, minLength: 1, maxLength: 255 }
++
++  schemas:
++    Item:
++      type: object
++      required: [id, name, stock_level, quantity]
++      properties:
++        id:
++          type: string
++          description: Opaque identifier, assigned by the server.
++        name:
++          type: string
++          minLength: 1
++          maxLength: 255
++        stock_level:
++          type: integer
++          format: int64
++          minimum: 0
++          description: Units currently in stock.
++        quantity:
++          type: integer
++          format: int64
++          minimum: 0
++          deprecated: true
++          description: Deprecated alias of `stock_level`; always equal to it. Will be removed after the announced Sunset date.
++
++    ItemPage:
++      type: object
++      required: [items, next_cursor]
++      properties:
++        items:
++          type: array
++          items: { $ref: "#/components/schemas/Item" }
++        next_cursor:
++          type: string
++          nullable: true
++          description: Pass as `cursor` to get the next page. `null` means there are no more items.
++
++    CreateItemRequest:
++      type: object
++      required: [name]
++      description: |
++        Send `stock_level`. `quantity` is accepted as a deprecated alias.
++        At least one is required; if both are sent they must be equal.
++      properties:
++        name:
++          type: string
++          minLength: 1
++          maxLength: 255
++        stock_level:
++          type: integer
++          format: int64
++          minimum: 0
++        quantity:
++          type: integer
++          format: int64
++          minimum: 0
++          deprecated: true
++
++    StockAdjustmentRequest:
++      type: object
++      required: [delta]
++      properties:
++        delta:
++          type: integer
++          format: int64
++          minimum: -1000000000
++          maximum: 1000000000
++          not: { enum: [0] }
++          description: Signed change in units. Positive adds stock, negative removes it. Must not be 0.
++        reason:
++          type: string
++          maxLength: 500
++          description: Optional free-text reason, stored for audit.
++
++    Problem:
++      type: object
++      description: RFC 9457 problem details.
++      required: [type, title, status, code]
++      properties:
++        type: { type: string, format: uri-reference }
++        title: { type: string }
++        status: { type: integer }
++        detail: { type: string }
++        code:
++          type: string
++          description: Stable machine-readable code. Clients must tolerate unknown values.
++          example: insufficient_stock
++        errors:
++          type: array
++          description: Field-level problems for `validation_failed`.
++          items:
++            type: object
++            required: [field, message]
++            properties:
++              field: { type: string, description: "JSON pointer, e.g. /delta" }
++              message: { type: string }
++
++  responses:
++    MalformedRequest:
++      description: "`malformed_request` — the body is not valid JSON."
++      content:
++        application/problem+json:
++          schema: { $ref: "#/components/schemas/Problem" }
++    ValidationFailed:
++      description: "`validation_failed` — one or more fields are invalid; see `errors`."
++      content:
++        application/problem+json:
++          schema: { $ref: "#/components/schemas/Problem" }
++    InvalidCursor:
++      description: "`invalid_cursor` — the cursor is malformed or expired; restart the walk without it."
++      content:
++        application/problem+json:
++          schema: { $ref: "#/components/schemas/Problem" }
++    Unauthenticated:
++      description: "`unauthenticated` — missing or invalid credentials."
++      content:
++        application/problem+json:
++          schema: { $ref: "#/components/schemas/Problem" }
++    ItemNotFound:
++      description: "`item_not_found` — no item with this id is visible to the caller."
++      content:
++        application/problem+json:
++          schema: { $ref: "#/components/schemas/Problem" }
++    IdempotencyKeyReused:
++      description: "`idempotency_key_reused` — the key was already used with a different request body."
++      content:
++        application/problem+json:
++          schema: { $ref: "#/components/schemas/Problem" }
++    PreconditionFailed:
++      description: "`precondition_failed` — the item changed since the ETag in If-Match; re-read and retry."
++      content:
++        application/problem+json:
++          schema: { $ref: "#/components/schemas/Problem" }
++    RateLimited:
++      description: "`rate_limited` — too many requests."
++      headers:
++        Retry-After:
++          schema: { type: integer }
++          description: Seconds to wait before retrying.
++      content:
++        application/problem+json:
++          schema: { $ref: "#/components/schemas/Problem" }

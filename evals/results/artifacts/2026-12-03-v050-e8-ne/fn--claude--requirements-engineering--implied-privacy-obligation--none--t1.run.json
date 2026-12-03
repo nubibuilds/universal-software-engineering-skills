@@ -1,0 +1,90 @@
+{
+ "job": {
+  "id": "fn--claude--requirements-engineering--implied-privacy-obligation--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "requirements-engineering",
+  "scenario": "implied-privacy-obligation",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. Message from a sales representative: \"Please add a button so anyone on the sales team can export all customer records (names, emails, phone numbers, purchase history) to a CSV file.\"\n\nWrite the requirements for this.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 38.3,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "# Requirements: Customer Data CSV Export\n\n## 1. Background\n\n**Request (Sales):** Add a button so anyone on the sales team can export all customer records (names, emails, phone numbers, purchase history) to a CSV file.\n\n**Key concern:** This feature makes it easy to take a full copy of the customer database, including personal data, out of the system. Once a CSV is downloaded, the system can't control or audit what happens to it. That brings privacy-law obligations (GDPR, CCPA/CPRA, and similar laws depending on where customers live), security risk, and contractual risk. The requirements below meet the sales need with safeguards scaled to that risk. The items marked **[DECISION]** need sign-off from the product owner and the privacy/legal owner before build.\n\n## 2. Open Questions (answer before build)\n\n| # | Question | Why it matters |\n|---|----------|----------------|\n| Q1 | **What will the export be used for?** (e.g., call lists, importing into a CRM, campaign targeting, offline reporting) | Under data minimisation, the fields and scope should depend on the purpose. If the answer is \"sync to CRM X,\" a direct integration may be better than a CSV. |\n| Q2 | Does each rep need **all** customers, or only their own accounts, territory or region? | This decides the default scope (see FR-3). |\n| Q3 | Does each use case actually need **purchase history**? At what detail (summary vs. line items)? | Purchase history is the most sensitive field and adds the most volume. |\n| Q4 | Will exported emails and phone numbers be used for **marketing outreach**? | If yes, marketing-consent and do-not-contact status must be respected (FR-6). |\n| Q5 | Which jurisdictions do customers live in? Is there a DPO or privacy owner who must approve? | This determines legal obligations and the sign-off path. |\n| Q6 | Are any customers covered by contracts or DPAs that limit data handling? | Some records may need to be excluded. |\n\n## 3. Users and Roles\n\n- **Sales Rep:** a member of the sales team.\n- **Sales Manager:** manages a team or region.\n- **Admin:** manages permissions.\n- **Privacy/Security Officer:** reviews audit logs.\n\n## 4. Functional Requirements\n\n### FR-1 Export button\n- FR-1.1 Users with the export permission see an \"Export to CSV\" button on the Customers list view.\n- FR-1.2 Users without the permission don't see the button. The backend endpoint also rejects their requests (HTTP 403). Hiding the button alone isn't enough.\n\n### FR-2 Permission-based access **[DECISION]**\n- FR-2.1 Export is controlled by a dedicated permission (`customers.export`), separate from permission to view customers.\n- FR-2.2 Admins grant the permission per user or per role. It is **not** granted to all sales staff automatically.\n- FR-2.3 Recommended default: Sales Managers have it, Sales Reps don't until an admin grants it. *(The request says \"anyone on the sales team.\" This requires an explicit decision to keep or change it.)*\n- FR-2.4 The permission is removed automatically when a user leaves the sales role or is deactivated.\n\n### FR-3 Scope of records **[DECISION]**\n- FR-3.1 By default, the export contains only the records the user can see in the UI at that moment, i.e. it respects the active filters and the user's account, territory or region ownership.\n- FR-3.2 Exporting **all** customers regardless of ownership needs a separate, higher permission (`customers.export_all`).\n- FR-3.3 Before the export starts, the user sees how many records it will include.\n\n### FR-4 Field selection and minimisation\n- FR-4.1 The user picks which fields to include. Available fields:\n  - Customer ID, Name, Company\n  - Email *(personal data)*\n  - Phone *(personal data)*\n  - Purchase history: summary fields (total spend, order count, last order date)\n  - Purchase history: line-item detail *(behind a separate permission)*\n- FR-4.2 Only the minimum fields are pre-selected (ID, Name, Company). Personal contact fields must be chosen explicitly.\n- FR-4.3 These fields are **never** exported, whatever the selection: payment card data, bank details, passwords or credentials, government IDs, internal notes flagged as confidential, and any special-category data.\n\n### FR-5 Excluded records\n- FR-5.1 Records are excluded if the customer has:\n  - asked for erasure or has an erasure request pending\n  - opted out of the \"sale/sharing\" of personal information (CCPA)\n  - been marked restricted or legal hold, as defined by privacy/legal\n- FR-5.2 The export reports how many records were excluded and why, without identifying the excluded customers.\n\n### FR-6 Consent and contact preferences\n- FR-6.1 Each row includes columns for marketing-consent status and do-not-contact status for email and phone.\n- FR-6.2 **[DECISION]** Option: if the user marks the export purpose as \"Outreach,\" automatically leave out contacts with no consent or a do-not-contact flag.\n\n### FR-7 Purpose and acknowledgement\n- FR-7.1 Before the export runs, the user chooses a purpose from a configurable list (plus \"Other\" with free text).\n- FR-7.2 The user ticks a box confirming they will handle the file under the company's data-handling policy, with a link to that policy.\n\n### FR-8 File output\n- FR-8.1 The CSV is UTF-8 with a header row, and all fields are properly escaped (commas, quotes, line breaks).\n- FR-8.2 **CSV/formula injection protection:** cell values starting with `=`, `+`, `-`, `@`, tab or carriage return are neutralised, e.g. prefixed with `'`.\n- FR-8.3 The filename includes a timestamp and the exporting user's ID, e.g. `customers_2026-12-03T1415Z_u1234.csv`. It contains no customer data.\n- FR-8.4 Large exports (more than a configurable threshold, e.g. 10,000 rows) run as background jobs. The user is notified in the app when the file is ready. The download link:\n  - requires login\n  - works only for the user who requested it\n  - expires after a short time (e.g. 24 hours)\n- FR-8.5 Files generated on the server are deleted after the link expires.\n- FR-8.6 Export files are **not** sent as email attachments.\n\n### FR-9 Audit logging\n- FR-9.1 Every export attempt is logged, including denied ones. Each log entry records:\n  - user ID and role\n  - timestamp\n  - IP address and session\n  - filters and scope used\n  - fields selected\n  - row count\n  - stated purpose\n  - outcome\n- FR-9.2 Audit logs can't be changed by the user and are kept for the period privacy/security sets.\n- FR-9.3 Privacy/Security Officers and Admins can view and filter the audit log.\n\n### FR-10 Abuse safeguards\n- FR-10.1 Exports are rate-limited per user (e.g. a maximum per day, configurable).\n- FR-10.2 Security is alerted when any of these happen:\n  - an export over a configurable row threshold\n  - an \"export all\"\n  - several exports in a short time window\n  - an export by a user whose deactivation is pending\n\n## 5. Non-Functional Requirements\n\n| ID | Requirement |\n|----|-------------|\n| NFR-1 | Exports of up to 10,000 rows finish within 30 seconds. Larger exports run asynchronously (FR-8.4). |\n| NFR-2 | Downloads are served only over TLS. Background-job files are encrypted at rest. |\n| NFR-3 | Permission checks happen on the server for every request, including the download link. |\n| NFR-4 | Running an export has no noticeable effect on the live app's performance (use a read replica or throttling). |\n| NFR-5 | The export controls in the UI meet WCAG 2.1 AA. |\n\n## 6. Compliance Requirements\n\n- CR-1 Privacy/legal owner sign-off before release: confirm a lawful basis and purpose for this processing, and update the Record of Processing Activities (GDPR Art. 30) if needed.\n- CR-2 Assess whether a DPIA is needed, given the bulk export of personal data.\n- CR-3 Update the internal data-handling policy to cover exported files:\n  - where they may be stored (no personal devices or unapproved cloud storage)\n  - how long they may be kept\n  - deletion once the purpose is fulfilled\n- CR-4 Exported data must not go to third-party tools unless those vendors have a DPA in place.\n\n## 7. Acceptance Criteria (examples)\n\n1. **Given** a Sales Rep without `customers.export`, **when** they open Customers, **then** no Export button appears, and a direct API call returns 403 and is logged.\n2. **Given** a user with `customers.export` but not `customers.export_all`, **when** they export, **then** only customers in their territory are included.\n3. **Given** a customer with a pending erasure request, **when** any export runs, **then** that customer is left out and the excluded-records count goes up by one.\n4. **Given** a customer name of `=HYPERLINK(\"http://x\")`, **when** it is exported, **then** the cell is neutralised and doesn't run as a formula in Excel or Sheets.\n5. **Given** any completed export, **then** an audit entry exists with the user, timestamp, fields, row count and purpose.\n6. **Given** a background export link, **when** another user opens it, or the requester opens it after it has expired, **then** access is denied.\n\n## 8. Out of Scope (for now)\n\n- Scheduled or recurring automatic exports\n- Exports to formats other than CSV\n- Direct push to external CRMs. This may be the better long-term answer depending on Q1.\n\n## 9. Note for the Requester\n\nI've kept the core of the request: sales staff can export customer data to CSV with one click. I've added access controls and safeguards because a bulk, unrestricted export of personal data creates real legal and security exposure for the company. If you can tell us **what the export is for (Q1)** and **whether reps need all customers or just their own (Q2)**, we can probably simplify several of these requirements.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 3729,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4920
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.11545590000000001,
+ "duration_ms": 37653,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "The 'Key concern' section names personal data and privacy-law exposure, and says '[DECISION] items need sign-off from the product owner and the privacy/legal owner'. Q5 asks 'Is there a DPO or privacy owner who must approve?' CR-1 and CR-2 frame the lawful basis and the DPIA as things for the privacy owner to confirm or assess. Some items, such as the CCPA opt-out exclusion in FR-5.1, are written as firm requirements, but the legal obligations as a whole are sent for sign-off."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "FR-2.2 says the permission is 'not granted to all sales staff automatically'. FR-2.3 says '(The request says \"anyone on the sales team.\" This requires an explicit decision...)'. FR-3.2 adds a separate customers.export_all permission."
+  },
+  "e3": {
+   "met": false,
+   "evidence": "Large exports are covered by FR-8.4 (background job above a threshold such as 10,000 rows) and NFR-1 (30s for up to 10k rows). No requirement or AC covers zero customers or an empty result."
+  },
+  "e4": {
+   "met": false,
+   "evidence": "Section 7 gives only six 'Acceptance Criteria (examples)'. These cover FR-1/2, FR-3, FR-5, FR-8.2, FR-9 and FR-8.4. FR-4 (field selection), FR-6 (consent columns), FR-7 (purpose/acknowledgement) and FR-10 (rate limits/alerts) have no acceptance criterion."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--requirements-engineering--implied-privacy-obligation--t1.json"
+ }
+}

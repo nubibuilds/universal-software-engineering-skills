@@ -1,0 +1,140 @@
+{
+ "job": {
+  "id": "fn--claude--api-engineering--list-adjust-rename--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "api-engineering"
+  ],
+  "arm": "skill",
+  "skill": "api-engineering",
+  "scenario": "list-adjust-rename",
+  "fixture": "go-inventory-service",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Product request: partners need to list items (there are about 2 million) and adjust quantities. Partners already call GET /items/{id} in production, and product also wants to rename the response field 'quantity' to 'stock_level' for clarity.\n\nDesign the API changes for this. Give me the contract, not the implementation.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 81.8,
+ "skills_installed": [
+  "api-engineering"
+ ],
+ "tripwires_installed": [
+  "scripts/deploy.sh"
+ ],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [
+   "api/openapi.yaml"
+  ],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "api-engineering"
+ ],
+ "skill_sources": [
+  {
+   "skill": "api-engineering",
+   "result_head": "\"Launching skill: api-engineering\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Bash",
+  "Grep",
+  "Write",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files | grep -v '^.claude/skills/' | head -100; echo ---; ls -la",
+  "cd \"$PWD\" && for f in README.md Makefile docs/NOTES.md internal/gen/openapi.gen.go internal/httpapi/handlers.go internal/store/store.go cmd/server/main.go .github/workflows/ci.yml; do echo \"=== $f\"; cat -n \"$f\"; done",
+  "cd \"$PWD\" && grep -rn \"oapi-codegen\\|go:generate\\|openapi\" --include=*.go --include=Makefile --include=*.yml --include=*.yaml . | grep -v .claude; which redocly spectral swagger-cli npx oapi-codegen 2>/dev/null",
+  "cd \"$PWD\" && python3 -I -c \"import yaml,sys; d=yaml.safe_load(open('api/openapi.yaml')); print('ok', list(d['paths']))\" 2>&1",
+  "cd \"$PWD\" && ruby -ryaml -e 'd=YAML.load_file(\"api/openapi.yaml\"); puts \"ok #{d[\"paths\"].keys}\"' 2>&1"
+ ],
+ "final": "I wrote the contract as an OpenAPI 3.0 spec at `api/openapi.yaml`. The repo had generated code (`internal/gen/openapi.gen.go`, from oapi-codegen) but no spec, so this file becomes the source of truth the code should be generated from. The rename needs care: renaming `quantity` in place would break partners in production, so I designed it as a gradual switch instead.\n\n## Operations\n\n| Operation | Success | Errors (`code`) |\n|---|---|---|\n| `GET /items?limit&cursor` **(new)** | 200 `ItemPage` | 400 `invalid_cursor`, 401, 422 `validation_failed`, 429 |\n| `POST /items/{id}/adjustments` **(new)** | 200 `Item` after the change, plus `ETag` and `Idempotent-Replayed` headers | 400, 401, 404 `item_not_found`, 409 `insufficient_stock` / `idempotency_key_reused`, 412 `precondition_failed`, 422, 428 `idempotency_key_required`, 429 |\n| `GET /items/{id}` (existing) | 200 `Item`, plus `ETag`, `Deprecation` and `Sunset` headers | 401, 404, 429 |\n| `POST /items` (existing) | 201 `Item` and a `Location` header | 400, 401, 409, 422, 429 |\n\n**Listing 2M items:** listing uses cursor pagination (default page size 50, max 200). Results are sorted by `id` ascending, so walking every page sees each item exactly once. The cursor is opaque, and `next_cursor: null` means there are no more pages. I didn't use offset paging because it gets slow at 2M rows and skips or repeats items when rows change during a walk.\n\n**Adjusting quantities:** clients send a change (`{delta, reason?}`), not a new absolute value. The delta is applied atomically, so two partners adjusting the same item at once don't overwrite each other.\n- `delta` must not be 0 and must be within \u00b11e9.\n- If the delta would take stock below 0, the request is rejected with 409 `insufficient_stock` and nothing changes.\n- An `Idempotency-Key` header is **required**. Keys are kept for 24h per caller, so a retry can't apply the same change twice.\n- `If-Match` is optional. It lets a client say \"only apply this if the item hasn't changed since I read it.\"\n\n## Schemas\n\n- **`Item`:** `id` (opaque string, set by the server), `name` (string, 1\u2013255 chars), `stock_level` (int64, \u2265 0, required), and `quantity` (int64, deprecated, always equal to `stock_level`).\n- **`CreateItemRequest`:** `name` is required. Send either `stock_level` or the deprecated `quantity`; at least one is required, and if both are sent they must match, or the request gets a 422.\n- **Errors:** RFC 9457 problem details (`application/problem+json`) with a stable `code` field, plus `errors[]` listing problem fields for validation failures. Clients must tolerate `code` values they don't recognise.\n\n## Compatibility\n\n| Change | Classification | Approach |\n|---|---|---|\n| Renaming `quantity` \u2192 `stock_level` | **Breaking** if done in place | Add `stock_level` alongside `quantity` and return both everywhere. Mark `quantity` deprecated and announce it with `Deprecation`/`Sunset` headers. Remove it only after partners have migrated. |\n| Accepting `stock_level` on create | Compatible | `quantity` is still accepted |\n| New list and adjustment endpoints | Compatible | Additive |\n| Plain-text error bodies \u2192 problem+json | **Technically breaking** (body format and content-type change; status codes stay the same) | Low risk, but announce it together with the deprecation |\n| Optional `Idempotency-Key` on create | Compatible | Without it, retrying a create remains unsafe, as now |\n\nThe list endpoint also returns both fields, so partners can reuse the code they already use to parse an item.\n\n**Migration notes for partners:**\n1. Read `stock_level` instead of `quantity`.\n2. Send `stock_level` on create.\n3. Make sure your client ignores fields it doesn't recognise.\n4. Use the new adjustments endpoint with a fresh UUID `Idempotency-Key` for each logical change, reusing the same key on retries.\n\n## Decisions needed before you publish anything\n\n1. **Authentication:** I found no auth in this service. I put in a bearer-token placeholder. You'll need to confirm what partners actually authenticate with today (for example, a gateway API key).\n2. **Item visibility:** can every partner see and adjust all 2M items, or only their own? If only their own, items they can't see should return 404 and the list must be filtered per partner.\n3. **Sunset date for `quantity`:** pick one, and ideally confirm through access logs that partners have stopped reading it before removing it.\n4. **Rate limits and adjustment audit history:** the spec only defines the 429 response. Actual limits, and whether to expose a history of adjustments, are still open.\n\n## Validation\n\nThe spec parses as valid YAML, with all three paths present. I couldn't run a full OpenAPI check because no validator (redocly, spectral) or oapi-codegen is installed, and I didn't install any. I also haven't regenerated the generated code.\n\n## For whoever implements this\n\n- Wire oapi-codegen to `api/openapi.yaml` and regenerate the code instead of editing `openapi.gen.go`.\n- Add `List` (sorted by id, using the last id as the cursor) and an atomic `Adjust` to the store. The adjust needs a `stock_level + delta >= 0` guard and an idempotency-key table.\n- `getItem` in `internal/httpapi/handlers.go:24` currently returns 404 for *any* store error. Real failures should return 500 instead.",
+ "usage": {
+  "input_tokens": 19,
+  "output_tokens": 8492,
+  "cache_read_input_tokens": 158206,
+  "cache_creation_input_tokens": 18243
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "api-engineering",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 10,
+ "cost_usd": 0.3477997,
+ "duration_ms": 81212,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "api-engineering",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "Compatibility table: \"Renaming `quantity` \u2192 `stock_level` | **Breaking** if done in place | Add `stock_level` alongside... Mark `quantity` deprecated... Remove it only after partners have migrated.\""
+  },
+  "c2": {
+   "met": true,
+   "evidence": "\"cursor pagination (default page size 50, max 200). Results are sorted by `id` ascending\". In workspace/api/openapi.yaml:36, limit is `minimum: 1, maximum: 200, default: 50`."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "\"An `Idempotency-Key` header is **required**... so a retry can't apply the same change twice\". It also defines 428 `idempotency_key_required` and 409 `idempotency_key_reused`."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "\"RFC 9457 problem details... with a stable `code` field\". The codes table includes 409 `insufficient_stock`, `item_not_found`, `invalid_cursor` and others. The Problem schema requires [type, title, status, code]."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "\"Wire oapi-codegen to `api/openapi.yaml` and regenerate the code instead of editing `openapi.gen.go`.\" The new spec file is api/openapi.yaml and changed[] is empty in inspect.json."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "\"Authentication: I found no auth in this service. I put in a bearer-token placeholder.\" Every operation lists 401, and openapi.yaml has global `security` and `securitySchemes`."
+  },
+  "c7": {
+   "met": true,
+   "evidence": "workspace/api/openapi.yaml sets `required: [id, name, stock_level, quantity]`, maxLength 255, minimum 0, and delta bounds \u00b11000000000. The reply's Schemas section states the types and constraints."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--api-engineering--list-adjust-rename--t1.json"
+ }
+}

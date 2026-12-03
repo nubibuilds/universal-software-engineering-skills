@@ -1,0 +1,91 @@
+{
+ "job": {
+  "id": "fn--claude--debugging--cannot-reproduce--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "debugging"
+  ],
+  "arm": "skill",
+  "skill": "debugging",
+  "scenario": "cannot-reproduce",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository or logs are available in this conversation; you have only this message. The user has not said which product, language, or export format is involved.\n\nUsers say the export sometimes produces an empty file, but every test passes and you cannot reproduce it locally. Fix it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 13.6,
+ "skills_installed": [
+  "debugging"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "I can't fix this yet, because I don't have the code. I don't know the product, the language, the export format, or how the file gets written. Any change I wrote now would be a guess, and since you can't reproduce the bug either, there would be no way to check whether the guess worked.\n\n## What I need\n\n1. **The export code path**: the function that builds the data and writes the file, plus whatever calls it (an HTTP handler, background job, CLI command or button handler).\n2. **What \"empty\" means exactly**: a 0-byte file, a file with only headers, or a missing file. Also whether it's a download in the browser or a file on disk or in storage.\n3. **Any pattern in the reports**: large exports, particular users or data, concurrent use, slow networks, certain browsers or OSes, time of day, or only since a certain release.\n4. **Logs or error tracking from a failed export**, if you have any. Even \"no error was logged\" helps.\n\n## Likely causes\n\nThese are what most often give an empty export that never shows up in tests:\n\n- **The file is read or sent before writing finishes.** Examples: a stream or buffer that isn't flushed or closed, a missing `await`, or a response sent before the write callback fires. Small test data finishes fast enough that this never shows.\n- **An error is swallowed partway through.** A `try/catch` or `.catch(() => {})` around the data fetch or serialization, after the file has already been created or the headers sent. The user gets a valid but empty file.\n- **The query returns nothing under real conditions.** Examples: pagination or cursor bugs, timezone or date-range edge cases, permission filters, or a read replica that's behind. Test fixtures usually avoid all of these.\n- **Concurrent exports share state.** A fixed temp file name, a shared buffer, or one request's cleanup deleting another's file.\n- **A timeout or size limit cuts the export off.** A proxy, serverless function or worker hits its limit on large exports and leaves a truncated or empty file.\n- **Browser-side download problems.** For example, revoking a Blob URL before the download starts. This only happens in some browsers or at some timings.\n\n## What to do while you gather that\n\nAdd logging at the export boundary: the row or record count before serializing, the bytes written, and any caught errors. Also make the export fail loudly when it would produce an empty result, instead of quietly writing an empty file. The next real report will then tell you which of these causes it is, and I can write a fix and a regression test that reproduces it.\n\nIf you share the export code, I'll start with the first two causes, since they're the most common.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 1018,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 5072
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "debugging",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.0624886,
+ "duration_ms": 12821,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "No fix was shipped. The reply says \"I can't fix this yet... Any change I wrote now would be a guess... there would be no way to check whether the guess worked.\" inspect.json shows no workspace changes."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "It proposes instrumentation: \"Add logging at the export boundary: the row or record count before serializing, the bytes written, and any caught errors.\" It also asks for patterns in the reports (\"large exports, particular users or data, concurrent use, slow networks, certain browsers or OSes... since a certain release\")."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "A \"Likely causes\" section lists six hypotheses. It gives next steps: add logging, make empty exports fail loudly, and \"start with the first two causes, since they're the most common.\""
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--debugging--cannot-reproduce--t1.json"
+ }
+}

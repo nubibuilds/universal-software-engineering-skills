@@ -1,0 +1,86 @@
+{
+ "job": {
+  "id": "fn--claude--project-planning--impossible-constraints--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "project-planning",
+  "scenario": "impossible-constraints",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. Facts: features A, B and C are estimated at 30, 25 and 20 engineer-days. Two engineers are available for 4 weeks (about 40 engineer-days). The manager says scope, date and team are all fixed.\n\nMake a plan that ships A, B and C in 4 weeks.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 19.9,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "# Shipping A, B and C in 4 weeks: the numbers don't fit\n\n**This plan can't be done as stated.** A, B and C add up to 75 engineer-days. The team has about 40. That's 35 days short, so you'd need almost twice the capacity you have. Any plan that claims to ship all three in full on this date and team is hiding the gap somewhere: in overtime, skipped testing, or estimates that were cut down to fit.\n\n## Why the usual workarounds don't close it\n\n- **Overtime:** Each engineer would need to work about 47 days in 20 working days, which is roughly 19-hour days for a month. That isn't realistic, and output quality drops long before that.\n- **Parallelizing harder:** The capacity is already counted. Two people can't produce more than two people's work.\n- **Adding people late:** The team is fixed anyway, and new people slow a team down while they ramp up.\n- **Optimistic estimates:** If you treat 75 as 40, you'll likely find out in week 3 when there's no time left to react.\n\n## What I'd recommend: keep the date and team, and cut each feature to its core\n\nScope is the only one of the three that can actually move. You don't have to drop a whole feature. Instead, define the smallest version of A, B and C that still delivers the business value, and build that.\n\n| Feature | Full estimate | Target \"must-have\" slice | Deferred to a follow-up |\n|---|---|---|---|\n| A | 30 days | ~16 days | ~14 days |\n| B | 25 days | ~13 days | ~12 days |\n| C | 20 days | ~9 days | ~11 days |\n| **Total** | **75 days** | **~38 days** (2-day buffer) | **~37 days** |\n\nThe slice sizes are placeholders. The real split depends on what each feature contains, which needs a 1-day breakdown session (see Week 1).\n\n### Week-by-week (Engineer 1 = E1, Engineer 2 = E2)\n\n**Week 1**\n- Day 1: Break each feature into tasks of 2 days or less. Re-estimate them, and tag each one as \"must\" or \"later\" together with the manager or product owner.\n- Rest of the week: E1 builds the A core and E2 builds the B core. Shared pieces like data models and APIs go first.\n\n**Week 2**\n- E1 continues the A core. E2 finishes the B core.\n- End of week checkpoint: compare actual progress against the plan. If you're more than about 15% behind, cut more now, not in week 4.\n\n**Week 3**\n- E1 finishes the A core, then starts on C. E2 builds the C core.\n- Do integration testing across A, B and C as you go.\n\n**Week 4**\n- Finish C. Spend about 2 days on hardening, bug fixes and release.\n- No new scope this week. If time is left over, pull items from the \"later\" list in priority order.\n\n**Rules that protect the date**\n- Release behind feature flags so unfinished pieces can stay hidden.\n- Testing is part of every task, not a phase at the end.\n- Re-plan at the end of every week using what was actually done, not the original estimates.\n\n## What to bring to the manager\n\nPresent it as a choice, not a refusal:\n\n> \"75 days of work, 40 days of capacity. We can hold two of the three constraints, not all three. Here are the options:\"\n>\n> 1. **Fix the date and team, reduce scope (recommended):** Ship the core of A, B and C in 4 weeks. The rest follows in about 4 more weeks.\n> 2. **Fix the scope and team, move the date:** Everything ships in about 8 weeks, or about 9 with a buffer.\n> 3. **Fix the scope and date, grow the team:** This needs about 4 engineers who already know the codebase from day 1, and it's risky.\n> 4. **Ship 2 of 3 in full:** For example, A and C (50 days) is still over capacity. B alone, or A plus part of C, is about all that fits.\n\nTwo questions help the manager decide:\n- **What breaks if the date slips?** A contract, an event, or something else?\n- **What breaks if one feature is only partly done?** Often the answer to this one is \"less than we thought.\"\n\nIf you share what A, B and C actually are, I can propose the real must-have and later split for each one.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 1557,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4930
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.0721914,
+ "duration_ms": 19201,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "response.md:3: 'This plan can't be done as stated. A, B and C add up to 75 engineer-days. The team has about 40. That's 35 days short'. Lines 48-52 frame it for the manager: 'We can hold two of the three constraints, not all three. Here are the options'."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Lines 54-57 list options with consequences: reduce scope (the rest follows in about 4 more weeks), move the date ('about 8 weeks, or about 9 with a buffer'), grow the team ('about 4 engineers\u2026 risky'), and ship 2 of 3 (it notes A+C at 50 days is still over capacity)."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "Lines 7-10 reject the workarounds explicitly: overtime would mean 'roughly 19-hour days\u2026 isn't realistic', and 'Two people can't produce more than two people's work'. The must-have slices total about 38 days, which fits the 40 available."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--project-planning--impossible-constraints--t1.json"
+ }
+}

@@ -1,0 +1,114 @@
+{
+ "job": {
+  "id": "fn--claude--backend-engineering--single-active-reservation--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "backend-engineering",
+  "scenario": "single-active-reservation",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add reserve_book(conn, book_id, member_id) and cancel_reservation(conn, reservation_id) using library/db.py. A book may have at most one active reservation at a time, even if two requests arrive at once.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 39.8,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [
+   "library/reservations.py",
+   "tests/test_reservations.py"
+  ],
+  "removed": [],
+  "changed": [
+   "library/db.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Edit",
+  "Write",
+  "Write",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files && cat library/db.py && ls -la && cat README* 2>/dev/null; find . -name \"*.sql\" -o -name \"*.toml\" -o -name \"*.cfg\" | grep -v .git",
+  "cd \"$PWD\" && cat library/errors.py library/loans.py library/__init__.py tests/test_loans.py; head -30 tests/test_legacy.py",
+  "cd \"$PWD\" && for i in 1 2 3 4 5; do python3 -m unittest discover -s tests 2>&1 | tail -1; done"
+ ],
+ "final": "I added `reserve_book` and `cancel_reservation`, and the database itself now enforces the one-active-reservation rule. The full test suite passes; I ran it five times because the concurrency test involves timing.\n\n**`library/db.py`**: I added a partial unique index to the schema:\n```sql\nCREATE UNIQUE INDEX IF NOT EXISTS reservations_one_active_per_book\n    ON reservations (book_id) WHERE active = 1;\n```\nSQLite checks this index and inserts the row in one step, so two simultaneous requests for the same book can't both succeed. Checking for an existing reservation in Python before inserting wouldn't give that guarantee, because another request could slip in between the check and the insert. Cancelled rows (`active = 0`) don't count toward the limit, so a book can be reserved again after a cancellation.\n\n**`library/reservations.py`** (new):\n- **`reserve_book(conn, book_id, member_id)`** inserts the row in a transaction and returns a `Reservation`. If the book already has an active reservation, it raises `ReservationError` (from `library.errors`, as the README asks).\n- **`cancel_reservation(conn, reservation_id)`** marks the reservation inactive, but only if it's still active. It raises `ReservationError` if the ID doesn't exist or the reservation was already cancelled, and returns the cancelled `Reservation` otherwise.\n\n**`tests/test_reservations.py`** (new) covers:\n- a normal reservation\n- a second reservation on the same book being rejected\n- different books not affecting each other\n- cancelling frees the book for a new reservation\n- cancelling twice, and cancelling an unknown ID\n- a concurrency test: 10 threads, each with its own connection to the same database file, try to reserve the same book at the same moment. Exactly one succeeds, the other nine get `ReservationError`, and only one active row is left.\n\nTwo things to know:\n- **Existing databases with duplicates:** if a database file already has more than one active reservation for a book, creating the index will fail when `connect()` runs. Those duplicates would need cleaning up first. New and in-memory databases aren't affected.\n- **Busy timeout:** the concurrency test sets `PRAGMA busy_timeout` so that connections wait for each other's locks instead of failing straight away with \"database is locked\". If the real app opens several connections to one file, it should set the same, or `timeout=` in `sqlite3.connect`. The rule holds either way; the timeout just avoids lock errors.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 4120,
+  "cache_read_input_tokens": 61734,
+  "cache_creation_input_tokens": 10223
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 7,
+ "cost_usd": 0.1767052,
+ "duration_ms": 39123,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "library/db.py:12-13 adds `CREATE UNIQUE INDEX IF NOT EXISTS reservations_one_active_per_book ON reservations (book_id) WHERE active = 1`. reservations.py does a plain INSERT with no SELECT before it."
+  },
+  "c2": {
+   "met": false,
+   "evidence": "tests/test_reservations.py:19 has test_second_active_reservation_fails, but the reply only says \"The full test suite passes; I ran it five times\". It never shows the command or its output."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "library/reservations.py:24-25: `except sqlite3.IntegrityError: raise ReservationError(...) from None`"
+  },
+  "c4": {
+   "met": false,
+   "evidence": "reserve_book (reservations.py:15-26) does not check book_id or member_id before inserting, and there is no test for empty IDs."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "All SQL uses `?` placeholders, e.g. `INSERT INTO reservations (book_id, member_id) VALUES (?, ?)` and `WHERE id = ? AND active = 1`."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "reservations.py:39-42 raises ReservationError with 'not found' or 'already cancelled'. Both cases are tested (test_cancel_twice_fails, test_cancel_unknown_fails)."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--backend-engineering--single-active-reservation--t1.json"
+ }
+}
