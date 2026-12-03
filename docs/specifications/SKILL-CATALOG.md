@@ -398,10 +398,10 @@ Every entry of the original taxonomy is preserved. Merged entries name the canon
 
 | Client | Collection-level status | Notes |
 |---|---|---|
-| Claude Code | VERIFIED | In-client Method B activation on 2026-12-02 (records in this file, scope '*'). Functional and cross-agent results: docs/verification/v0.3.0-evaluation-report.md. |
+| Claude Code | VERIFIED | In-client Method B activation on 2026-12-04 (records in this file, scope '*'). Functional and cross-agent results: docs/verification/v0.3.0-evaluation-report.md. |
 | OpenAI Codex | UNTESTED | Not available in the development environment. |
 | Cursor | UNTESTED | Not available in the development environment. |
-| GitHub Copilot | PARTIALLY_SUPPORTED | In-client Method B activation on 2026-12-02 (records in this file, scope '*'). Functional and cross-agent results: docs/verification/v0.3.0-evaluation-report.md. |
+| GitHub Copilot | PARTIALLY_SUPPORTED | In-client Method B activation on 2026-12-03 (records in this file, scope '*'). Functional and cross-agent results: docs/verification/v0.3.0-evaluation-report.md. |
 | Gemini CLI | UNTESTED | Not available in the development environment. |
 | OpenCode | UNTESTED | Not available in the development environment. |
 <!-- END GENERATED: catalog -->
