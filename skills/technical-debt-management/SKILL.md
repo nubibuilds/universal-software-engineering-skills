@@ -1,9 +1,9 @@
 ---
 name: technical-debt-management
-description: Identifies technical debt from evidence (bug history, change frequency, slow or flaky tests, outdated or end-of-life dependencies, duplicated logic), ranks it by the cost it causes against the effort to fix it, and turns it into a scheduled maintenance plan that fits the available capacity. Use for "what tech debt should we tackle", maintenance sprints, cleanup planning, or deciding whether to rewrite. Not for carrying out the refactoring itself (code-refactoring).
+description: Identifies technical debt from evidence (bug history, change frequency, slow or flaky tests, outdated or end-of-life dependencies, duplicated logic), ranks it by the cost it causes against the effort to fix it, and turns it into a scheduled maintenance plan that fits the available capacity. Use for "what tech debt should we tackle", maintenance sprints, cleanup planning, or deciding whether to rewrite. Not for carrying out the refactoring itself (code-refactoring). Only for software engineering work.
 license: Apache-2.0
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   category: engineering-management
   scope: technology-agnostic
 ---

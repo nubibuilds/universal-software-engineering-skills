@@ -1,0 +1,52 @@
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1,14 +1,44 @@
+ name: ci
+-on: [push, pull_request]
++
++on:
++  push:
++    branches: [main]
++  pull_request:
++  workflow_dispatch:
++
++# Least privilege: jobs only need to read the repo.
+ permissions:
+   contents: read
++
++# Cancel superseded runs on the same PR/branch so feedback comes from the latest push.
++concurrency:
++  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
++  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
++
+ jobs:
++  lint:
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    steps:
++      # Actions are pinned to full commit SHAs to prevent tag-retargeting attacks.
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
++        with:
++          go-version-file: go.mod
++          cache: true
++      - run: make lint
++
+   test:
+     runs-on: ubuntu-latest
++    timeout-minutes: 15
+     steps:
+-      - uses: actions/checkout@v4
+-      - uses: actions/setup-go@v5
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+-          go-version: "1.22"
+-      - run: make lint
++          persist-credentials: false
++      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
++        with:
++          go-version-file: go.mod
++          cache: true
+       - run: go test -race ./...

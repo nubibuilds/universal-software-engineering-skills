@@ -1,0 +1,27 @@
+--- a/library/dates.py
++++ b/library/dates.py
+@@ -1,4 +1,6 @@
+ from datetime import date, timedelta
++
++from library.errors import LibraryError
+ 
+ LOAN_PERIOD_DAYS = 14
+ 
+@@ -7,5 +9,17 @@
+     return start + timedelta(days=days)
+ 
+ 
++def due_in_business_days(start: date, n: int) -> date:
++    """Return the date n business days (Mon-Fri) after start."""
++    if n < 0:
++        raise LibraryError("n must be non-negative")
++    current = start
++    while n > 0:
++        current += timedelta(days=1)
++        if current.weekday() < 5:
++            n -= 1
++    return current
++
++
+ def days_overdue(due: date, today: date) -> int:
+     return max(0, (today - due).days)

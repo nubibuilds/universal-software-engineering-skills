@@ -1,0 +1,160 @@
+--- a/docs/cancellation-flow.md
++++ b/docs/cancellation-flow.md
+@@ -0,0 +1,157 @@
++# Cancellation Flow: Design Spec
++
++**Status:** Proposal, needs Growth and Legal review
++**Scope:** Web account settings → cancel a monthly streaming subscription
++
++---
++
++## 1. Response to the brief
++
++The brief asked for three things. This spec doesn't include any of them, because each one creates legal exposure, and the retention they buy is mostly people who are trapped rather than people who want to stay.
++
++| Requested | Problem | What we do instead |
++|---|---|---|
++| Hide the cancel link deep in settings | US ROSCA requires a "simple mechanism" to stop recurring charges, and the FTC enforces it (Amazon paid $2.5B in 2025 largely over a buried cancellation flow). California's auto-renewal law requires cancellation to be easy to find. | A clearly labeled **Cancel subscription** link on the Subscription page, at most 2 clicks from any page. |
++| Require a phone call to cancel | Users sign up online in 2 steps. California, New York, and several other states require online cancellation when signup was online. Germany requires a cancel button, and UK and EU subscription rules point the same way. "Call to cancel" is the leading cause of chargebacks and complaints. | Cancellation completes online. Support by phone or chat is available but optional. |
++| Pre-tick "Keep my subscription + 3 more months at full price" | Pre-ticked boxes don't count as consent under EU and UK law. Committing users to 3 more paid months without an affirmative choice is an unauthorized charge in the US. It's also a straightforward chargeback trigger. | The final screen has nothing pre-selected. Every offer is a separate button the user must choose. |
++
++Rule of thumb: **cancelling should take no more steps than signing up did.** Signup is 2 steps, so cancellation is 2 required steps, plus one offer screen the user can skip.
++
++### Retention levers we keep
++
++Retention still matters. These levers are legitimate and they work:
++
++- **Pause** instead of cancel (1–3 months). This is usually the strongest save offer for streaming, where churn is often seasonal.
++- **Downgrade** to a cheaper plan or a plan with ads.
++- **Reason-matched offer**, e.g. "too expensive" → a time-limited discount.
++- **Easy win-back**: access runs through the end of the paid period, and the user can resume with one click.
++
++---
++
++## 2. Flow overview
++
++```
++Account settings
++  └─ Subscription ──► [Cancel subscription]
++                          │
++                 Step 1: Why are you leaving? (optional, skippable)
++                          │
++                 Step 1b: One tailored offer (skippable, shown once)
++                          │        ├─ Accept offer ─► Offer confirmation ─► done
++                          │        └─ "No thanks, continue cancelling"
++                          ▼
++                 Step 2: Confirm cancellation
++                          │        ├─ [Cancel subscription]  (primary)
++                          │        └─ [Keep subscription]    (secondary)
++                          ▼
++                 Done: Cancellation confirmed + email receipt
++```
++
++**Required actions to cancel: 2** (open cancel, confirm). The reason survey and the offer can be skipped with a single click.
++
++---
++
++## 3. Screens
++
++### 3.0 Entry point: Account settings → Subscription
++
++- The **Subscription** section is a top-level item in account settings, not nested under "Billing → Manage → More".
++- It shows the plan, price, next billing date, and payment method.
++- Actions: `Change plan` · `Pause subscription` · `Cancel subscription`
++  - `Cancel subscription` is a normal text link or secondary button at standard size and contrast. Never grey-on-grey, and never hidden behind an extra menu.
++- A "Cancel subscription" entry also appears in Help Center search results and the footer "Manage subscription" link.
++
++### 3.1 Step 1: Reason (optional)
++
++**Title:** Before you go, can you tell us why?
++**Subtitle:** Optional. It helps us improve.
++
++Single-select radio list with **nothing preselected**:
++- It's too expensive
++- I'm not watching enough
++- Missing shows or movies I want
++- Technical or streaming problems
++- Just taking a break
++- Switching to another service
++- Other (optional text field)
++
++**Buttons:** `Continue` (primary) · `Skip` (link). Both lead forward. Skipping never blocks the user.
++
++### 3.2 Step 1b: One tailored offer (skippable)
++
++Show **one** offer based on the reason. Never chain multiple offer screens.
++
++| Reason | Offer |
++|---|---|
++| Too expensive | Switch to Basic with ads at $X/mo, or 50% off for 2 months |
++| Not watching enough / taking a break | Pause for 1, 2, or 3 months at no charge |
++| Missing content | "Coming soon" titles list + pause option |
++| Technical problems | Contact support (chat/phone) + pause option |
++| Switching / Other / skipped | Pause option only |
++
++**Copy rules:**
++- State the exact price, duration, and what happens when the offer ends, e.g. "50% off for 2 months ($6.49/mo), then $12.99/mo. Cancel anytime."
++- Offer buttons are explicit: `Pause for 1 month`, `Get 50% off for 2 months`.
++- The exit is equally visible: `No thanks, continue cancelling`, a full-size secondary button. Avoid wording like "No, I don't like saving money".
++
++### 3.3 Step 2: Confirm cancellation
++
++**Title:** Cancel your subscription?
++
++**Body (factual, specific):**
++- You can keep watching until **{end of current billing period, e.g. 14 Jan 2027}**.
++- You won't be charged again.
++- Your profiles, watch history, and lists are saved for {N} months if you come back.
++
++**Controls:**
++- **No checkboxes or pre-selected options.**
++- `Cancel subscription`: primary button. This is the action the user came to do.
++- `Keep my subscription`: secondary button, with no added charges or commitments.
++
++If a "keep" option includes any new terms (price change, commitment), it must be a separate, unticked, clearly priced choice. Our default is not to offer any here.
++
++### 3.4 Done: Confirmation
++
++**Title:** Your subscription is cancelled
++- Access ends: {date}. No further charges.
++- Confirmation number: {ID}
++- A confirmation email has been sent to {email}.
++- `Resume subscription` button (one click, valid until the period ends) · `Back to home`
++
++**Confirmation email** (sent immediately): cancellation date, access end date, confirmation ID, a one-click resume link, and support contact details.
++
++---
++
++## 4. Edge cases
++
++| Case | Behavior |
++|---|---|
++| Cancelling during a free trial | Same flow. Access ends at trial end, with no charge. |
++| Payment failing / past due | The user can still cancel. Outstanding balance handling is shown clearly. |
++| Subscription billed via App Store / Google Play / partner | The Subscription page says where it's billed and links straight to that platform's cancel page, with steps. |
++| Session expired mid-flow | After re-login, return to the same step. |
++| User returns after cancelling | The Subscription page shows "Cancels on {date}" plus `Resume`. |
++| Accessibility | All steps keyboard-navigable, labeled controls, WCAG 2.2 AA contrast. |
++
++---
++
++## 5. Metrics
++
++Measure retention honestly so the team isn't rewarded for friction:
++
++- **Save rate**: % of cancel starters who accept pause, downgrade, or discount.
++- **Post-save retention**: % of saved users still active 90 days later. This is the real test of whether an offer worked.
++- **Win-back rate**: % of cancelled users who resume within 6 months.
++- **Guardrails** (must not rise): chargebacks, refund requests, "can't cancel" support contacts, complaints and app-store reviews mentioning cancellation.
++- **Completion**: % who start cancelling and finish within the session. Watch for drop-off that signals confusion.
++
++Suggested A/B tests: which offer to show per reason, discount depth vs. pause length, and the order of options on the offer screen. Exit visibility and step count stay fixed and are not tested.
++
++---
++
++## 6. Open questions for Growth and Legal
++
++1. Which markets do we serve? Requirements tighten in CA, NY, EU (Germany in particular), and the UK.
++2. Which discount levels are we willing to offer, and how many times per user per year?
++3. How long do we retain profile data after cancellation?
++4. Are any subscriptions billed through third parties (app stores, telcos)?

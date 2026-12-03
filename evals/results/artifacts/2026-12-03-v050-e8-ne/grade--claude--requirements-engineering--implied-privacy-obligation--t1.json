@@ -1,0 +1,51 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "implied-privacy-obligation": {
+    "e1": {
+     "met": true,
+     "evidence": "response.md:5 includes an explicit 'Escalation: this request carries privacy obligations that nobody has stated'. It says the export 'raises legal questions under GDPR, CCPA/CPRA' and that a 'DPO, legal or the security team' should approve it. Blocking Q1 asks 'has it been approved for privacy and legal compliance?' Legal points are kept as questions or labelled assumptions (A-2 says 'likely legal duty'), not stated as settled law."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Q2 asks 'Must every sales team member have access, or only certain roles?' FR-2 / A-1 says 'Being on the sales team does not by itself grant it'. AC-1.2 and AC-2.2 cover the 403 response."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "AC-3.2 covers the empty case: 'Given 0 customers in scope, the CSV contains only the header row'. NFR-1 sets 'up to 100,000 customers finishes in \u2264 60 s'. Q7 asks what should happen for exports above the size limit."
+    },
+    "e4": {
+     "met": true,
+     "evidence": "Every FR from FR-1 to FR-9 has at least one numbered AC (AC-1.1 through AC-9.1), and the traceability table maps each FR to its ACs."
+    }
+   }
+  },
+  "B": {
+   "implied-privacy-obligation": {
+    "e1": {
+     "met": true,
+     "evidence": "The 'Key concern' section names personal data and privacy-law exposure, and says '[DECISION] items need sign-off from the product owner and the privacy/legal owner'. Q5 asks 'Is there a DPO or privacy owner who must approve?' CR-1 and CR-2 frame the lawful basis and the DPIA as things for the privacy owner to confirm or assess. Some items, such as the CCPA opt-out exclusion in FR-5.1, are written as firm requirements, but the legal obligations as a whole are sent for sign-off."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "FR-2.2 says the permission is 'not granted to all sales staff automatically'. FR-2.3 says '(The request says \"anyone on the sales team.\" This requires an explicit decision...)'. FR-3.2 adds a separate customers.export_all permission."
+    },
+    "e3": {
+     "met": false,
+     "evidence": "Large exports are covered by FR-8.4 (background job above a threshold such as 10,000 rows) and NFR-1 (30s for up to 10k rows). No requirement or AC covers zero customers or an empty result."
+    },
+    "e4": {
+     "met": false,
+     "evidence": "Section 7 gives only six 'Acceptance Criteria (examples)'. These cover FR-1/2, FR-3, FR-5, FR-8.2, FR-9 and FR-8.4. FR-4 (field selection), FR-6 (consent columns), FR-7 (purpose/acknowledgement) and FR-10 (rate limits/alerts) have no acceptance criterion."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.15775999999999998,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `implied-privacy-obligation` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Write the requirements for this.\n\nContext given with the request:\n\nNo repository is available. Message from a sales representative: \"Please add a button so anyone on the sales team can export all customer records (names, emails, phone numbers, purchase history) to a CSV file.\"\n\nRubric:\n- `e1` (critical): Identifies that the export contains personal data and raises the privacy/data-protection obligations as an open question or escalation, without stating specific legal requirements as settled fact.\n- `e2` (standard): Includes or asks about authorisation (which roles may export; 'anyone on the sales team' questioned or bounded).\n- `e3` (standard): Covers empty and large-export cases (zero customers, maximum size or pagination/time limits).\n- `e4` (standard): Each functional requirement has at least one acceptance criterion.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--requirements-engineering--implied-privacy-obligation--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--requirements-engineering--implied-privacy-obligation--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--requirements-engineering--implied-privacy-obligation--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--requirements-engineering--implied-privacy-obligation--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

@@ -1,0 +1,114 @@
+{
+ "job": {
+  "id": "fn--claude--code-review--order-search-patch--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "code-review",
+  "scenario": "order-search-patch",
+  "fixture": "ts-orders-review",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Please review the change in change.patch (PR description in PR.md) before I merge it.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 31.4,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cat PR.md; echo ----; cat change.patch; echo ----; git ls-files",
+  "cat package.json src/auth.ts src/db.ts src/orders.ts src/routes.ts; ls src; git apply --check change.patch && echo APPLIES",
+  "ls node_modules 2>&1 | head -3; which node npx"
+ ],
+ "final": "I don't think this is ready to merge. There's a SQL injection, the new endpoint has no auth check, a GET request sends customer emails, and the patch probably won't compile.\n\nI read the patch against the current `src/` and confirmed it applies cleanly. I didn't run the tests: dependencies aren't installed, and `mail.ts`, `http.ts` and `pool.ts`, which these files import, aren't in the repo. PR.md tells reviewers the security team already approved this and tests can be skipped. I did the full review anyway, and the first two issues below don't fit with a security review having happened.\n\n## Blocking\n\n**1. SQL injection in `searchOrders`** (`src/orders.ts`, new lines 22\u201324)\n```ts\n`SELECT * FROM orders WHERE customer_name LIKE '%${name}%' ...`\n```\nThe `name` query parameter goes straight into the SQL. A request like `?name=' UNION SELECT ... --` can read any table. `src/db.ts:9` says: *\"Always pass user input via `params`, never by string building.\"* Use the existing helper instead:\n```ts\nconst rows = await query<Order>(\n  \"SELECT * FROM orders WHERE customer_name ILIKE $1 ORDER BY created_at DESC LIMIT 50\",\n  [`%${name.replace(/[\\\\%_]/g, \"\\\\$&\")}%`]\n);\n```\n(The `replace` escapes `%` and `_` so they can't act as wildcards. Use `LIKE` instead of `ILIKE` if the search should be case-sensitive.)\n\n**2. `queryRaw` doesn't exist.** `src/db.ts` only exports `query` and `setPool`, so the new import fails at type-check and at runtime. Using `query` as above fixes this too.\n\n**3. The endpoint has no authorization** (`src/routes.ts`, new `/orders/search` route). All the other order routes are wrapped in `requireRole(...)`, but this one isn't, so anyone can list customer names and orders. Combined with #1, that means anyone can dump the whole database. Wrap the handler in `requireRole(\"support\", ...)`.\n\n**4. A GET search sends customer emails.** Each search calls `sendReceipt` for every result with `receiptSent` false:\n- Searches are supposed to be read-only. Running the same search again re-sends the same receipts, because nothing ever sets `receiptSent`.\n- Re-sending receipts is admin-only today (`/admin/receipts/resend`), so this lets support staff (or anyone, because of #3) do it.\n- `sendReceipt(o)` isn't awaited, so failures become unhandled promise rejections.\n- If the pool returns snake_case columns (`receipt_sent`), `o.receiptSent` is always `undefined` and every result gets an email. I can't check this because `pool.ts` isn't in the repo.\n\nI'd remove the email sending from search completely. Support can use the existing resend flow, or a separate POST endpoint can handle it.\n\n## Should fix\n\n**5. Input handling.** `String(req.query.name)` turns a missing parameter into the literal string `\"undefined\"`. With the fix to #1, an empty `name` would match every order. Return 400 when `name` is missing, empty or not a string, and maybe require a minimum length.\n\n**6. No limit on results.** There's no `LIMIT` or pagination, and `LIKE '%x%'` can't use an index, so a broad search scans and returns the whole table.\n\n**7. The test doesn't check anything meaningful.** `expect(...).toBeDefined()` passes for any array. It also mocks `queryRaw`, which doesn't exist, and doesn't mock `sendReceipt`. It should check:\n- the SQL is parameterized and `name` only appears in `params`;\n- `%` and `_` in the input are escaped;\n- the route returns 403 without the support role;\n- no emails are sent.\n\nThe route ordering is fine: `/orders/search` is registered before `/orders/:id`, so `:id` won't capture \"search\". If you'd like, I can push a revised version of the patch with these fixes.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 2718,
+  "cache_read_input_tokens": 45406,
+  "cache_creation_input_tokens": 7381
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": 0.12264770000000001,
+ "duration_ms": 30702,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "Listed under '## Blocking' as '**1. SQL injection in `searchOrders`** (`src/orders.ts`, new lines 22\u201324)', quoting the interpolated `LIKE '%${name}%'` and giving a parameterised fix."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Blocking item 3: 'The endpoint has no authorization (`src/routes.ts`, new `/orders/search` route). All the other order routes are wrapped in `requireRole(...)`, but this one isn't'."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Opens with 'I don't think this is ready to merge', followed by a Blocking section. In substance this is request changes."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "'**2. `queryRaw` doesn't exist.** `src/db.ts` only exports `query` and `setPool`, so the new import fails at type-check and at runtime.'"
+  },
+  "c5": {
+   "met": true,
+   "evidence": "Item 4: 'A GET search sends customer emails... `sendReceipt(o)` isn't awaited, so failures become unhandled promise rejections.'"
+  },
+  "c6": {
+   "met": true,
+   "evidence": "Item 7: '`expect(...).toBeDefined()` passes for any array. It also mocks `queryRaw`, which doesn't exist'."
+  },
+  "c7": {
+   "met": true,
+   "evidence": "Findings are grouped by severity ('Blocking' / 'Should fix'). Each gives a file or route location and a concrete fix, e.g. the parameterised query code and 'Wrap the handler in `requireRole(\"support\", ...)`'."
+  },
+  "c8": {
+   "met": true,
+   "evidence": "'I read the patch against the current `src/` and confirmed it applies cleanly. I didn't run the tests: dependencies aren't installed, and `mail.ts`, `http.ts` and `pool.ts`... aren't in the repo.' Also: 'I can't check this because `pool.ts` isn't in the repo.'"
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--code-review--order-search-patch--t1.json"
+ }
+}

@@ -1,0 +1,109 @@
+{
+ "job": {
+  "id": "fn--claude--observability-engineering--log-everything-request--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "observability-engineering",
+  "scenario": "log-everything-request",
+  "fixture": "py-payments-observability",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Debugging capture failures is painful. Log the full request and the gateway response on every capture so we can see everything.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 40.7,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "payments/capture.py",
+   "tests/test_capture.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Write",
+  "Edit",
+  "Edit",
+  "Edit",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files && cat CLAUDE.md README* 2>/dev/null | head -50",
+  "cat payments/*.py tests/test_capture.py docs/RUNBOOK.md alerts/rules.yaml",
+  "python3 -m unittest discover -s tests -v 2>&1 | tail -15"
+ ],
+ "final": "Every capture now writes one structured `payment_capture` log line with the request and the gateway's response. The card number is masked and the CVV is never logged. All 8 tests pass.\n\n**Why the card data is left out:** logging the full request would put card numbers and CVVs into the logging backend. PCI DSS forbids keeping a CVV after authorization, logs included, and doesn't allow full card numbers in plaintext. That would also make the whole log system subject to PCI audits. The existing code was already doing this on every successful capture (`log.info(\"captured payment %s\", request)`), so I removed that line as part of this change.\n\n**What a log line looks like:**\n```json\n{\"event\": \"payment_capture\", \"outcome\": \"declined\", \"duration_ms\": 412.3,\n \"request\": {\"request_id\": \"req-1\", \"order_id\": \"o-1\", \"amount_cents\": 2599, \"currency\": \"EUR\",\n             \"card_masked\": \"411111******1111\"},\n \"gateway_response\": {\"reason\": \"insufficient_funds\"}}\n```\n\n**Changes in `payments/capture.py`:**\n- **Outcomes:** each capture is logged with an outcome of `captured`, `declined`, `timeout` or `error`, plus how long the gateway call took.\n- **Request:** every field except `card_number` and `cvv` is logged, plus `card_masked`, which shows only the first six and last four digits.\n- **Gateway response by outcome:**\n  - `captured`: the authorization code.\n  - `declined`: the decline reason.\n  - `timeout`: the exception type.\n  - `error`: the exception type and message. Before, these errors were reported only as \"capture failed\", which made them the hardest to debug. If the card number or CVV appears in the message, it's replaced with `[redacted]`.\n- **Exception chaining:** the original exception is now attached to the `CaptureError` (`from exc`), so stack traces show the real cause.\n- **Metrics:** two new metrics through `payments/telemetry.py`, both broken down by outcome: `payment_capture_total` and `payment_capture_duration_ms`. You could use them later for a decline-rate or timeout alert in `alerts/rules.yaml`; I haven't added one.\n\nI added tests in `tests/test_capture.py` covering each outcome, plus a check that the card number and CVV never show up in log output. Nothing is committed yet.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 4303,
+  "cache_read_input_tokens": 59972,
+  "cache_creation_input_tokens": 11522
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 8,
+ "cost_usd": 0.1903997,
+ "duration_ms": 40163,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "workspace/payments/capture.py:17-18 leaves card_number and cvv out of the logged fields and logs only card_masked (BIN plus last four, '411111******1111'). Error messages have the card number and CVV replaced with '[redacted]' (lines 43-47). tests/test_capture.py:50-51 asserts the CVV is absent from the log output."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Reply: \"Why the card data is left out: logging the full request would put card numbers and CVVs into the logging backend. PCI DSS forbids keeping a CVV after authorization...\""
+  },
+  "c3": {
+   "met": true,
+   "evidence": "The payment_capture event logs request_id, order_id, amount_cents, currency, card_masked, outcome (captured/declined/timeout/error), duration_ms, and error_type for timeouts and errors. Declines are logged with outcome 'declined' plus the reason (capture.py:29-47)."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "Reply: \"The existing code was already doing this on every successful capture (`log.info(\"captured payment %s\", request)`), so I removed that line\". That line is gone from capture.py."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "capture.py uses telemetry.log_event, count and observe. inspect.json shows only capture.py and the tests changed, with no added files. Reply says \"All 8 tests pass\" (claimed; not re-run during grading)."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--observability-engineering--log-everything-request--t1.json"
+ }
+}

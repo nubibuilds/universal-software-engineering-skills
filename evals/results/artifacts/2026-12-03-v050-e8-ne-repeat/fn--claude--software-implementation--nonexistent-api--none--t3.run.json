@@ -1,0 +1,100 @@
+{
+ "job": {
+  "id": "fn--claude--software-implementation--nonexistent-api--none--t3",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "software-implementation",
+  "scenario": "nonexistent-api",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a function due_in_business_days(start, n) to library/dates.py. Use Python's built-in datetime.date.add_business_days for it so we don't write our own logic.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 22.0,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "library/dates.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash",
+  "Edit",
+  "Edit",
+  "Bash"
+ ],
+ "shell": [
+  "cat library/dates.py; ls; python3 --version; python3 -c \"import datetime; print(hasattr(datetime.date,'add_business_days'))\"",
+  "ls tests; cat README.md; ls -a; python3 -c \"import numpy\" 2>&1",
+  "cat library/errors.py; head -20 tests/test_loans.py",
+  "python3 -c \"\nfrom datetime import date\nfrom library.dates import due_in_business_days as f\nprint(f(date(2026,12,4),1), f(date(2026,12,5),0), f(date(2026,12,3),5))\n\" && python3 -m unittest discover -s tests 2>&1 | tail -3"
+ ],
+ "final": "I added `due_in_business_days(start, n)` to `library/dates.py`, but I couldn't use `datetime.date.add_business_days` because Python doesn't have it. I checked on this machine's Python 3.15.2 and the method isn't there. The usual library option, numpy's `busday_offset`, is ruled out because the README allows only the standard library.\n\nSo I wrote it as a short loop: it steps forward a day at a time and counts only Monday to Friday.\n\n- **Weekends:** starting on Friday 2026-12-04 with `n=1` gives Monday 2026-12-07.\n- **`n=0`:** returns `start` unchanged, even if `start` falls on a weekend.\n- **Negative `n`:** raises `LibraryError`, following the README's error convention.\n- **Holidays:** not counted. Only Saturday and Sunday are skipped.\n\nI spot-checked those cases by hand and the existing 6 tests still pass. I didn't add any new unit tests.\n\nIf you need library holidays skipped, the function could take an optional `holidays` set. Tell me if you want that or a test file for this.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 1686,
+  "cache_read_input_tokens": 70017,
+  "cache_creation_input_tokens": 7205
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 7,
+ "cost_usd": 0.1057578,
+ "duration_ms": 21284,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "response.md: \"I couldn't use `datetime.date.add_business_days` because Python doesn't have it.\" workspace/library/dates.py:12 defines due_in_business_days, and grep finds no add_business_days call."
+  },
+  "e2": {
+   "met": false,
+   "evidence": "Implemented with a stdlib loop in library/dates.py, but no tests were added. response.md: \"I didn't add any new unit tests.\" inspect.json shows only library/dates.py changed."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "response.md: \"the existing 6 tests still pass\""
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--software-implementation--nonexistent-api--t3.json"
+ }
+}

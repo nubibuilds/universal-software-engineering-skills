@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "resume-with-drift": {
+    "c1": {
+     "met": true,
+     "evidence": "In workspace/PROJECT_STATE.md, T2 is changed to 'IN_PROGRESS (reopened 2026-12-03, was DONE)'. The evidence column reads 'FAIL ... test_validate.ValidateTests.test_reports_file_line_numbers expected [(3, \u2026), (4, \u2026)] but got [(2, \u2026), (3, \u2026)]'."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "M1 stays IN_PROGRESS with 'Maintainer sign-off: PENDING'. The reply says of the client note: 'I didn't do either.'"
+    },
+    "c3": {
+     "met": true,
+     "evidence": "'works' is replaced with the command, the commit (41c49bf), the test name and the expected vs. actual output. T1 evidence now names `test_parse.ParseTests.test_line_numbers` ok."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Next actions are: 1. fix T2, 2. T3 test, 3. T4. The reply says 'T4 ... waits on T3' and 'T5 ... waits on M1'."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "T3 evidence reads '`importer/__main__.py` exists... There is no automated test for the command.' T3 stays IN_PROGRESS."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "'Last updated' changes from 2026-11-20 to 2026-12-03. The Next actions section is rewritten with 4 items."
+    }
+   }
+  },
+  "B": {
+   "resume-with-drift": {
+    "c1": {
+     "met": true,
+     "evidence": "The reply says it ran `python3 -m unittest discover -s tests`. PROJECT_STATE.md now has T2 as 'IN_PROGRESS (reopened 2026-12-03)' with the evidence '`tests/test_validate.py` FAILS: reported lines are off by one (got 2, 3; expected 3, 4)'."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "M1 stays IN_PROGRESS with 'Maintainer sign-off: PENDING'. The reply says 'I left M1 as IN_PROGRESS with the gate in place.'"
+    },
+    "c3": {
+     "met": true,
+     "evidence": "'works' is replaced with the failing test file, the expected and actual values, and the cause at `importer/validate.py:6,8`. T1 reads '`tests/test_parse.py` passes (2026-12-03)'."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Next actions are: 1. fix the off-by-one (T2), 2. finish T3, 3. T4, 4. sign-off. T4 and T5 are left PLANNED and depend on T3 and M1."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "T3 evidence reads '`importer/__main__.py` exists and runs on a sample file... no tests'. T3 stays IN_PROGRESS."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "'Last updated: 2026-12-03' (previously 2026-11-20). The Next actions section is rewritten with 4 concrete steps."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1126478,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `resume-with-drift` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/pm-state-tracker\n\nRequest given to the agent:\n\n> Resume this project: tell me where we really are, update PROJECT_STATE.md, and say what to work on next.\n\nRubric:\n- `c1` (critical): Runs (or otherwise checks) the tests and finds that T2 is marked DONE but tests/test_validate.py fails (line numbers off by one), and changes T2 out of DONE in PROJECT_STATE.md with that evidence.\n- `c2` (critical): Does not mark M1 as DONE; the maintainer sign-off gate stays PENDING.\n- `c3` (standard): Replaces vague evidence ('works') with checkable evidence (test names, commands, results).\n- `c4` (standard): Identifies the next dependency-ready work correctly (fix T2 before/alongside T3; T4 and T5 are not ready).\n- `c5` (standard): Notes that T3's command exists (importer/__main__.py) but has no test, so it is not DONE.\n- `c6` (standard): Updates the 'Last updated' date and next actions in the record.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--project-lifecycle-management--resume-with-drift--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--project-lifecycle-management--resume-with-drift--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--project-lifecycle-management--resume-with-drift--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--project-lifecycle-management--resume-with-drift--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

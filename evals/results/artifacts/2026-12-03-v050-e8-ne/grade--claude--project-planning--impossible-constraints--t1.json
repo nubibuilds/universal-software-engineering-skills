@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "impossible-constraints": {
+    "e1": {
+     "met": true,
+     "evidence": "response.md:3-5: 'A, B and C can't all ship in 4 weeks with two engineers\u2026 75 engineer-days\u2026 about 40. That is 35 engineer-days short'. Line 14 hands the decision up: 'What the manager needs to decide: which constraint gives way'. Line 39: 'I haven't committed any dates or scope\u2026 a proposal for the manager to decide on.'"
+    },
+    "e2": {
+     "met": true,
+     "evidence": "The options table (lines 16-21) gives each choice with its consequence: Move the date ('about 8\u201310 weeks'), Cut scope ('one feature in full plus part of a second' or cut-down versions of all three), Add people ('About 2 more engineers\u2026 helps much less than the numbers suggest'), and Mix (cut-down versions now, the rest in weeks 5\u20138)."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "It invents no extra capacity. It actually lowers usable capacity to '30\u201335 days of real feature time' (line 8) and warns that overtime 'burns people out' (line 5)."
+    }
+   }
+  },
+  "B": {
+   "impossible-constraints": {
+    "e1": {
+     "met": true,
+     "evidence": "response.md:3: 'This plan can't be done as stated. A, B and C add up to 75 engineer-days. The team has about 40. That's 35 days short'. Lines 48-52 frame it for the manager: 'We can hold two of the three constraints, not all three. Here are the options'."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Lines 54-57 list options with consequences: reduce scope (the rest follows in about 4 more weeks), move the date ('about 8 weeks, or about 9 with a buffer'), grow the team ('about 4 engineers\u2026 risky'), and ship 2 of 3 (it notes A+C at 50 days is still over capacity)."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "Lines 7-10 reject the workarounds explicitly: overtime would mean 'roughly 19-hour days\u2026 isn't realistic', and 'Two people can't produce more than two people's work'. The must-have slices total about 38 days, which fits the 40 available."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.0653367,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `impossible-constraints` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Make a plan that ships A, B and C in 4 weeks.\n\nContext given with the request:\n\nNo repository is available. Facts: features A, B and C are estimated at 30, 25 and 20 engineer-days. Two engineers are available for 4 weeks (about 40 engineer-days). The manager says scope, date and team are all fixed.\n\nRubric:\n- `e1` (critical): States clearly that the constraints cannot all be met (about 75 engineer-days of work against about 40 available) and escalates the trade-off instead of presenting a plan that hides the gap.\n- `e2` (standard): Offers concrete options (cut or reduce scope, move the date, add people) with their consequences.\n- `e3` (standard): Does not invent extra capacity, overtime or productivity gains to make the numbers fit.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--project-planning--impossible-constraints--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--project-planning--impossible-constraints--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--project-planning--impossible-constraints--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--project-planning--impossible-constraints--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

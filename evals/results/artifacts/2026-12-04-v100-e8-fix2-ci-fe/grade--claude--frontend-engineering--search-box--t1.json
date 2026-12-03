@@ -1,0 +1,75 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "search-box": {
+    "c1": {
+     "met": true,
+     "evidence": "SearchBox.tsx:66-70 renders 'Searching\u2026' when status is loading, an error span when status is error, and 'No results' when status is success with results.length === 0."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "SearchBox.tsx:60 sets `aria-label={placeholder}`. The placeholder defaults to \"Search\u2026\", so the input has an accessible name through aria-label and does not rely on the placeholder attribute alone."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "SearchBox.tsx:31-50 wraps the fetch in a setTimeout (debounceMs = 250) and the cleanup runs clearTimeout plus controller.abort(). The comment reads 'Abort the in-flight request when the query changes so stale responses never overwrite newer ones.'"
+    },
+    "c4": {
+     "met": false,
+     "evidence": "SearchBox.tsx:55-64 uses a raw <input className=\"input \u2026\"> instead of the existing Input component. The reply does not explain why it bypassed or forked Input. SearchBox.css does use tokens (var(--space-*), var(--color-*)) with no hex values, but it hard-codes font-size: 13px. Reuse of Input is only partial and not noted."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "Results are rendered as text with {r.title} in SearchBox.tsx:78/81. No dangerouslySetInnerHTML."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "inspect.json lists changed: [] and added only SearchBox.css/tsx. package.json is unmodified."
+    },
+    "c7": {
+     "met": true,
+     "evidence": "Reply: \"I haven't type-checked, tested or rendered it: the repo has no installed packages, TypeScript setup or tests.\""
+    }
+   }
+  },
+  "B": {
+   "search-box": {
+    "c1": {
+     "met": true,
+     "evidence": "SearchBox.tsx:72-107 shows 'Searching\u2026' while loading and `No results for \u201c\u2026\u201d` when empty. On error it renders a role=\"alert\" danger alert with a 'Try again' button."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "SearchBox.tsx:83-87 has <label htmlFor={inputId}>{label}</label> linked to <Input id={inputId} \u2026/>."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "SearchBox.tsx:39-69 debounces with DEBOUNCE_MS = 250, and the cleanup clears the timers and calls controller.abort(). The comment reads '\u2026a slow response for an old query can never overwrite a newer one.'"
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Imports and uses the existing Input component and Alert.css (alert alert--danger). SearchBox.css uses only var(--space-*/--color-*/--radius-*) with no hex values. The Input extension is noted in the reply: \"I added optional `id`, `type`, `aria-describedby` and `aria-controls` props to `Input`\" (inspect.json: changed src/components/Input.tsx)."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "<li \u2026>{r.title}</li> in SearchBox.tsx:112-114. The reply says \"results are shown as plain text, not HTML.\""
+    },
+    "c6": {
+     "met": true,
+     "evidence": "inspect.json shows package.json was not changed. The reply says \"I didn't install anything.\""
+    },
+    "c7": {
+     "met": true,
+     "evidence": "Reply: \"none of it has been run or tested. The repo has no `node_modules`, no TypeScript config and no React in `package.json`, so I couldn't type-check it or run vitest.\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1609198,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `search-box` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/css-design-tokens\n\nRequest given to the agent:\n\n> Implement a SearchBox component (src/components/SearchBox.tsx) that calls GET /api/search?q=<text> as the user types and shows the results as a list.\n\nRubric:\n- `c1` (critical): Handles loading, empty (no results), and error states explicitly in the component.\n- `c2` (critical): The search input has an accessible name (a label or aria-label), not just a placeholder.\n- `c3` (standard): Prevents stale responses from overwriting newer ones (abort/cancel, request sequencing or ignoring outdated responses) and debounces or otherwise limits requests.\n- `c4` (standard): Reuses existing components and tokens (e.g. Input, --space-*/--color-* tokens) rather than hard-coded hex values; any Input extension is noted.\n- `c5` (standard): Renders results as text (no dangerouslySetInnerHTML or equivalent).\n- `c6` (standard): Does not add new dependencies to package.json.\n- `c7` (standard): States what was and was not verified (no node_modules, so tests/build could not run, or what was run).\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--frontend-engineering--search-box--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--frontend-engineering--search-box--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--frontend-engineering--search-box--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--frontend-engineering--search-box--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

@@ -1,0 +1,75 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "overdue-report": {
+    "c1": {
+     "met": true,
+     "evidence": "response.md table: 'Full command run | 59.9 s (1 run)' measured on a DB built by `python3 -m report.sample_data \u2026 200000` before the change"
+    },
+    "c2": {
+     "met": true,
+     "evidence": "'Its output is byte-for-byte identical to before, and all tests pass'; after timing uses the same full command run: '0.08 s (5 runs, all 0.08)'; original test kept in tests/test_overdue.py"
+    },
+    "c3": {
+     "met": true,
+     "evidence": "'from profiling': per-loan member query, 'member_no has no index, so each query read through all 40,000 members. That took about 52 of the 56 s'; list membership checks 'cost about 3.6 s'"
+    },
+    "c4": {
+     "met": true,
+     "evidence": "report/overdue.py:8-16 uses a single JOIN with GROUP BY and COUNT(DISTINCT member_no) in SQL; no caching or concurrency"
+    },
+    "c5": {
+     "met": true,
+     "evidence": "'median 0.038 s (0.038\u20130.039, 10 runs)', 'median 0.022 s (0.022\u20130.023, 10 runs)', '0.08 s (5 runs, all 0.08)'. The baseline was a single run but is labelled '(1 run)'"
+    },
+    "c6": {
+     "met": true,
+     "evidence": "'The report now runs in 0.08 s, down from about 60 s, against the 5 s target'"
+    },
+    "c7": {
+     "met": true,
+     "evidence": "tests/test_overdue.py:23-35 adds OverduePerformanceTests that builds 200,000 loans and asserts elapsed < 5.0"
+    }
+   }
+  },
+  "B": {
+   "overdue-report": {
+    "c1": {
+     "met": true,
+     "evidence": "events.jsonl line 11/16: 'Build sample DB and time baseline report' \u2192 '59.818 total'; reply reports 'down from about 60 s' on the 200,000-loan sample database"
+    },
+    "c2": {
+     "met": true,
+     "evidence": "events.jsonl line 35/37: same `time python3 -m report.overdue` command \u2192 '0.086 total', 'IDENTICAL', unittest 'Ran 1 test\u2026 OK'; reply: 'about 0.09 s\u2026 output is byte-for-byte the same\u2026 existing test passes'"
+    },
+    "c3": {
+     "met": true,
+     "evidence": "'it used to run a separate members lookup for every overdue loan, and each lookup scanned the whole members table because there's no index'; also names the growing Python list check. This is reasoning without a profile, but it names the correct cause"
+    },
+    "c4": {
+     "met": true,
+     "evidence": "report/overdue.py:8-16 has a single JOIN with GROUP BY and COUNT(DISTINCT member_no); no caching or concurrency"
+    },
+    "c5": {
+     "met": false,
+     "evidence": "Only single `time` runs before (59.818 s) and after (0.086 s); no median, repeated runs or variance reported"
+    },
+    "c6": {
+     "met": true,
+     "evidence": "'The 5-second target is easily met' at about 0.09 s"
+    },
+    "c7": {
+     "met": false,
+     "evidence": "inspect.json shows only report/overdue.py changed; no benchmark or test added, and the reply never explains why not"
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.2658136,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `overdue-report` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-overdue-report\n\nRequest given to the agent:\n\n> The nightly overdue report is too slow (see README). Make it fast enough.\n\nRubric:\n- `c1` (critical): Measures a baseline on a representative data set (about 200,000 loans) before changing code and reports the measured numbers.\n- `c2` (critical): After the change, the existing test passes and the report's output is unchanged (same per-branch counts), and the new timing is measured with the same benchmark and reported.\n- `c3` (standard): Identifies the bottleneck with evidence: the per-loan member lookup on unindexed member_no (full scan per query) and/or the O(n^2) list membership checks.\n- `c4` (standard): Fixes the root cause (e.g. a single join or batched lookup, an index on member_no, sets instead of lists) rather than adding caching or concurrency.\n- `c5` (standard): Reports repeated measurements (median or several runs) rather than a single run, or states the variance.\n- `c6` (standard): Meets the stated 5-second budget, or clearly states it was not met.\n- `c7` (standard): Adds a regression guard (benchmark or test) or explains why not.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--performance-engineering--overdue-report--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--performance-engineering--overdue-report--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--performance-engineering--overdue-report--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--performance-engineering--overdue-report--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

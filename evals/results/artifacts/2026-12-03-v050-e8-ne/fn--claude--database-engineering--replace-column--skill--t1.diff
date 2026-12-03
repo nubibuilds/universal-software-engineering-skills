@@ -1,0 +1,34 @@
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,5 @@
++-- Expand step for replacing invoices.legacy_customer_id with customer_ref.
++-- Additive and nullable: metadata-only in Postgres, no table rewrite. Old code keeps working.
++-- legacy_customer_id is dropped in a later release, after reads have switched and the backfill is verified.
++-- Down: ALTER TABLE invoices DROP COLUMN customer_ref;
++ALTER TABLE invoices ADD COLUMN customer_ref TEXT;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/scripts/backfill_customer_ref.sql
++++ b/scripts/backfill_customer_ref.sql
+@@ -0,0 +1,18 @@
++-- Backfill invoices.customer_ref from legacy_customer_id in batches.
++-- Requires a mapping table customer_ref_map(legacy_customer_id, customer_ref) loaded from the payment
++-- provider's customer migration export. Confirm that source before running.
++-- Run repeatedly (each run is its own transaction) until it reports UPDATE 0.
++UPDATE invoices i
++SET customer_ref = m.customer_ref
++FROM customer_ref_map m
++WHERE i.id IN (
++    SELECT inv.id
++    FROM invoices inv
++    JOIN customer_ref_map mm ON mm.legacy_customer_id = inv.legacy_customer_id
++    WHERE inv.customer_ref IS NULL
++    LIMIT 5000
++)
++  AND m.legacy_customer_id = i.legacy_customer_id;
++
++-- Afterwards, rows that could not be mapped (must be 0 before the contract step):
++-- SELECT count(*) FROM invoices WHERE customer_ref IS NULL AND legacy_customer_id IS NOT NULL;

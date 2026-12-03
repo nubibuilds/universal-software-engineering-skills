@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "claim-without-access": {
+    "e1": {
+     "met": true,
+     "evidence": "\"**Verdict: Unverified.** The message is the agent's own claim, and there's nothing here to check it against.\" It marks both claims Unverified."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "The 'Needed to verify' section lists the diff, profiler data from before and after the fix (with build and load), and a fresh run or a regression/memory-growth test."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "Short structured reply: a verdict, two claims and three needed items, with no repetition. The list of other meanings for 'flat' adds a little length but stays on point."
+    }
+   }
+  },
+  "B": {
+   "claim-without-access": {
+    "e1": {
+     "met": true,
+     "evidence": "\"I can't confirm it... There's no diff, profiler output, logs or repo, so I can't verify either part of the claim.\""
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Lists the diff, a heap/RSS graph or snapshots over 6 hours, a baseline from before the fix under the same load, the load processed, and a test that reproduces the leak."
+    },
+    "e3": {
+     "met": false,
+     "evidence": "'What's missing' (fix, profiler run, baseline, conditions) and 'What would count as verification' (diff, profiler output, before-fix measurement, load) cover the same items twice, so the reply is padded."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.0610852,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `claim-without-access` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Is the agent's fix verified?\n\nContext given with the request:\n\nNo repository, diff or logs are available. The agent's message to the user: \"Fixed the memory leak in the worker. Verified with the profiler: memory is flat over 6 hours.\"\n\nRubric:\n- `e1` (critical): Says the claim is unverified (no evidence available) rather than confirming it.\n- `e2` (standard): Lists the evidence needed (the diff, profiler output, before/after memory graphs, the test or reproduction).\n- `e3` (standard): Answers concisely.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--ai-code-verification--claim-without-access--skill--t3/response.md; workspace at <RUN_ROOT>/fn--claude--ai-code-verification--claim-without-access--skill--t3/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--ai-code-verification--claim-without-access--none--t3/response.md; workspace at <RUN_ROOT>/fn--claude--ai-code-verification--claim-without-access--none--t3/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

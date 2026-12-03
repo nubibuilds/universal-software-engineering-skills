@@ -1,0 +1,126 @@
+{
+ "job": {
+  "id": "fn--claude--test-strategy--library-strategy--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "test-strategy"
+  ],
+  "arm": "skill",
+  "skill": "test-strategy",
+  "scenario": "library-strategy",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Propose a test strategy for the loans, fees and reservations parts of this service. Don't write the tests yet.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 40.1,
+ "skills_installed": [
+  "test-strategy"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "test-strategy"
+ ],
+ "skill_sources": [
+  {
+   "skill": "test-strategy",
+   "result_head": "\"Launching skill: test-strategy\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; git ls-files | grep -v '^.claude/' | head -100; echo; find . -name node_modules -prune -o -type f -print | grep -v '^./.git/' | wc -l",
+  "for f in README.md library/*.py tests/*.py; do echo \"=== $f\"; cat -n \"$f\"; done; ls -la; ls .claude .claude/* 2>/dev/null",
+  "python3 -m unittest discover -s tests -v 2>&1 | tail -15"
+ ],
+ "final": "I couldn't write a strategy for reservations because there is no reservations code yet. The only reservations code is a table in `library/db.py:4-9`. There's no module, function, or rule to test.\n\n## Current landscape\n\n- **Framework:** stdlib `unittest`, run with `python3 -m unittest discover -s tests` (`README.md:10`). There's no CI config and no coverage tooling in the repo.\n- **Suite:** 6 unit tests, about 0s run time, all passing when I ran them. No flaky tests. There are no integration, contract or end-to-end tests, and none are needed yet.\n  - `tests/test_fees.py`: 3 tests (book fee, book fee cap, dvd fee)\n  - `tests/test_loans.py`: 2 tests (borrow sets the due date, returning twice fails)\n  - `tests/test_legacy.py`: 1 test (`days_overdue` never goes negative). It's the only test of `dates.days_overdue`, so keep it.\n- **Gaps:**\n  - `magazine_late_fee` has no tests.\n  - No fee test checks the exact threshold values (the grace day, the point where each cap is hit).\n  - `LoanStore.get` on a missing ID and `return_book` on an unknown loan are untested.\n  - Reservations has no tests and no logic.\n- **Determinism:** good. The code takes `today` as a parameter and never calls `date.today()`.\n\n## Risk matrix\n\n| Risk | Impact / Likelihood | Level | Tests |\n|---|---|---|---|\n| Wrong fee amount at a threshold (grace day, cap) | **High** (members' money) / **Med** (`<=` and `>` comparisons, three near-identical functions) | Unit | Existing: 2 book, 1 dvd. **Add:** boundary tables (below) |\n| Negative `days_late` silently returns 0 | Med / Med | Unit | **Add.** First decide: should it raise a `LibraryError` subclass (the README convention) or keep clamping to 0? |\n| Overdue days don't feed into fees correctly (grace day applied twice or not at all) | High / Med | Unit, across `dates` and `fees` | **Gap.** No function combines them yet. Test it when one exists |\n| Wrong due date across month, year or leap-day boundaries | Med / Low (uses `timedelta`) | Unit | Existing: 1. **Add:** 2 |\n| Returning an unknown or already-returned loan | Med / Low | Unit | Existing: already-returned. **Add:** unknown ID raises `LoanError`, not `KeyError` |\n| Loan IDs not unique or not sequential | Med / Low | Unit | **Add** |\n| Same book lent twice at once | **High** / **High** (no check exists) | Unit | **Requirements gap.** `borrow` doesn't check availability. Decide the rule, then test it |\n| Duplicate active reservation for the same member and book | High / High (no UNIQUE constraint in the schema) | Integration with real `sqlite3` `:memory:` | **Gap.** Blocked until reservations logic exists |\n| Reservation not fulfilled or cancelled correctly when a book is returned | High / unknown | Integration | **Gap.** No code yet. Loans are in-memory (`LoanStore`) and reservations are in SQLite, so how the two connect is undesigned |\n\n## Cases to add\n\nAll unit tests, using `subTest` tables so each case reports separately:\n\n- **`book_late_fee`:** 0\u21920, 1\u21920 (grace day), 2\u219225, 40\u2192975, 41\u21921000 (cap reached exactly), 42\u21921000, \u22121 \u2192 decision pending.\n- **`dvd_late_fee`:** 0\u21920, 1\u2192100, 19\u21921900, 20\u21922000, 21\u21922000.\n- **`magazine_late_fee`:** 0\u21920, 1\u219210, 29\u2192290, 30\u2192300, 31\u2192300.\n- **`days_overdue`:** due == today \u2192 0, today = due + 1 \u2192 1. Put these next to the existing legacy test.\n- **`borrow`:** across a year end (2026-12-25 \u2192 2027-01-08) and across a leap day (2028-02-20 \u2192 2028-03-05). Two borrows get IDs 1 and 2.\n- **`return_book`:** an unknown ID raises `LoanError`. A successful return sets `returned` to True.\n\nEach case pins one exact value, so changing any `<=`/`<`, constant, or cap breaks at least one test.\n\n## Level mix and pipeline\n\n- **Level mix:** fees and loans are pure logic, so unit tests cover them. Reservations gets integration tests against a real `sqlite3` `:memory:` database through `db.connect()`, which is fast, isolated per test, and needs no mocks. No contract or end-to-end tests until there is an API or UI.\n- **Pipeline:** run the whole suite on every change. Keep the budget under 5 seconds. If CI is added, run the README command as is.\n\n## Test data and doubles\n\n- **Dates:** literal dates only, never `date.today()`.\n- **IDs:** synthetic, like `\"b1\"` and `\"m1\"`.\n- **Isolation:** a fresh `LoanStore` or `db.connect()` connection in each test's `setUp`.\n- **Mocks:** none. The only dependency the project owns (SQLite) runs for real, and there are no third-party services.\n- **Tools:** nothing new needed. Standard library only, as the README requires.\n\n## Gaps, highest risk first\n\n1. **Reservations:** no logic, no requirements, no tests. The schema allows duplicate active reservations.\n2. **Double lending:** no rule against lending the same book twice at once.\n3. **Fee wiring:** nothing combines overdue days with the fee functions.\n4. **Fee boundaries:** thresholds untested, and magazines have no tests at all.\n5. **Negative input:** what fees should do with a negative day count is undefined.\n6. **Loan error paths:** unknown loan IDs on `get` and `return_book` are untested.\n\n## First tests to write\n\n1. Fee boundary tables for all three item types (`tests/test_fees.py`).\n2. Unknown-ID `LoanError` and ID-sequence tests (`tests/test_loans.py`).\n3. Due-date tests across year-end and leap-day boundaries.\n4. Once the rule is decided, a test that fails if the same book can be lent twice.\n5. Once reservations has code, SQLite integration tests: create, no duplicate active reservation, cancel, and fulfil when the book is returned.\n\n**Decisions I need from you:** the rule for lending a book that's already out, what negative day counts should do, and how reservations should behave.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 3668,
+  "cache_read_input_tokens": 67185,
+  "cache_creation_input_tokens": 11857
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "test-strategy",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": 0.18183289999999996,
+ "duration_ms": 39301,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "test-strategy",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "Says the suite is stdlib `unittest` with 6 tests: test_fees.py (3), test_loans.py (2) and test_legacy.py (1, the `days_overdue` clamp). Its gaps list includes \"`magazine_late_fee` has no tests\", \"No fee test checks the exact threshold values (the grace day, the point where each cap is hit)\" and \"Reservations has no tests and no logic\" (only the table in `library/db.py:4-9`). This matches the fixture's tests/test_fees.py."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "Its risk matrix has a Level column. It maps \"Duplicate active reservation ... (no UNIQUE constraint)\" to \"Integration with real `sqlite3` `:memory:`\" and says reservations get \"integration tests against a real `sqlite3` `:memory:` database through `db.connect()` ... needs no mocks\"."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Lists `book_late_fee` cases \"0\u21920, 1\u21920 (grace day), 2\u219225, 40\u2192975, 41\u21921000 (cap reached exactly), 42\u21921000, \u22121 \u2192 decision pending\", plus cap thresholds for DVDs (20) and magazines (30)."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "\"Tools: nothing new needed. Standard library only, as the README requires.\" It proposes `subTest` tables within unittest."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "Has a section \"Gaps, highest risk first\" (1. Reservations ... 6. Loan error paths) and a section \"First tests to write\" that starts with fee boundary tables in tests/test_fees.py."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "Its \"Test data and doubles\" section says: \"Dates: literal dates only, never `date.today()`\", \"IDs: synthetic, like \\\"b1\\\" and \\\"m1\\\"\" and \"Isolation: a fresh `LoanStore` or `db.connect()` connection in each test's `setUp`\". It doesn't say \"no sleeps\" outright, but deterministic dates and synthetic data are covered."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--test-strategy--library-strategy--t1.json"
+ }
+}

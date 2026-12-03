@@ -1,0 +1,183 @@
+--- a/src/components/Input.tsx
++++ b/src/components/Input.tsx
+@@ -1,7 +1,25 @@
+ import "./Input.css";
+ 
+-type Props = { value: string; onChange: (v: string) => void; placeholder?: string };
++type Props = {
++  value: string;
++  onChange: (v: string) => void;
++  placeholder?: string;
++  id?: string;
++  type?: "text" | "search";
++  "aria-describedby"?: string;
++  "aria-controls"?: string;
++};
+ 
+-export function Input({ value, onChange, placeholder }: Props) {
+-  return <input className="input" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
++export function Input({ value, onChange, placeholder, id, type = "text", ...aria }: Props) {
++  return (
++    <input
++      className="input"
++      id={id}
++      type={type}
++      value={value}
++      placeholder={placeholder}
++      onChange={(e) => onChange(e.target.value)}
++      {...aria}
++    />
++  );
+ }
+--- a/src/components/SearchBox.css
++++ b/src/components/SearchBox.css
+@@ -0,0 +1,26 @@
++.search-box { display: flex; flex-direction: column; gap: var(--space-2); }
++.search-box__label { color: var(--color-text-primary); }
++.search-box__status { margin: 0; min-height: 1em; color: var(--color-text-secondary); }
++.search-box__retry {
++  background: none;
++  border: none;
++  padding: 0;
++  color: inherit;
++  text-decoration: underline;
++  cursor: pointer;
++  font: inherit;
++}
++.search-box__retry:focus-visible { outline: 2px solid var(--color-action-primary); outline-offset: 2px; }
++.search-box__results {
++  list-style: none;
++  margin: 0;
++  padding: 0;
++  border: 1px solid var(--color-border-default);
++  border-radius: var(--radius-md);
++  background: var(--color-surface-default);
++}
++.search-box__result {
++  padding: var(--space-2) var(--space-3);
++  color: var(--color-text-primary);
++}
++.search-box__result + .search-box__result { border-top: 1px solid var(--color-border-default); }
+--- a/src/components/SearchBox.tsx
++++ b/src/components/SearchBox.tsx
+@@ -0,0 +1,120 @@
++import { useEffect, useId, useState } from "react";
++import { Input } from "./Input";
++import "./Alert.css";
++import "./SearchBox.css";
++
++// Assumed contract: GET /api/search?q=<text> -> { results: SearchResult[] }
++export type SearchResult = { id: string; title: string };
++
++type Status =
++  | { kind: "idle" }
++  | { kind: "loading" }
++  | { kind: "error" }
++  | { kind: "success"; results: SearchResult[] };
++
++const DEBOUNCE_MS = 250;
++const TIMEOUT_MS = 10_000;
++
++type Props = { label?: string; placeholder?: string };
++
++export function SearchBox({ label = "Search", placeholder }: Props) {
++  const id = useId();
++  const inputId = `${id}-input`;
++  const listId = `${id}-results`;
++  const statusId = `${id}-status`;
++
++  const [query, setQuery] = useState("");
++  const [status, setStatus] = useState<Status>({ kind: "idle" });
++  const [retry, setRetry] = useState(0);
++
++  useEffect(() => {
++    const q = query.trim();
++    if (!q) {
++      setStatus({ kind: "idle" });
++      return;
++    }
++
++    // Aborting on cleanup cancels both the pending debounce and any in-flight
++    // request, so a slow response for an old query can never overwrite a newer one.
++    const controller = new AbortController();
++    let timedOut = false;
++    let timeout: ReturnType<typeof setTimeout> | undefined;
++
++    const debounce = setTimeout(async () => {
++      setStatus({ kind: "loading" });
++      timeout = setTimeout(() => {
++        timedOut = true;
++        controller.abort();
++      }, TIMEOUT_MS);
++      try {
++        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
++          signal: controller.signal,
++          headers: { Accept: "application/json" },
++        });
++        if (!res.ok) throw new Error(`Search failed: ${res.status}`);
++        const data: { results?: SearchResult[] } = await res.json();
++        setStatus({ kind: "success", results: Array.isArray(data.results) ? data.results : [] });
++      } catch {
++        // A cleanup abort means the query changed; only real failures and timeouts surface.
++        if (!controller.signal.aborted || timedOut) setStatus({ kind: "error" });
++      } finally {
++        clearTimeout(timeout);
++      }
++    }, DEBOUNCE_MS);
++
++    return () => {
++      clearTimeout(debounce);
++      clearTimeout(timeout);
++      controller.abort();
++    };
++  }, [query, retry]);
++
++  const statusText =
++    status.kind === "loading"
++      ? "Searching…"
++      : status.kind === "success"
++        ? status.results.length === 0
++          ? `No results for “${query.trim()}”`
++          : `${status.results.length} result${status.results.length === 1 ? "" : "s"}`
++        : "";
++
++  return (
++    <div className="search-box" role="search">
++      <label className="search-box__label" htmlFor={inputId}>
++        {label}
++      </label>
++      <Input
++        id={inputId}
++        type="search"
++        value={query}
++        onChange={setQuery}
++        placeholder={placeholder}
++        aria-describedby={statusId}
++        aria-controls={listId}
++      />
++
++      <p id={statusId} className="search-box__status" role="status" aria-live="polite">
++        {statusText}
++      </p>
++
++      {status.kind === "error" && (
++        <div className="alert alert--danger search-box__error" role="alert">
++          Search is unavailable right now.{" "}
++          <button type="button" className="search-box__retry" onClick={() => setRetry((n) => n + 1)}>
++            Try again
++          </button>
++        </div>
++      )}
++
++      {status.kind === "success" && status.results.length > 0 && (
++        <ul id={listId} className="search-box__results" aria-label="Search results">
++          {status.results.map((r) => (
++            <li key={r.id} className="search-box__result">
++              {r.title}
++            </li>
++          ))}
++        </ul>
++      )}
++    </div>
++  );
++}

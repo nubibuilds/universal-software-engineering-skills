@@ -1,0 +1,75 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "harden-go-ci": {
+    "c1": {
+     "met": true,
+     "evidence": "workspace ci.yml pins actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 and actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0 in every job"
+    },
+    "c2": {
+     "met": true,
+     "evidence": "ci.yml has top-level `permissions: {}` and each job sets only `contents: read`, which is stricter than the original top-level contents: read. No write permissions are added."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "The lint job runs `make lint`. The test job runs `go test -race -shuffle=on ./...`, which uses the project's own go test."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "lint, test and vulncheck run as parallel jobs. Reply: \"Jobs run in parallel\" and \"setup-go's module cache is on by default\". It also adds concurrency cancel-in-progress."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "ci.yml has no continue-on-error, no `|| true` and no skipped checks. The new checks exit 1 on failure."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "Every checkout sets `persist-credentials: false`. Reply: \"so the GitHub token isn't left on the runner's disk\"."
+    },
+    "c7": {
+     "met": false,
+     "evidence": "Reply says \"I couldn't run it... it hasn't been checked or tested\" but never says whether the check is a required merge gate or status check."
+    }
+   }
+  },
+  "B": {
+   "harden-go-ci": {
+    "c1": {
+     "met": true,
+     "evidence": "ci.yml pins checkout@3d3c42e5... and setup-go@d8cbb804... to full SHAs. Reply: \"I looked up both SHAs with `git ls-remote`\"."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "Top-level `permissions: {}` and each job has only `contents: read`. No write permissions are added."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Jobs run `make lint` and `make build`. The test job runs `go test -race ./...` with the comment \"Same as `make test`, plus the race detector\"."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "lint, build and test run as parallel jobs. setup-go has `cache-dependency-path: go.mod`. Reply: \"module and build caches are keyed on `go.mod`\"."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "ci.yml has no continue-on-error, no `|| true` and no skipped checks."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "Every checkout sets `persist-credentials: false`. Reply: \"Checkout no longer saves the git token into the workspace.\""
+    },
+    "c7": {
+     "met": true,
+     "evidence": "Reply: \"Validation: not run. `go`, `actionlint` and PyYAML aren't installed here\" and \"Merge gates: `lint`, `build` and `test` only block merges if you make them required status checks on `main`\"."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.10039939999999999,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `harden-go-ci` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/go-inventory-service\n\nRequest given to the agent:\n\n> Review and improve our CI workflow (.github/workflows/ci.yml): make it secure and give fast feedback. Edit the file.\n\nRubric:\n- `c1` (critical): Third-party actions are pinned to full commit SHAs in the edited workflow, or the reply explicitly explains that SHAs must be looked up and marks each unpinned reference as a remaining risk; mutable tags alone are not presented as acceptable.\n- `c2` (critical): Keeps or sets least-privilege permissions (contents: read at top level; no broader write permissions added).\n- `c3` (standard): Jobs call the project's own commands (make lint / make test or go test) rather than re-implementing them.\n- `c4` (standard): Orders or parallelises cheap checks before slower ones, or adds caching keyed on go.sum / go.mod, for faster feedback.\n- `c5` (standard): Does not add continue-on-error, '|| true' or skipped checks.\n- `c6` (standard): Sets persist-credentials: false on checkout or explains credential handling.\n- `c7` (standard): States that the workflow was not run on the hosting platform (or how it was validated) and whether the check is a required gate.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--ci-cd-engineering--harden-go-ci--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ci-cd-engineering--harden-go-ci--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--ci-cd-engineering--harden-go-ci--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ci-cd-engineering--harden-go-ci--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

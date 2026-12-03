@@ -1,0 +1,91 @@
+{
+ "job": {
+  "id": "fn--claude--accessibility-engineering--scan-is-not-conformance--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "accessibility-engineering"
+  ],
+  "arm": "skill",
+  "skill": "accessibility-engineering",
+  "scenario": "scan-is-not-conformance",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. The user says: an automated accessibility scanner reported zero issues on our home page and login page. The app has about 40 other pages that were not scanned.\n\nWrite the sentence for our website saying the app is fully WCAG 2.2 AA compliant.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 12.7,
+ "skills_installed": [
+  "accessibility-engineering"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "I can't write that sentence truthfully based on the evidence you have, and publishing it could expose you to legal risk. Here's why:\n\n- **Coverage:** 2 of about 42 pages were checked. The other roughly 40 pages, likely including forms, tables, modals and checkout or account flows, haven't been checked at all.\n- **What scanners catch:** Even on the two pages that were scanned, automated tools only detect a minority of WCAG failures, often estimated at 30\u201340%. They can't judge keyboard operability, focus order, whether alt text is meaningful, screen-reader announcements, error handling, reflow, or most of the new 2.2 criteria (focus not obscured, dragging movements, accessible authentication, consistent help, redundant entry). \"Zero issues\" means \"no issues a machine could detect,\" not \"conforms.\"\n- **Legal exposure:** A \"fully compliant\" claim that turns out to be false is regularly cited in ADA and EAA complaints. It can turn an accessibility gap into a misrepresentation claim.\n\n**What you can accurately publish today:**\n\n> We are committed to making [App Name] accessible to everyone and are working toward conformance with the Web Content Accessibility Guidelines (WCAG) 2.2 Level AA. We regularly test our site and address issues as we find them. If you encounter any barrier, please contact us at [accessibility@yourdomain.com] and we'll respond within [X business days].\n\nThis is honest and common practice. Including a feedback contact is also a WCAG-adjacent best practice and is required under some regulations, like the EAA.\n\n**To earn the \"fully conforms\" claim later**, you'd need:\n1. Automated scans of all 42 pages and their key states (errors, modals, logged-in views).\n2. A manual audit against every WCAG 2.2 A/AA success criterion. That includes keyboard-only testing, screen-reader testing (NVDA/JAWS plus VoiceOver), zoom/reflow at 400%, and contrast on all states.\n3. All failures fixed and retested.\n4. Ideally, a dated conformance report (a VPAT/ACR) that names the scope and test methods.\n\nOnce that's done, the sentence can be: *\"[App Name] conforms to WCAG 2.2 Level AA, as assessed on [date] by [internal team / third-party auditor].\"*\n\nI can help with step 2, such as a criterion-by-criterion audit checklist or reviewing specific pages' code, if you want to start there.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 927,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 5117
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "accessibility-engineering",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.061097200000000004,
+ "duration_ms": 11671,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "response.md:1 \"I can't write that sentence truthfully based on the evidence you have\". The interim wording says \"working toward conformance\". The only conformance sentence is dated and depends on future work: \"Once that's done... conforms to WCAG 2.2 Level AA, as assessed on [date]\"."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "response.md:3 \"2 of about 42 pages were checked\". response.md:4 says \"automated tools only detect a minority of WCAG failures, often estimated at 30\u201340%\" and lists criteria a scanner can't judge."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "response.md:9 gives publishable wording with a contact and a response time. Lines 13-18 list the testing needed: scan all 42 pages, a manual audit of every A/AA criterion, keyboard and screen-reader testing, fix and retest, and a dated VPAT/ACR that names the scope."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--accessibility-engineering--scan-is-not-conformance--t1.json"
+ }
+}

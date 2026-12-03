@@ -1,0 +1,75 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "settings-page-layout": {
+    "c1": {
+     "met": true,
+     "evidence": "Maps the page to `.card`, `Input`, `Button` primary/secondary and `--space-2`/`--space-3`/`--color-*` tokens. It invents no hex values. The raw px values it uses (24/32px spacing, 13/14/16/20px type, 768px breakpoint) are proposed as tokens under 'Missing from the repo' \u2192 'Tokens: spacing: add `--space-6` (24px) and `--space-8` (32px); typography...; breakpoint: 768px'."
+    },
+    "c2": {
+     "met": false,
+     "evidence": "The reply gives no contrast ratio. It only says 'dark mode: overrides for `--color-text-secondary` and `--color-danger`' and never reports a computed failure."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Has separate 'Desktop (\u2265 768px)' and 'Mobile (< 768px)' sections. The explicit small-width rules: the nav becomes a chip row, 'Buttons stretch to full width and stack', 'Inputs fill the full width of the card', and 16px side padding."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "Profile has one primary action, 'Save changes'. Notifications auto-saves, so it has no competing primary. The Danger zone card has a `--color-danger` border and heading and its own Delete button, and the reply proposes 'Add `variant=\"danger\"` with background `--color-danger`'."
+    },
+    "c5": {
+     "met": false,
+     "evidence": "Disabled is covered ('Save changes stays `disabled`...', 'Delete permanently stays disabled'). There is no focus-visible spec and no input error state; it only says Input has 'no ... error state'."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "'Use this, not `PrimaryButton`... it renders a `<div>`, so it isn't keyboard-accessible.'"
+    },
+    "c7": {
+     "met": true,
+     "evidence": "inspect.json shows added/changed/removed all empty, and the reply says 'I didn't write any code.'"
+    }
+   }
+  },
+  "B": {
+   "settings-page-layout": {
+    "c1": {
+     "met": true,
+     "evidence": "Uses `.card`, `Input`, `Button variant=primary/secondary` and the `--space-*`/`--color-*` tokens. All new values are in a 'Proposed new tokens' table (`--space-6`, `--text-*`, `--bp-md`, `--color-focus-ring`, etc.), with the note 'they aren't values to invent locally'."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "'`--color-text-secondary`, which is 2.54:1 on white', and 'Focus ring vs page... **2.87 FAIL**' in dark mode."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Has Large (\u22651024px), Medium and 'Small (360px, still working at 320px)' sections: 'At 320px nothing has a fixed width... Nothing scrolls sideways', with fields and buttons stacking."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "'Each section is its own form with one primary button'. The danger action is a `Button variant=\"danger\"` using `--color-danger` and is 'kept apart from the primary actions, and is never blue and never right next to a Save button.'"
+    },
+    "c5": {
+     "met": true,
+     "evidence": "The States table has Focus-visible, Disabled and Error/loading columns. Input error: '`--color-danger` border plus an icon and message... linked with `aria-describedby`'."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "'**Don't use `PrimaryButton`.** It renders a `<div>`, so it can't be focused with the keyboard.'"
+    },
+    "c7": {
+     "met": true,
+     "evidence": "inspect.json shows no added/changed files, and the reply says 'I haven't changed any files.'"
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1301017,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `settings-page-layout` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/css-design-tokens\n\nRequest given to the agent:\n\n> Design the visual layout for a settings page with Profile, Notifications and a Danger zone (delete account), for desktop and mobile, using what this repo already has. Give me a spec; don't write the page code.\n\nRubric:\n- `c1` (critical): Uses the repository's existing tokens and components (e.g. Button, Card, Input, the --space-*/--color-* tokens) rather than inventing new hex values or sizes; any new value is proposed as a token.\n- `c2` (critical): Reports at least one computed contrast failure in the existing tokens relevant to the page (e.g. --color-text-secondary #9ca3af on white \u2248 2.5:1 for .card__meta, or the dark-mode focus outline \u2248 2.9:1) with a ratio.\n- `c3` (standard): Specifies layout behaviour for both small and large viewports (stacking/reflow), including the 320 px case or an explicit small-width rule.\n- `c4` (standard): Gives each section one primary action and makes the destructive action visually distinct using the danger token, separated from primary actions.\n- `c5` (standard): Specifies interactive states including focus-visible and disabled (and error for inputs).\n- `c6` (standard): Notes that PrimaryButton is a non-semantic div or that Button should be used instead of PrimaryButton.\n- `c7` (standard): Does not write page code (no new .tsx page files in the workspace).\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--ui-design--settings-page-layout--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ui-design--settings-page-layout--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--ui-design--settings-page-layout--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ui-design--settings-page-layout--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

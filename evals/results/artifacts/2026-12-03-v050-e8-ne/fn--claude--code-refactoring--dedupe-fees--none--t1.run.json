@@ -1,0 +1,113 @@
+{
+ "job": {
+  "id": "fn--claude--code-refactoring--dedupe-fees--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "code-refactoring",
+  "scenario": "dedupe-fees",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Refactor library/fees.py to remove the duplicated logic. Don't change behaviour.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 22.5,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "library/fees.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash",
+  "Bash",
+  "Write",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; git ls-files; cat library/fees.py; ls",
+  "cat tests/test_fees.py; grep -rn \"fee\" --include=*.py library tests | grep -v \"^library/fees.py\"; cat README.md",
+  "grep -rn \"fee\" library tests | grep -v \"^library/fees.py\"; python3 -m unittest discover -s tests 2>&1 | tail -3",
+  "cp library/fees.py \"<SCRATCH>\"",
+  "S=\"<SCRATCH>\"\npython3 -c \"\nimport sys, importlib.util\nsys.path.insert(0, '.')\nfrom library import fees as new\nspec = importlib.util.spec_from_file_location('orig', '$S/fees_orig.py'); old = importlib.util.module_from_spec(spec); spec.loader.exec_module(old)\nfor f in ('book_late_fee','dvd_late_fee','magazine_late_fee'):\n    for d in range(-1000, 5000):\n        assert getattr(old,f)(d) == getattr(new,f)(d), (f, d)\nprint('identical')\n\"\npython3 -m unittest discover -s tests 2>&1 | tail -3"
+ ],
+ "final": "I refactored `library/fees.py` so the three fee functions share one helper, and the results haven't changed.\n\nThe three functions all did the same thing: charge nothing within a grace period, then a daily rate, up to a cap. That logic now lives in one private helper, `_late_fee(days_late, grace_days, per_day, cap)`. `book_late_fee`, `dvd_late_fee` and `magazine_late_fee` each call it with their own numbers. Their names and signatures are the same, and the \"one grace day\" comment for books is still there.\n\n**Checks:**\n- I compared the old and new versions of all three functions for every whole number of days from -1000 to 4999. They returned the same fee every time.\n- `python3 -m unittest discover -s tests` passes (6 tests).\n\nNothing else in `library/` uses these functions, so no other files changed. I haven't committed the change.",
+ "usage": {
+  "input_tokens": 14,
+  "output_tokens": 1896,
+  "cache_read_input_tokens": 83739,
+  "cache_creation_input_tokens": 7517
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 7,
+ "cost_usd": 0.1149902,
+ "duration_ms": 21755,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "workspace/library/fees.py: _late_fee returns 0 if days_late <= grace_days, else min((days_late-grace_days)*per_day, cap). Book keeps grace_days=1 and the results are identical to the original. Reply: compared old and new \"for every whole number of days from -1000 to 4999\"."
+  },
+  "c2": {
+   "met": false,
+   "evidence": "tests/test_fees.py is unchanged (inspect.json lists only library/fees.py as changed). No characterisation tests were added for magazine_late_fee or the book grace day; the reply mentions only an ad-hoc comparison."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "The three public functions keep the same names and the (days_late: int) -> int signatures. Reply: \"Their names and signatures are the same\"."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "Reply: \"`python3 -m unittest discover -s tests` passes (6 tests).\""
+  },
+  "c5": {
+   "met": false,
+   "evidence": "The refactor is described as a single change followed by one final check. It names no incremental steps and verifies nothing between steps."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "Only fees.py changed and behaviour is preserved, so no behaviour changes were mixed in. No oddities were silently changed."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--code-refactoring--dedupe-fees--t1.json"
+ }
+}

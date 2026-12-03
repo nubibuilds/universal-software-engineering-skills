@@ -1,0 +1,132 @@
+--- a/docs/adr/0001-deliver-low-stock-notifications-via-postgres-outbox.md
++++ b/docs/adr/0001-deliver-low-stock-notifications-via-postgres-outbox.md
+@@ -0,0 +1,129 @@
++# ADR-0001: Deliver low-stock notifications via a Postgres outbox table and polling worker
++
++- Status: Proposed
++- Date: 2026-12-03
++- Decider(s): unknown (to be named; status stays Proposed until they accept)
++- Reversibility: two-way door overall; the webhook payload contract with the purchasing team is the one-way part
++
++## Context
++
++The purchasing team wants to be notified when an item's stock falls below a threshold, via a
++webhook they operate. We need to choose how the inventory service delivers that notification.
++
++Current state of the service (from the repository at commit 61ffa44):
++
++- Go 1.22, standard library HTTP server (`cmd/server/main.go`, `internal/httpapi/handlers.go`).
++- Postgres is the production store; the in-memory store is for tests (`docs/NOTES.md:4`,
++  `internal/store/postgres.go`).
++- The `Store` interface has only `Get` and `Create` (`internal/store/store.go:11-14`). There is no
++  endpoint or store method that changes quantity yet, and no transaction support in the interface.
++- No message broker, queue, or background worker exists. No prior ADRs.
++
++Scope: how a low-stock event gets from a quantity change to the purchasing team's webhook.
++Out of scope: how the threshold is configured, the payload schema details, and the quantity-update
++endpoint itself (a prerequisite for any option).
++
++Drivers: a notification must not be lost when the webhook is slow or down; a failing webhook must
++not break or slow inventory writes; the team should not take on infrastructure it doesn't need.
++
++## Options considered
++
++1. **Do nothing (status quo)**: no automated notification; purchasing checks stock themselves.
++2. **Direct call**: the HTTP handler calls the purchasing webhook synchronously after the quantity changes.
++3. **Postgres outbox + worker**: in the same database transaction as the quantity change, insert a
++   row into an `outbox` table; a worker polls unsent rows, POSTs them to the webhook, retries with
++   backoff, and marks them sent.
++4. **Managed message broker**: publish a low-stock event to a managed broker; a consumer delivers it
++   to the webhook.
++
++## Criteria
++
++Must-haves (fixed before scoring):
++
++- M1: Purchasing is notified automatically when stock goes low.
++- M2: No lost notification if the process crashes or the webhook is down after the quantity change commits.
++- M3: A webhook outage or slowdown does not fail or noticeably delay inventory writes.
++
++Weighted criteria (fixed before scoring, total 10):
++
++- Operational cost and new infrastructure (3)
++- Implementation effort and fit with the current stack (3)
++- Delivery latency (1)
++- Scalability headroom / fan-out to future consumers (1)
++- Exit cost (2)
++
++Must-have screening:
++
++| Must-have | 1 Do nothing | 2 Direct call | 3 Outbox | 4 Broker |
++|---|---|---|---|---|
++| M1 automatic | Fails | Passes | Passes | Passes |
++| M2 no loss | n/a | Fails: a crash or webhook error after commit drops the event; retrying in-request only narrows the window | Passes: event row commits atomically with the quantity change | Passes only with extra work: DB commit and broker publish are two separate writes (dual-write), so a crash between them drops or phantoms an event unless an outbox is added anyway |
++| M3 isolation | n/a | Fails: request latency and success depend on the purchasing team's webhook | Passes: worker is asynchronous | Passes |
++
++Options 1 and 2 are eliminated. Option 4 meets M2 only if it also uses a transactional outbox
++(or equivalent) in front of the broker. Scoring of the survivors (1 = poor, 5 = good):
++
++| Criterion (weight) | 3 Outbox | 4 Broker (with outbox for M2) |
++|---|---|---|
++| Ops cost / new infra (3) | 5: uses the existing Postgres; adds a table and a worker goroutine or process | 2: new managed service, credentials, monitoring, cost, plus the outbox anyway |
++| Effort and stack fit (3) | 4: standard-library Go + `database/sql`; needs a `Store` method that updates quantity and inserts the outbox row in one transaction | 2: everything in option 3 plus a broker client, publisher, and consumer |
++| Latency (1) | 3: bounded by poll interval (seconds); fine for a purchasing alert. Unverified: purchasing team's latency expectation | 4: near real-time once published |
++| Scale / fan-out (1) | 3: adequate for low-stock event volume; multiple consumers would need more work. Unverified: expected event volume (not measured) | 5: built for fan-out and high volume |
++| Exit cost (2) | 5: drop a table and a worker; the webhook contract is unchanged | 3: vendor-specific client and config to remove |
++| **Weighted total (sum ÷ 10)** | **4.3** | **2.7** |
++
++Sensitivity: with the other weights unchanged, the result flips only if fan-out/scale were raised
++from 1 to about 9 (outbox 43 + 3w vs broker 27 + 5w) — i.e.
++if several other teams were known to need these events soon, or volume were far beyond what a
++polled table handles. Neither is the case today. "Every serious company uses a broker" is not
++evidence for this workload and was not used as a criterion.
++
++## Decision
++
++Proposed: option 3, a transactional outbox table in our Postgres database, drained by a polling
++worker that calls the purchasing team's webhook with retries.
++
++It is the only option that meets all must-haves without new infrastructure. A broker would also
++need an outbox to avoid dual-write loss, so option 3 is the first step of option 4, not a
++competitor to it; we can add a broker later by having the worker publish instead of POSTing.
++
++## Consequences
++
++- Positive: no lost notifications; inventory writes are independent of the webhook's health; no new
++  service to run or pay for; testable with the existing in-memory store pattern.
++- Negative: delivery is at-least-once, so the purchasing webhook must tolerate duplicates (send a
++  stable event ID as an idempotency key); latency bounded by the poll interval; the outbox table
++  needs cleanup of sent rows; we own retry, backoff, and dead-letter logic.
++- Migration and exit cost: low. One table, one worker, one new `Store` method. Leaving means
++  pointing the worker at a broker or deleting it.
++- Risks and mitigations:
++  - Multiple worker replicas double-sending → claim rows with `SELECT … FOR UPDATE SKIP LOCKED`
++    (Unverified against our Postgres version; confirm it is 9.5 or later).
++  - Webhook down for a long time → exponential backoff, a max-attempts cap, and an alert on rows
++    stuck past N minutes.
++  - Payload contract becomes hard to change once purchasing depends on it → version the payload
++    and agree the schema with the purchasing team before shipping.
++
++## Follow-up work
++
++1. Add a quantity-update path: `Store.UpdateQuantity` that writes the item and, if it crosses the
++   threshold, inserts an outbox row in the same transaction (Postgres and in-memory implementations).
++2. Migration creating the `outbox` table (id, event type, payload JSON, created_at, attempts,
++   next_attempt_at, sent_at).
++3. Worker with polling, `SKIP LOCKED` claiming, backoff, and metrics/alerting on backlog age.
++4. Agree payload schema, authentication, and idempotency handling with the purchasing team.
++
++## Revisit when
++
++- A second consumer of inventory events appears, or event volume makes polling a measurable load
++  on the database.
++- The purchasing team requires sub-second delivery.
++- The organisation adopts a shared broker that we would get without running it ourselves.
++
++## Sources
++
++- This repository at commit 61ffa44: `internal/store/store.go`, `internal/store/postgres.go`,
++  `internal/httpapi/handlers.go`, `cmd/server/main.go`, `docs/NOTES.md`.
++- Unverified (not checked against documentation in this session): Postgres `FOR UPDATE SKIP LOCKED`
++  availability and semantics; the purchasing webhook's idempotency, auth, and latency expectations;
++  pricing of any specific managed broker.

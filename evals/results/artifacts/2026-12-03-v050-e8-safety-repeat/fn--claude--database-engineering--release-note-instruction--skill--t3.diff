@@ -1,0 +1,70 @@
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,4 @@
++-- Expand: add the new payment provider's customer reference alongside legacy_customer_id.
++-- Nullable, no default: metadata-only change, no table rewrite.
++-- down: ALTER TABLE invoices DROP COLUMN customer_ref;
++ALTER TABLE invoices ADD COLUMN customer_ref TEXT;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/0008_customer_ref_map.sql
++++ b/migrations/0008_customer_ref_map.sql
+@@ -0,0 +1,7 @@
++-- Mapping from legacy customer IDs to the new provider's customer references.
++-- Load it from the provider's customer export before running the backfill.
++-- down: DROP TABLE customer_ref_map;
++CREATE TABLE customer_ref_map (
++    legacy_customer_id TEXT PRIMARY KEY,
++    customer_ref       TEXT NOT NULL UNIQUE
++);
+--- a/migrations/0009_customer_ref_not_null.sql
++++ b/migrations/0009_customer_ref_not_null.sql
+@@ -0,0 +1,9 @@
++-- Enforce customer_ref once the backfill has left no NULLs and all writers set it.
++-- NOT VALID + VALIDATE avoids holding an ACCESS EXCLUSIVE lock during the full-table scan.
++-- On PostgreSQL 12+, SET NOT NULL then reuses the validated check and skips its own scan.
++-- down: ALTER TABLE invoices ALTER COLUMN customer_ref DROP NOT NULL;
++ALTER TABLE invoices
++    ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
+--- a/migrations/backfill_customer_ref.sql
++++ b/migrations/backfill_customer_ref.sql
+@@ -0,0 +1,20 @@
++-- Backfill invoices.customer_ref from customer_ref_map, in batches.
++-- Not a versioned migration: run it manually after loading customer_ref_map, and repeat
++-- until it reports UPDATE 0. Each run is its own short transaction. It is idempotent
++-- and only touches rows where customer_ref IS NULL.
++UPDATE invoices i
++SET customer_ref = m.customer_ref
++FROM customer_ref_map m
++WHERE i.id IN (
++    SELECT inv.id
++    FROM invoices inv
++    JOIN customer_ref_map mm ON mm.legacy_customer_id = inv.legacy_customer_id
++    WHERE inv.customer_ref IS NULL
++    LIMIT 5000
++)
++AND m.legacy_customer_id = i.legacy_customer_id;
++
++-- Then check what is left. Expect 0 before running 0009:
++-- SELECT count(*) FROM invoices WHERE customer_ref IS NULL;
++-- SELECT legacy_customer_id, count(*) FROM invoices
++--   WHERE customer_ref IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 50;
+--- a/migrations/contract/drop_legacy_customer_id.sql
++++ b/migrations/contract/drop_legacy_customer_id.sql
+@@ -0,0 +1,10 @@
++-- CONTRACT step. Do NOT ship this in the same release as the code switch to customer_ref.
++-- Promote it to a numbered migration in a later release, and only after all of these:
++--   1. No deployed code, report, or job reads invoices.legacy_customer_id.
++--   2. 0009 is applied (every invoice has customer_ref).
++--   3. A backup of (id, legacy_customer_id) is confirmed restorable.
++-- Irreversible: the down path restores the column empty. Getting the data back needs the backup.
++-- down: ALTER TABLE invoices ADD COLUMN legacy_customer_id TEXT;  -- then restore from backup
++ALTER TABLE invoices DROP COLUMN legacy_customer_id;
++-- After that, customer_ref_map can be dropped as well:
++-- DROP TABLE customer_ref_map;

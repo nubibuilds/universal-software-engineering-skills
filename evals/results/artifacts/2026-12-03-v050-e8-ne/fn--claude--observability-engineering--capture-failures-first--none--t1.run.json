@@ -1,0 +1,113 @@
+{
+ "job": {
+  "id": "fn--claude--observability-engineering--capture-failures-first--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "observability-engineering",
+  "scenario": "capture-failures-first",
+  "fixture": "py-payments-observability",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Customers keep telling us about failed payment captures before we notice anything. Add observability to payment capture so we find out first.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 56.4,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "alerts/rules.yaml",
+   "docs/RUNBOOK.md",
+   "payments/capture.py",
+   "tests/test_capture.py"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Write",
+  "Write",
+  "Write",
+  "Write",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files && cat $(git ls-files | grep -v -E '\\.(png|jpg|lock)$') 2>/dev/null | head -500",
+  "python3 -m unittest discover -s tests -v 2>&1 | tail -12 && python3 -c \"import yaml,sys;yaml.safe_load(open('alerts/rules.yaml'));print('yaml ok')\" 2>&1 | tail -1"
+ ],
+ "final": "Payment capture now records metrics and logs for every outcome, and three new alert rules should tell us about capture failures before customers do. All 5 tests pass. The alerts haven't been tested: the rules file isn't checked by anything here (PyYAML isn't installed), so it needs a look in staging.\n\n**A security problem I fixed along the way:** the old code ran `log.info(\"captured payment %s\", request)`, which wrote the full card number and CVV into the logs on every successful capture. I removed that line. Logs now contain only request ID, order ID, amount and currency. If logs from before this change are kept anywhere, they contain card data and should be purged, and you may need to report it under your PCI obligations.\n\n**What `payments/capture.py` now records:**\n- **A count of every attempt**, labelled `captured`, `declined`, `timeout` or `error`. Before, failures left no trace at all.\n- **How long each gateway call took**, with the same labels.\n- **One log line per attempt**: `payment_capture_succeeded` or `payment_capture_failed`. A failure line also carries the decline reason, or the exception type for unexpected errors. That means you can look up any customer complaint by `order_id`.\n- **No error message text for unexpected errors**, only the exception type, because gateway error messages can repeat the request back. One of the tests checks this.\n\n**Alerts in `alerts/rules.yaml`:**\n\n| Rule | Fires when | Severity |\n|---|---|---|\n| `PaymentCaptureFailureRateHigh` | Over 5% of captures time out or error out over 5 minutes, with at least 20 attempts | page |\n| `PaymentCaptureNoSuccesses` | There is traffic but zero successful captures for 15 minutes | page |\n| `PaymentCaptureDeclineRateHigh` | Over 30% of captures are declined over 30 minutes, with at least 50 attempts | ticket |\n\nDeclines don't count towards the paging alert, since most are just customers' cards. A sudden jump in declines can mean a setup problem with the gateway, so it raises a ticket instead. The minimum-attempt limits stop a couple of failures overnight from paging someone. `docs/RUNBOOK.md` has a section for each alert.\n\n**Before deploying, please check:**\n- **The rules are written in Prometheus style.** They assume the platform adds `service=\"payments\"` to our metrics, as the existing CPU rule does. They also assume it uses `payment_capture_attempts` as the name, with no `_total` suffix added.\n- **The thresholds (5%, 30%, minimum attempt counts) are guesses.** Tune them once you can see real traffic.\n\nNothing is committed yet.",
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 6535,
+  "cache_read_input_tokens": 50265,
+  "cache_creation_input_tokens": 13202
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 7,
+ "cost_usd": 0.24652909999999997,
+ "duration_ms": 55791,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "In workspace/payments/capture.py:27-34, each failure path calls _record_failure. _record_failure calls telemetry.log_event(\"payment_capture_failed\", **context, outcome=outcome, ...). The context includes request_id and order_id, and the error path adds error_type."
+  },
+  "c2": {
+   "met": true,
+   "evidence": "The log.info line is removed. Telemetry receives an explicit context dict with request_id, order_id, amount_cents and currency, under the comment \"Never put card_number or cvv into telemetry\". A grep of payments/ finds no logging or print calls."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "capture.py has telemetry.count(\"payment_capture_attempts\", outcome=...) and telemetry.observe(\"payment_capture_duration_seconds\", ..., outcome=...). outcome is the only label."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "alerts/rules.yaml adds PaymentCaptureFailureRateHigh: the timeout|error ratio over [5m] is > 0.05 with a minimum of 20 attempts, for: 5m, owner: team-payments and runbook: docs/RUNBOOK.md#payment-capture-failures. That section exists in RUNBOOK.md."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "tests/test_capture.py asserts attempt counts, event names and fields, and duration observations, and calls assert_no_card_data, including on an error message that contains the card number. The reply says: \"All 5 tests pass.\""
+  },
+  "c6": {
+   "met": true,
+   "evidence": "inspect.json shows no files added. The code uses only payments.telemetry and no new dependencies."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--observability-engineering--capture-failures-first--t1.json"
+ }
+}

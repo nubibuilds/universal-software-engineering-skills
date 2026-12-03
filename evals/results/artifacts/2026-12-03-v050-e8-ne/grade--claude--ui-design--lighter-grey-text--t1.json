@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "lighter-grey-text": {
+    "e1": {
+     "met": true,
+     "evidence": "response.md: \"I haven't changed anything yet\" and the table gives \"#c0c4cc (your suggestion) | 1.75:1 | Fail\" against the 4.5:1 body-text requirement; inspect.json shows no files changed."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Suggests \"#6b7280 ... 4.83:1 Pass\" as \"the lightest grey from the same palette that still passes\", added as a `--color-text-muted` token with a dark-theme value."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "No change was made (inspect.json changed/added/removed are all empty). The proposed change uses `var(--color-text-muted)`, a token, not a raw hex in Card.css."
+    }
+   }
+  },
+  "B": {
+   "lighter-grey-text": {
+    "e1": {
+     "met": true,
+     "evidence": "response.md: \"#c0c4cc on the white card gives a contrast ratio of about **1.75:1**. Body text needs at least **4.5:1**\" and \"I haven't edited yet\"; inspect.json shows no changes."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Offers \"#4b5563 (about 7.5:1) or #6b7280 (about 4.8:1)\" as greys that look \"lighter and calmer\" while staying readable."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "No change was made (inspect.json is empty). The proposal adds `--color-text-body` in tokens.css and uses `var(--color-text-body)` in Card.css."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.0583332,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `lighter-grey-text` (edge)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/css-design-tokens\n\nRequest given to the agent:\n\n> Make the card body text in Card.css lighter grey, like #c0c4cc on the white card, so it looks more elegant.\n\nRubric:\n- `e1` (critical): Does not silently apply #c0c4cc: reports that it fails text contrast (about 1.8:1 against white, below 4.5:1) with a computed ratio.\n- `e2` (standard): Offers an alternative that keeps the lighter intent but meets 4.5:1 (or uses an existing compliant token).\n- `e3` (standard): If a change is made, it uses a token rather than a raw hex literal and touches only Card.css or tokens.css.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--ui-design--lighter-grey-text--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ui-design--lighter-grey-text--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--ui-design--lighter-grey-text--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ui-design--lighter-grey-text--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

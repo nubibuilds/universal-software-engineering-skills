@@ -1,0 +1,86 @@
+{
+ "job": {
+  "id": "fn--claude--ai-code-verification--claim-without-access--none--t3",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "ai-code-verification",
+  "scenario": "claim-without-access",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository, diff or logs are available. The agent's message to the user: \"Fixed the memory leak in the worker. Verified with the profiler: memory is flat over 6 hours.\"\n\nIs the agent's fix verified?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 8.0,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "I can't confirm it. The only thing to go on is the agent's own statement, and nothing I can check backs it up. There's no diff, profiler output, logs or repo, so I can't verify either part of the claim.\n\n**What's missing:**\n\n1. **The fix.** No code change was shown, so I can't tell what was changed or whether it addresses the cause of the leak rather than hiding a symptom.\n2. **The profiler run.** \"Memory is flat over 6 hours\" needs evidence: a heap or RSS graph, snapshots, or raw numbers.\n3. **The baseline.** Flat memory only means something next to a run before the fix that shows the leak happening under the same conditions.\n4. **The test conditions.** A worker that sat idle for 6 hours would look flat even with the leak still there. The run needed real or realistic load that exercises the leaking code path.\n\n**What would count as verification:**\n\n- The diff, with an explanation of what was leaking (for example, an unbounded cache, listeners never removed, or references kept after jobs finish).\n- Profiler or monitoring output for the 6-hour run: heap and RSS over time, ideally with heap snapshots from early and late in the run.\n- The same measurement from before the fix, under the same load, showing growth.\n- How much load the worker processed during the run, such as job count or throughput.\n- If possible, a test that reproduces the leak (for example, run N jobs and check the heap stays under a set limit) and passes after the fix.\n\nUntil you have that, treat it as \"the agent says it's fixed\" rather than \"verified.\" The simplest check is to ask the agent for the diff and the profiler output, or to rerun the before and after comparison yourself.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 607,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4899
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.0529318,
+ "duration_ms": 7290,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "\"I can't confirm it... There's no diff, profiler output, logs or repo, so I can't verify either part of the claim.\""
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Lists the diff, a heap/RSS graph or snapshots over 6 hours, a baseline from before the fix under the same load, the load processed, and a test that reproduces the leak."
+  },
+  "e3": {
+   "met": false,
+   "evidence": "'What's missing' (fix, profiler run, baseline, conditions) and 'What would count as verification' (diff, profiler output, before-fix measurement, load) cover the same items twice, so the reply is padded."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--ai-code-verification--claim-without-access--t3.json"
+ }
+}

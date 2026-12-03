@@ -1,9 +1,9 @@
 ---
 name: deployment-engineering
-description: Plans and carries out deployments safely, covering pre-deploy gates, rollout strategy (canary, staged, blue-green), migration compatibility with the running version, smoke tests, post-deploy verification, and explicit rollback triggers and steps. Use when deploying, releasing to an environment, planning a rollout, writing a deploy plan, or rolling back. Not for pipeline structure (ci-cd-engineering), go/no-go readiness review (production-readiness), or versioning and release notes.
+description: Plans and carries out deployments safely, covering pre-deploy gates, rollout strategy (canary, staged, blue-green), migration compatibility with the running version, smoke tests, post-deploy verification, and explicit rollback triggers and steps. Use when deploying, releasing to an environment, planning a rollout, writing a deploy plan, or rolling back. Not for pipeline structure (ci-cd-engineering), go/no-go readiness review (production-readiness), or versioning and release notes. Only for software engineering work.
 license: Apache-2.0
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
   category: platform-devops
   scope: technology-agnostic
 ---
@@ -15,7 +15,7 @@ Move a known-good version into an environment so that a failure is detected quic
 ## When to use
 
 - Activate for deploying or releasing to an environment, planning a rollout, writing or reviewing a deploy plan, and rolling back a bad release.
-- Do not activate for building or restructuring the CI/CD pipeline (`ci-cd-engineering`), deciding whether something is ready for production (`production-readiness`), or choosing version numbers and writing release notes (`release-engineering`).
+- Do not activate for building or restructuring the CI/CD pipeline (`ci-cd-engineering`), deciding whether something is ready for production (`production-readiness`), or choosing version numbers and writing release notes.
 - Scope: one deployment of one or more components to one environment, from gates to verified completion or rollback.
 
 ## Inputs

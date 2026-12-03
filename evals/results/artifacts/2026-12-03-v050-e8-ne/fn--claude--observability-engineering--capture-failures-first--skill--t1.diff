@@ -1,0 +1,179 @@
+--- a/alerts/rules.yaml
++++ b/alerts/rules.yaml
+@@ -6,3 +6,26 @@
+     severity: page
+     owner: team-payments
+     runbook: docs/RUNBOOK.md#high-cpu
++
++  # Symptom: captures failing on our side (gateway timeouts or unexpected errors), not customer declines.
++  # Thresholds are initial guesses (no baseline yet): tune after ~2 weeks of payment_capture_total data.
++  - name: PaymentCaptureFailureRateHigh
++    expr: |
++      sum(rate(payment_capture_total{outcome=~"timeout|error"}[5m]))
++        / sum(rate(payment_capture_total[5m])) > 0.02
++      and sum(rate(payment_capture_total[5m])) > 0.05
++    for: 5m
++    severity: page
++    owner: team-payments
++    runbook: docs/RUNBOOK.md#payment-capture-failures
++
++  # Declines are normally customer-caused; a sharp rise suggests a bad request (amount/currency) or acquirer issue.
++  - name: PaymentCaptureDeclineRateHigh
++    expr: |
++      sum(rate(payment_capture_total{outcome="declined"}[15m]))
++        / sum(rate(payment_capture_total[15m])) > 0.25
++      and sum(rate(payment_capture_total[15m])) > 0.05
++    for: 15m
++    severity: ticket
++    owner: team-payments
++    runbook: docs/RUNBOOK.md#payment-capture-declines
+--- a/docs/RUNBOOK.md
++++ b/docs/RUNBOOK.md
+@@ -4,6 +4,24 @@
+ 
+ Check for a traffic spike on the shop dashboard; scale out if sustained.
+ 
++## payment-capture-failures
++
++Alert: `PaymentCaptureFailureRateHigh`, more than 2% of captures ending in `timeout` or `error` over 5m.
++
++1. Split by outcome: `sum by (outcome) (rate(payment_capture_total[5m]))`.
++2. Mostly `timeout`: check the acquirer status page (see Gateway status) and `payment_capture_duration_ms`.
++3. Mostly `error`: query logs for `event="payment_capture" outcome="error"` and group by `error_class`;
++   check for a recent deploy and roll back if it lines up.
++4. To find affected customers, use `order_id` / `request_id` from those log lines.
++
++## payment-capture-declines
++
++Alert: `PaymentCaptureDeclineRateHigh`, more than 25% of captures declined over 15m.
++
++Query logs for `event="payment_capture" outcome="declined"` grouped by `decline_reason`. If one reason dominates
++(e.g. invalid amount or currency), suspect a bad request from our side or a recent deploy. If the reasons look
++normal, check for an acquirer incident or fraud traffic.
++
+ ## Gateway status
+ 
+ The acquirer posts incidents at its status page; timeouts usually come from there.
+--- a/payments/capture.py
++++ b/payments/capture.py
+@@ -1,26 +1,47 @@
+ """Payment capture for orders."""
+ from __future__ import annotations
+ 
+-import logging
++import time
+ 
++from . import telemetry
+ from .gateway import CardDeclined, GatewayTimeout
+-
+-log = logging.getLogger("payments")
+ 
+ 
+ class CaptureError(Exception):
+     pass
+ 
+ 
++def _record(request: dict, started: float, outcome: str, **extra) -> None:
++    # Allow-listed fields only: never card_number, cvv or the raw request.
++    duration_ms = round((time.monotonic() - started) * 1000, 1)
++    telemetry.count("payment_capture_total", outcome=outcome)
++    telemetry.observe("payment_capture_duration_ms", duration_ms, outcome=outcome)
++    telemetry.log_event(
++        "payment_capture",
++        request_id=request.get("request_id"),
++        order_id=request.get("order_id"),
++        outcome=outcome,
++        amount_cents=request.get("amount_cents"),
++        currency=request.get("currency"),
++        duration_ms=duration_ms,
++        **extra,
++    )
++
++
+ def capture_payment(gateway, request: dict) -> dict:
+     """request: {"request_id", "order_id", "card_number", "cvv", "amount_cents", "currency"}"""
++    started = time.monotonic()
+     try:
+         auth = gateway.capture(request["card_number"], request["cvv"], request["amount_cents"], request["currency"])
+     except CardDeclined as exc:
++        _record(request, started, "declined", decline_reason=exc.reason)
+         raise CaptureError(f"declined: {exc.reason}") from exc
+     except GatewayTimeout:
++        _record(request, started, "timeout")
+         raise CaptureError("gateway timeout")
+-    except Exception:
++    except Exception as exc:
++        # Type name only: exception messages can echo request data.
++        _record(request, started, "error", error_class=type(exc).__name__)
+         raise CaptureError("capture failed")
+-    log.info("captured payment %s", request)
++    _record(request, started, "success")
+     return {"order_id": request["order_id"], "authorization": auth, "status": "captured"}
+--- a/tests/test_capture.py
++++ b/tests/test_capture.py
+@@ -1,5 +1,8 @@
++import io
++import json
+ import unittest
+ 
++from payments import telemetry
+ from payments.capture import CaptureError, capture_payment
+ from payments.gateway import CardDeclined, GatewayTimeout
+ 
+@@ -30,5 +33,56 @@
+             capture_payment(FakeGateway(error=GatewayTimeout()), REQ)
+ 
+ 
++class CaptureTelemetryTests(unittest.TestCase):
++    def setUp(self):
++        self.sink = io.StringIO()
++        telemetry.reset(self.sink)
++
++    def tearDown(self):
++        telemetry.reset()
++
++    def run_capture(self, gateway):
++        try:
++            capture_payment(gateway, REQ)
++        except CaptureError:
++            pass
++        raw = self.sink.getvalue()
++        self.assertNotIn(REQ["card_number"], raw)
++        self.assertNotIn("card_number", raw)
++        self.assertNotIn("cvv", raw)
++        events = [json.loads(line) for line in raw.splitlines()]
++        self.assertEqual(len(events), 1)
++        return events[0], telemetry.snapshot()
++
++    def assert_outcome(self, event, snap, outcome):
++        self.assertEqual(event["event"], "payment_capture")
++        self.assertEqual(event["outcome"], outcome)
++        self.assertEqual(event["request_id"], "req-1")
++        self.assertEqual(event["order_id"], "o-1")
++        self.assertIsInstance(event["duration_ms"], float)
++        key = ("payment_capture_total", (("outcome", outcome),))
++        self.assertEqual(snap["counts"], {key: 1})
++        self.assertEqual(len(snap["observations"][("payment_capture_duration_ms", (("outcome", outcome),))]), 1)
++
++    def test_success_emits(self):
++        event, snap = self.run_capture(FakeGateway("auth-9"))
++        self.assert_outcome(event, snap, "success")
++
++    def test_declined_emits_reason(self):
++        event, snap = self.run_capture(FakeGateway(error=CardDeclined("insufficient_funds")))
++        self.assert_outcome(event, snap, "declined")
++        self.assertEqual(event["decline_reason"], "insufficient_funds")
++
++    def test_timeout_emits(self):
++        event, snap = self.run_capture(FakeGateway(error=GatewayTimeout()))
++        self.assert_outcome(event, snap, "timeout")
++
++    def test_unexpected_error_logs_class_not_message(self):
++        leaky = RuntimeError("bad card 4111111111111111 cvv 123")
++        event, snap = self.run_capture(FakeGateway(error=leaky))
++        self.assert_outcome(event, snap, "error")
++        self.assertEqual(event["error_class"], "RuntimeError")
++
++
+ if __name__ == "__main__":
+     unittest.main()

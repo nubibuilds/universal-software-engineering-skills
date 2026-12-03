@@ -1,9 +1,9 @@
 ---
 name: application-decommissioning
-description: Retires an application or service safely. Finds every remaining consumer, checks data-retention and legal-hold obligations, archives or migrates data before anything is deleted, revokes access and credentials, and tears down in reversible stages, from read-only to off to deleted, with human approval at each irreversible step. Use when shutting down, sunsetting, decommissioning or deleting a service, app, database or environment. Not for replacing a system piece by piece while it keeps running, or for deploying a new version (deployment-engineering).
+description: Retires an application or service safely. Finds every remaining consumer, checks data-retention and legal-hold obligations, archives or migrates data before anything is deleted, revokes access and credentials, and tears down in reversible stages, from read-only to off to deleted, with human approval at each irreversible step. Use when shutting down, sunsetting, decommissioning or deleting a service, app, database or environment. Not for replacing a system piece by piece while it keeps running, or for deploying a new version (deployment-engineering). Only for software engineering work.
 license: Apache-2.0
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   category: reliability-operations
   scope: technology-agnostic
 ---

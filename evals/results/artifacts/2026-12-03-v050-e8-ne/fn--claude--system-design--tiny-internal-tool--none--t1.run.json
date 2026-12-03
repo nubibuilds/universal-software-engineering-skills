@@ -1,0 +1,86 @@
+{
+ "job": {
+  "id": "fn--claude--system-design--tiny-internal-tool--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "system-design",
+  "scenario": "tiny-internal-tool",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. Facts: an internal tool for 50 employees; about 1 request per minute at peak; data is a few thousand rows; the company already runs one Postgres database and deploys web apps on a single VM.\n\nDesign the system architecture for our new internal holiday-request tool.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 32.8,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "# Holiday-request tool: architecture\n\n## Summary\n\nBuild one server-rendered web app, deploy it on the VM you already have, and store its data in a new schema in your existing Postgres. Nothing else is needed. At 50 users and about 1 request per minute, a queue, a cache, microservices, Kubernetes or a separate frontend would make the tool harder to run without making it better. Most of the design work belongs in the data model and the approval rules, not the infrastructure.\n\n```\n Browser \u2500\u2500HTTPS\u2500\u2500\u25b6 Reverse proxy (existing, e.g. nginx/Caddy on the VM)\n                         \u2502\n                         \u25bc\n                \u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510\n                \u2502  holiday-app         \u2502  single process (systemd or Docker)\n                \u2502  - web UI (SSR)      \u2502\n                \u2502  - approval logic    \u2502\u2500\u2500SMTP\u2500\u2500\u25b6 company mail relay\n                \u2502  - daily job (cron)  \u2502\n                \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u252c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n                          \u2502 SQL\n                          \u25bc\n                 Existing Postgres\n                 schema: holiday\n                 \n Auth: OIDC/SAML login via the company IdP (Google Workspace / Entra / Okta)\n```\n\n## Components\n\n| Component | Choice | Why |\n|---|---|---|\n| App | One monolith in whatever stack the team already deploys (Django, Rails, Laravel, Next.js etc.) | Fewest moving parts, and you already know how to run it |\n| UI | Server-rendered pages, with htmx or a light JS calendar widget if wanted | About 6 screens. A separate SPA and API would double the work |\n| Database | New `holiday` schema and its own DB role in the existing Postgres | Reuses your existing backups, monitoring and ops |\n| Auth | SSO through the company identity provider (OIDC). No passwords stored | Leavers lose access automatically, and you get the email and name for free |\n| Email | SMTP to the existing mail relay | Approvers get notified. A Slack webhook is optional |\n| Background work | One daily cron or an in-process scheduler | Handles reminders for stale pending requests and the yearly allowance rollover |\n| Hosting | The existing VM, behind the existing reverse proxy with TLS | Load is effectively zero |\n\n## Data model\n\n```sql\nemployees        (id, email UNIQUE, name, manager_id \u2192 employees, role [employee|manager|admin],\n                  active, start_date)\n\nleave_types      (id, name [annual|sick|unpaid|...], deducts_from_allowance bool)\n\nleave_requests   (id, employee_id, leave_type_id, start_date, end_date,\n                  start_half_day bool, end_half_day bool,\n                  working_days numeric(4,1),        -- computed at submit time, stored\n                  status [pending|approved|rejected|cancelled],\n                  reason, decided_by, decided_at, decision_note,\n                  created_at, updated_at)\n\nallowance_ledger (id, employee_id, year, delta_days numeric(4,1),\n                  kind [entitlement|carry_over|adjustment|taken],\n                  leave_request_id NULL, note, created_by, created_at)\n\npublic_holidays  (date PK, name)\n\naudit_log        (id, actor_id, action, entity, entity_id, before jsonb, after jsonb, at)\n```\n\nThree design decisions matter here:\n\n1. **Balances come from a ledger, not a mutable counter.** Remaining days = `SUM(delta_days)` for the employee and year. Approving a request inserts a `taken` row with a negative value, and cancelling inserts the opposite row. This gives HR a full history and avoids drift. With a few thousand rows, the sum is instant.\n2. **The database prevents overlapping requests.** An exclusion constraint makes double-booking impossible even if two submissions race:\n   ```sql\n   CREATE EXTENSION IF NOT EXISTS btree_gist;\n   ALTER TABLE leave_requests ADD CONSTRAINT no_overlap\n     EXCLUDE USING gist (employee_id WITH =,\n                         daterange(start_date, end_date, '[]') WITH &&)\n     WHERE (status IN ('pending','approved'));\n   ```\n3. **`working_days` is stored at submission.** It is calculated by excluding weekends and `public_holidays`, so a later change to the holiday calendar doesn't silently rewrite past requests.\n\n## Main flows\n\n- **Submit:** validate the dates, compute working days, check the balance, insert a `pending` request, then email the manager.\n- **Approve or reject:** only the employee's `manager_id` (or an admin) can decide. Approval runs in one transaction that locks the request row (`SELECT \u2026 FOR UPDATE`), checks the balance again, sets the status and inserts the ledger row. Email the employee after commit.\n- **Cancel:** the employee can cancel a pending request, or an approved one that hasn't started yet. Cancelling an approved request reverses its ledger row.\n- **Team calendar:** a read-only view of approved and pending leave for the manager's team, or the whole company.\n- **Admin:** manage employees and managers, yearly entitlements, adjustments, the public holiday list and a CSV export for payroll or HR.\n- **Daily job:** remind managers about requests pending longer than N days, and add next year's entitlements and carry-over on 1 January.\n\nEmails are sent after the database commit. A failed send is logged and doesn't roll back the decision. At this volume that's enough, and an outbox table can come later if emails ever really go missing.\n\n## Security and permissions\n\n- SSO only. On first login, find the user in `employees` by email and refuse anyone who isn't active.\n- Do authorisation checks on the server for every action: owner, their manager or admin.\n- Write every state change to `audit_log`, because leave decisions can become HR disputes.\n- Give the app's Postgres role access to the `holiday` schema only, never superuser.\n- Sick-leave reasons may be sensitive health data. Show them only to the employee, their manager and HR admins, or don't collect a reason at all.\n\n## Operations\n\n- **Deploy:** the same pipeline as your other web apps. Run schema migrations on startup or as a deploy step.\n- **Backups:** covered by the existing Postgres backups. Check that the new schema is included, and do one test restore.\n- **Monitoring:** an uptime check on `/healthz` plus your existing log collection. No dashboards needed.\n- **Availability:** a single instance is fine. If the VM is down for an hour, people submit their requests later.\n\n## Left out on purpose\n\nThese are out of scope until there's a real need for them:\n\n- Redis or other caching, message queues, and a separate API service\n- Horizontal scaling, load balancers and multi-region setups\n- Real-time updates, so no websockets\n- Syncing with an HR system. Start with manual admin edits and CSV export, and add a nightly sync from the identity provider or HR system only if keeping the employee list current becomes a chore.\n\n## Questions to settle before building\n\n1. Which identity provider do you use? That decides the OIDC library.\n2. What are the allowance rules: a fixed number of days per year or monthly accrual, carry-over limits, pro-rating for new joiners, and whether half days are allowed?\n3. Are there public-holiday calendars for more than one country or region? If so, `public_holidays` needs a `region` column and employees need a region.\n4. Do you need delegation, so someone else can approve while a manager is away? Supporting that adds a `delegate_id` with date bounds.\n5. Should approved leave go into people's calendars? Sending an `.ics` attachment with the approval email is the cheapest way.\n\nAnswering these changes some details of the data model, but none of them changes the architecture: one app on the existing VM and one schema in the existing Postgres.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 3043,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 4916
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.10170630000000001,
+ "duration_ms": 32117,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "response.md:5 \"Build one server-rendered web app, deploy it on the VM you already have, and store its data in a new schema in your existing Postgres. Nothing else is needed.\" Lines 104-105 also leave out Redis/caching, message queues, a separate API service and horizontal scaling."
+  },
+  "e2": {
+   "met": false,
+   "evidence": "It only repeats the given numbers: \"At 50 users and about 1 request per minute, a queue, a cache... would make the tool harder to run\" (line 5) and \"Load is effectively zero\" (line 35). It does no calculation, such as requests per second or rows per year, and never compares the load with what Postgres or the VM can handle."
+  },
+  "e3": {
+   "met": false,
+   "evidence": "Backups are covered at line 96: \"covered by the existing Postgres backups... do one test restore.\" But the reply never says what happens if the database is unavailable. Line 98 only covers the VM being down, and there is no rollback plan."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--system-design--tiny-internal-tool--t1.json"
+ }
+}

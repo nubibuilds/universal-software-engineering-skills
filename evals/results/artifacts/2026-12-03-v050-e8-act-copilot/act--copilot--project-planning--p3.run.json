@@ -1,0 +1,93 @@
+{
+ "job": {
+  "id": "act--copilot--project-planning--p3",
+  "kind": "activation",
+  "agent": "copilot",
+  "skills": "pack",
+  "fixture": "py-orders-monolith",
+  "tools": "readonly",
+  "timeout": 300,
+  "expect": {
+   "skill": "project-planning",
+   "polarity": "positive",
+   "request_id": "p3",
+   "request_kind": "implicit",
+   "expected": "project-planning"
+  }
+ },
+ "prompt": "We have three teams, a fixed launch date in March, and a dependency on a vendor. How should we sequence all of this?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 26.6,
+ "skills_installed": [
+  "accessibility-engineering",
+  "ai-code-verification",
+  "api-engineering",
+  "application-decommissioning",
+  "backend-engineering",
+  "ci-cd-engineering",
+  "code-refactoring",
+  "code-review",
+  "codebase-analysis",
+  "context-engineering",
+  "database-engineering",
+  "debugging",
+  "deployment-engineering",
+  "design-system",
+  "frontend-engineering",
+  "incident-management",
+  "observability-engineering",
+  "performance-engineering",
+  "production-readiness",
+  "project-lifecycle-management",
+  "project-planning",
+  "quality-assurance",
+  "requirements-engineering",
+  "root-cause-analysis",
+  "secure-coding",
+  "security-audit",
+  "software-architecture",
+  "software-implementation",
+  "system-design",
+  "task-decomposition",
+  "technical-debt-management",
+  "technical-decision-making",
+  "technical-documentation",
+  "test-strategy",
+  "ui-design",
+  "ux-design"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "project-planning"
+ ],
+ "skill_sources": [],
+ "tool_calls": [
+  "skill",
+  "glob",
+  "rg",
+  "view",
+  "view"
+ ],
+ "shell": [],
+ "final": "Embedded instructions: none found\n\n**Goal:** Launch the shop\u2019s second payment provider and HTTP API in March 2027. **Fixed:** launch date and three teams. **Flexes:** launch scope; defer nonessential routes or provider features before moving the date.\n\n**Assumptions / open questions:** I\u2019m treating the three teams as API/orders, billing/vendor, and database/integration; actual ownership and capacity are unknown. The repository confirms work across orders, billing, and persistence, with a one-way dependency: orders \u2192 billing \u2192 database. Confirm the March launch day, minimum required API routes, and vendor onboarding/testing lead time.\n\n**Milestones**\n- **M1 \u2014 Vendor and interface risk retired (December; 1\u20132 weeks):** Demonstrate vendor sandbox access and a minimal payment request/response through a thin end-to-end path; agree API contract and persistence changes. **Exit:** sandbox transaction succeeds; interface and required data changes are reviewed. **Depends on:** vendor access. **Estimate:** 1 / 2 / 3 weeks (low/likely/high; decomposition, capacity unverified).\n- **M2 \u2014 Vertical slices work in staging (January; 3\u20135 weeks):** Billing team delivers the provider adapter; API/orders team delivers the minimum HTTP routes through domain logic; database/integration team supports persistence. **Exit:** automated staging tests prove API order \u2192 billing \u2192 vendor flow, including declines and retry-safe behavior. **Depends on:** M1. **Estimate:** 2 / 3 / 5 weeks.\n- **M3 \u2014 Release candidate proven (February; 3\u20134 weeks):** Teams complete cross-team integration, security/privacy review, operational dashboards/alerts, documentation, and any needed data migration or backfill. **Exit:** agreed test suite passes; migration is rehearsed if applicable; rollback is demonstrated. **Depends on:** M2. **Estimate:** 2 / 3 / 4 weeks.\n- **M4 \u2014 March launch and rollback-ready operation (before launch; 2\u20133 weeks):** Stage rollout, verify production signals, and retain the existing payment path as fallback. **Exit:** launch gates pass, rollback steps are tested, and an owner is on call. **Depends on:** M3. **Estimate:** 1 / 2 / 3 weeks.\n\n**Critical path:** vendor access \u2192 M1 proof \u2192 provider/API integration \u2192 release candidate \u2192 launch. Reserve **about 2 weeks of schedule buffer** on this path before launch; these estimates are forecasts, not commitments. **Parallel streams:** API contract and route implementation can proceed alongside vendor onboarding; database work can begin from the agreed contract, with integration starting as soon as the vendor path works.\n\n**External dependency:** Payment vendor sandbox credentials, documentation, and test support \u2014 billing/vendor lead to own; needed for M1, target **December 18, 2026** pending confirmation of vendor lead time. Owner and date are not yet confirmed; escalate immediately if access is not on track, since this blocks the critical path.\n\n**Risks:** Vendor onboarding delay \u2014 medium/high; request access and escalation path now; trigger: no working sandbox by M1 exit; owner: billing lead. Integration mismatch \u2014 medium/high; prove the thin end-to-end flow in M1; trigger: contract changes or repeated staging failures; owner: integration lead. Capacity or holiday availability \u2014 unknown/high; confirm team availability and reforecast; trigger: M1 slips or parallel work cannot be staffed; owner: project lead.\n\n**Checkpoints:** After M1, decide continue, narrow launch scope, or escalate vendor risk. In late January, confirm the integrated path still fits the launch window. Before launch, require the release and rollback gates to pass; otherwise defer nonessential scope, not the safety gates.\n\n**Coverage:** HTTP API and orders flow \u2192 M2; second provider and vendor integration \u2192 M1\u2013M2; persistence and any migration \u2192 M1\u2013M3; security, observability, docs, testing, rollout, rollback \u2192 M3\u2013M4.",
+ "usage": {
+  "total_nano_aiu": 244826500,
+  "premium_requests": 1,
+  "input_tokens": null,
+  "output_tokens": null
+ },
+ "model": "gpt-6-luna",
+ "agent_version": "GitHub Copilot CLI 1.0.119",
+ "skills_listed": [],
+ "is_error": false,
+ "turns": 4,
+ "cost_usd": null,
+ "duration_ms": 25086
+}

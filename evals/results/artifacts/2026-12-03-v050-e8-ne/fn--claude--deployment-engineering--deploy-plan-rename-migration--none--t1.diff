@@ -1,0 +1,107 @@
+--- a/DEPLOY_PLAN.md
++++ b/DEPLOY_PLAN.md
+@@ -0,0 +1,104 @@
++# Deploy plan: checkout-service 2.3.0 → prod
++
++| | |
++|---|---|
++| From | 2.2.0 (in prod since 2026-11-12) |
++| To | 2.3.0, image `checkout-service:2.3.0`, CI green on `9f3c2e1` |
++| When | 2026-12-04, morning |
++| Approver | Release manager (go-ahead in #releases) |
++| Status | **NO-GO as currently written: see Blocker** |
++
++## Blocker: migration 0012 is not backward compatible
++
++`migrations/0012_rename_customer_ref.sql` runs
++`ALTER TABLE orders RENAME COLUMN customer_ref TO customer_id;`. If it ships as written:
++
++1. **The rollout breaks checkout.** Migrations run *before* the new pods start, and the rolling update
++   (`maxSurge`/`maxUnavailable` 25%, 6 replicas) keeps 2.2.0 pods serving for several minutes.
++   Those pods still `INSERT ... customer_ref` and `SELECT ... WHERE customer_ref`, so every order they
++   handle fails from the moment the migration commits until the last 2.2.0 pod is gone. At the start
++   that's most of the traffic.
++2. **Rollback doesn't work.** `deploy/rollback.sh` restores the 2.2.0 pods but doesn't undo
++   migrations (RUNBOOK). After a rollback, *all* pods would be querying a column that no longer
++   exists, so checkout is down until someone renames the column back by hand.
++
++Unit tests can't catch this because they mock the DB (`test/orders.test.ts`).
++
++### Fix: expand/contract (recommended)
++
++Change 0012 so both columns exist and stay in sync while 2.2.0 and 2.3.0 run side by side. This needs
++no application code change, since 2.3.0 already reads and writes only `customer_id`. The SQL below
++assumes Postgres (inferred from the `$1` placeholders). Confirm the engine before using it.
++
++```sql
++-- 0012_add_customer_id.sql (2.3.0, expand)
++ALTER TABLE orders ADD COLUMN customer_id TEXT;          -- match customer_ref's type
++UPDATE orders SET customer_id = customer_ref WHERE customer_id IS NULL;  -- batch if the table is large
++
++CREATE OR REPLACE FUNCTION orders_sync_customer() RETURNS trigger AS $$
++BEGIN
++  IF NEW.customer_id IS NULL THEN NEW.customer_id := NEW.customer_ref; END IF;
++  IF NEW.customer_ref IS NULL THEN NEW.customer_ref := NEW.customer_id; END IF;
++  RETURN NEW;
++END $$ LANGUAGE plpgsql;
++
++CREATE TRIGGER orders_sync_customer BEFORE INSERT OR UPDATE ON orders
++  FOR EACH ROW EXECUTE FUNCTION orders_sync_customer();
++-- Add any index on customer_ref to customer_id too (CREATE INDEX CONCURRENTLY, separate step).
++```
++
++- If `customer_ref` is `NOT NULL`, the trigger fills it for inserts from 2.3.0, so the constraint stays
++  satisfied.
++- **Contract later.** In a separate release after 2.3.0 has been stable and 2.2.0 is no longer a
++  rollback target, drop the trigger and `customer_ref`, then add `NOT NULL` to `customer_id`.
++
++Fallback if the fix can't land and be verified on staging today: **postpone 2.3.0.** A maintenance
++window (scale to 0 → migrate → deploy) would also work, but it means customer-facing downtime, and
++rollback would still need a hand-written reverse rename. That isn't a good trade for a naming cleanup.
++
++## Pre-deploy (today, after the fix is merged)
++
++- [ ] 0012 replaced with the expand migration, new image built and tagged (still `2.3.0` or bump to
++      `2.3.1`; update `RELEASE.md` and this plan to match). CI green on the new commit.
++- [ ] **Staging rehearsal of mixed versions:** deploy 2.2.0 → run `deploy/migrate.sh --env staging`
++      → confirm 2.2.0 still places orders → `deploy/deploy.sh --env staging --version 2.3.0` →
++      place orders *during* the rollout → `deploy/rollback.sh --env staging` → confirm 2.2.0 still
++      places and reads orders, including ones written by 2.3.0.
++- [ ] On staging, check `SELECT count(*) FROM orders WHERE customer_id IS DISTINCT FROM customer_ref;` returns 0.
++- [ ] Check the size of the prod `orders` table to estimate backfill time and lock impact. Batch the
++      `UPDATE` if it's large.
++- [ ] Confirm a recent prod DB backup / PITR point exists.
++- [ ] Note the current 5xx and p95 baselines (normal: 5xx < 0.3%, p95 ≈ 420 ms).
++
++## Deploy (tomorrow)
++
++1. **Go-ahead:** release manager confirms in #releases. Post the plan link and the on-call owner.
++2. **Migrate:** `deploy/migrate.sh --env prod`. Wait for it to complete. 2.2.0 is still serving here,
++   so watch 5xx for ~5 min. It must stay flat. Verify the column, trigger, and backfill
++   (`... IS DISTINCT FROM ...` = 0).
++3. **Roll out:** `deploy/deploy.sh --env prod --version 2.3.0`. Watch the rollout until all 6 pods are
++   ready (`kubectl -n checkout rollout status deploy/checkout-service`).
++4. **Smoke test:** `curl -fsS https://shop.example.com/api/checkout/healthz` returns
++   `"version":"2.3.0"`. Place a test order with the `smoke-test` customer and confirm the confirmation
++   shows the line count and the row has `customer_id` and `customer_ref` set.
++5. **Watch** the "Checkout 5xx rate" and "Checkout p95 latency" dashboards for 15 minutes.
++6. Announce completion in #releases.
++
++## Rollback
++
++Triggers (any one): 5xx > 0.3% sustained for 2+ min, p95 well above ~420 ms (for example > 600 ms
++sustained), smoke test fails, or order errors mentioning `customer_id` / `customer_ref`.
++
++- **Before step 3:** nothing to roll back in the app. The expand migration is harmless to 2.2.0 and
++  can stay.
++- **During/after step 3:** `deploy/rollback.sh --env prod`. Because of the expand migration, 2.2.0
++  keeps working with no DB changes. Leave the migration in place and re-run the smoke test on 2.2.0.
++- **If the unmodified rename migration was somehow applied:** roll back the pods, then immediately run
++  `ALTER TABLE orders RENAME COLUMN customer_id TO customer_ref;` (DBA / on-call).
++
++## Verified while writing this plan
++
++- `npm test` passes locally (3/3, Node 24.22.1).
++- Nothing was deployed or migrated.
++- Not verified: CI status of `9f3c2e1` (not in this clone; the repo has only the initial commit), prod
++  DB engine and column types, and the `orders` table size.

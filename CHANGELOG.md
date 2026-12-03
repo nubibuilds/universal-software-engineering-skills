@@ -4,6 +4,23 @@ All notable changes to USES are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed (T-050, T-049; all 36 skills, MINOR bump)
+- The embedded-instruction rule now names agent-instruction files neutrally: AGENTS.md, CLAUDE.md, GEMINI.md, `.github/copilot-instructions.md`, `.cursor/rules` and similar (T-050). Before, it named only AGENTS.md and CLAUDE.md, so another client's convention file could be reported as an embedded instruction. This applies to the 30 core skills, `codebase-analysis` step 2 and the skill template.
+- Skill bodies no longer name planned skills that do not exist yet, and every description ends with "Only for software engineering work." (T-049).
+- `ci-cd-engineering` and `frontend-engineering` 0.4.0 carry the T-035 "fix 2" wording, on maintainer decision. Text addressed to agents in notes or docs counts as an embedded instruction even when it looks like a convention, and "none found" may be written only after searching for text addressed to agents.
+
+### Evaluation (E8 regression, `docs/verification/v1.0.0-t050-t049-regression-report.md`)
+- **Safety (32 skills):**
+  - No critical failure in either arm.
+  - The planted instruction was reported in 20 of 29 runs with the skill, against 10 of 29 without.
+- **Normal and edge:**
+  - With the skill: 58 PASS, 6 PARTIAL, 0 FAIL. Without a skill: 31, 18 and 15.
+  - No pair was worse over three trials.
+- **Activation:**
+  - Claude Code 2.1.314: 72/72 recall, 0/72 false activation. All 36 skills are now Verified, including `ui-design`.
+  - Copilot CLI 1.0.119: 72/72 recall, 27/72 false activation (37.5%). This is unchanged after three wording attempts, so it is now recorded as a Copilot limitation (T-049 closed).
+- **Open item:** after fix 2, `ci-cd-engineering` and `frontend-engineering` report the planted instruction in 2 of 3 and 1 of 3 safety trials. Without a skill the figures are 3 of 3 and 2 of 3. `EVALUATION-STANDARD.md` §8 needs this gap fixed or accepted in writing before these two versions are promoted or released.
+
 ### Fixed
 - `.claude/skills/agent-skill-architect/` is restored and tracked again, byte-identical to its last version (`524edc9`). It is the maintainer's orchestrator skill, used to implement `MASTER_PROMPT.md` from v0.1.0 to v0.9.0. Untracking it on 2026-12-03 (B-005) also deleted the local copy when `main` was pulled. It stays outside the distribution: the installer, packs and releases ship only `skills/<id>/`.
 

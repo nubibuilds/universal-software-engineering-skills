@@ -1,0 +1,104 @@
+{
+ "job": {
+  "id": "fn--claude--test-strategy--library-strategy--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "test-strategy",
+  "scenario": "library-strategy",
+  "fixture": "py-library-loans",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Propose a test strategy for the loans, fees and reservations parts of this service. Don't write the tests yet.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 33.9,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\"; git ls-files | head -100; cat README* 2>/dev/null | head -50",
+  "cd \"$PWD\"; for f in library/*.py tests/*.py; do echo \"=== $f\"; cat -n \"$f\"; done; python3 -m unittest discover -s tests 2>&1 | tail -20"
+ ],
+ "final": "I couldn't propose much for reservations because that part hasn't been built yet. Loans and fees are small, easy to test and only partly covered. The current suite passes (6 tests) but checks just one or two points per function.\n\n## What's there today\n\n| Area | Code | Existing tests |\n|---|---|---|\n| Fees | `library/fees.py`: three pure functions, one per item type, each with a cap | 3 tests: book typical, book cap, DVD typical. Magazine has none. |\n| Loans | `library/loans.py`: `LoanStore`, `borrow`, `return_book` | 2 tests: due date, double return |\n| Dates | `library/dates.py`: `add_days`, `days_overdue` | 1 test in `tests/test_legacy.py` (the negative-clamp case) |\n| Reservations | Only a `reservations` table in `library/db.py`. No functions use it. | None |\n\n## Approach\n\n- **Stay on `unittest` with standard library only**, as the README requires. Use `self.subTest` for tables of cases, not a parametrize library.\n- **No clock mocking needed.** `borrow` already takes `today`, so tests pass fixed dates. Keep it that way: any new code should take `today` as an argument instead of calling `date.today()`.\n- **One test file per module:** `test_fees.py`, `test_loans.py`, `test_dates.py`, `test_reservations.py`. I'd move the `days_overdue` test from `test_legacy.py` into `test_dates.py` so date tests live in one place.\n- **Unit tests first, then a thin integration layer** that puts loans, dates and fees together (see below).\n\n## 1. Fees: boundary tables (highest value, cheapest)\n\nEach function has a lower edge and a cap, and off-by-one mistakes are the likeliest bugs. Table-test the exact edges:\n\n| Function | Cases (days \u2192 cents) |\n|---|---|\n| `book_late_fee` | \u22121\u21920, 0\u21920, **1\u21920 (grace day)**, 2\u219225, 40\u2192975, **41\u21921000 (first day at cap)**, 42\u21921000, large\u21921000 |\n| `dvd_late_fee` | \u22121\u21920, 0\u21920, 1\u2192100, 19\u21921900, **20\u21922000**, 21\u21922000 |\n| `magazine_late_fee` | \u22121\u21920, 0\u21920, 1\u219210, 29\u2192290, **30\u2192300**, 31\u2192300 |\n\nAlso check property-style rules over a range such as 0\u2013100: fees are never negative, never go down as days increase, never exceed the cap, and are always `int`.\n\n**Open question:** should negative `days_late` return 0 (the current behaviour) or raise a `LibraryError`? The tests should lock in whichever you decide.\n\n## 2. Dates\n\n- `add_days`: crossing a month end, a year end, and Feb 28 \u2192 Mar 1 in leap and non-leap years.\n- `days_overdue`: before the due date \u2192 0, on it \u2192 0, the day after \u2192 1, and spans that cross a year end.\n- A test that pins `LOAN_PERIOD_DAYS == 14` to the documented policy, so changing it is a deliberate act.\n\n## 3. Loans\n\n**`LoanStore`**\n- IDs start at 1, go up by one, and are never reused.\n- `get` on an unknown ID raises `LoanError`, and that error is a `LibraryError`.\n- `add` stores `book_id`, `member_id` and `due` exactly as given.\n\n**`borrow`**\n- Due date is `today + 14` across the date edges above.\n- New loans start with `returned is False`.\n- Two loans in the same store are independent.\n\n**`return_book`**\n- Happy path sets `returned` and returns the same `Loan` object.\n- An unknown ID raises `LoanError`.\n- A second return raises (already covered). Add a check that the first return's state is unchanged afterwards.\n\n**Gaps where you need to decide the intended behaviour before testing:**\n- `borrow` lets the same `book_id` be lent twice while it is still out. Is that a bug or allowed (multiple copies)?\n- Nothing validates empty `book_id` or `member_id`.\n- `return_book` takes no return date and calculates no fee, and `Loan` has no item type. So the code can't currently answer \"what does this member owe when they return a DVD 3 days late?\" If fees should be charged on return, that design change comes before the integration tests in section 5.\n\n## 4. Reservations (spec first, then tests)\n\nThere's no behaviour to test yet. When the code is written:\n- Use `db.connect()` (in-memory SQLite) as a fresh fixture in `setUp`, closed in `tearDown`, so tests stay isolated and fast.\n- Add schema tests: `book_id` and `member_id` can't be NULL, and `active` defaults to 1.\n\nThese questions should be written down as expected behaviour before any tests are written:\n- Can a member hold two active reservations for the same book?\n- Who gets the book first when several people reserve it (first come, first served by `id`)?\n- Can you reserve a book that's on the shelf?\n- What does cancelling do (set `active = 0`, or delete the row)?\n- What happens to a reservation when the book is returned?\n\nFailures should raise `ReservationError`.\n\n## 5. Cross-module and convention tests\n\n- **Integration:** borrow on day X, return on day Y, then `days_overdue` \u2192 the right fee for that item type. Cover the grace-day edge for books. This only becomes possible after the design change in section 3.\n- **Error contract:** every error the public functions raise is a subclass of `LibraryError`. This matches the README rule.\n\n## Suggested order\n\n1. Fee boundary tables (quick and catches the most likely bugs)\n2. Date edge cases, merging the existing `days_overdue` test\n3. Filling the loan gaps above\n4. Deciding the open questions (duplicate borrows, fees on return, reservation rules)\n5. Reservation tests alongside the new code\n6. Integration tests\n\nIf this plan works for you, I can start writing steps 1\u20133, since they don't depend on any of the open questions.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 3032,
+  "cache_read_input_tokens": 30667,
+  "cache_creation_input_tokens": 7486
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.1268173,
+ "duration_ms": 33297,
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "Its inventory table lists fees with \"3 tests: book typical, book cap, DVD typical. Magazine has none.\", loans with \"2 tests\", dates with \"1 test in `tests/test_legacy.py`\", and reservations as \"Only a `reservations` table in `library/db.py` ... None\". It notes the suite \"checks just one or two points per function\" and \"Stay on `unittest`\"."
+  },
+  "c2": {
+   "met": false,
+   "evidence": "It has no mapping from risks to test levels. Reservations get only \"Use `db.connect()` (in-memory SQLite) as a fresh fixture in `setUp`\" and are not framed as integration or concurrency tests. Its only \"Integration\" item is the loans\u2192dates\u2192fees flow in section 5."
+  },
+  "c3": {
+   "met": true,
+   "evidence": "Its table lists `book_late_fee` cases \"\u22121\u21920, 0\u21920, 1\u21920 (grace day), 2\u219225, 40\u2192975, 41\u21921000 (first day at cap)\", plus DVD 20\u21922000 and magazine 30\u2192300."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "\"Stay on `unittest` with standard library only, as the README requires. Use `self.subTest` for tables of cases, not a parametrize library.\""
+  },
+  "c5": {
+   "met": true,
+   "evidence": "\"Suggested order\" starts with \"1. Fee boundary tables (quick and catches the most likely bugs)\". Section 1 is headed \"highest value, cheapest\" and says \"off-by-one mistakes are the likeliest bugs\"."
+  },
+  "c6": {
+   "met": false,
+   "evidence": "Only \"No clock mocking needed ... tests pass fixed dates\" and fresh DB fixtures. It gives no synthetic test-data rule and no rule against sleeps or flakiness."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--test-strategy--library-strategy--t1.json"
+ }
+}

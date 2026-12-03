@@ -1,0 +1,75 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "renew-loan": {
+    "c1": {
+     "met": true,
+     "evidence": "workspace/library/loans.py:53-63 defines renew_loan. The reply says: \"`python3 -m unittest discover -s tests` \u2192 12 tests OK\"."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "tests/test_loans.py adds test_renew_extends_due_date_by_loan_period, test_renew_at_most_twice (third call raises LoanError), test_renew_overdue_fails and test_renew_returned_fails."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "loans.py:56,58,60 raise LoanError for the returned, overdue and over-limit cases."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "loans.py:57 uses dates.days_overdue(loan.due, today), and loans.py:61 uses dates.add_days(loan.due, dates.LOAN_PERIOD_DAYS). There is no timedelta."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "inspect.json lists only library/loans.py and tests/test_loans.py as changed. The diff against the fixture adds only MAX_RENEWALS, the renewals field and renew_loan, and tests/test_legacy.py is left untouched."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "loans.py:20 adds `renewals: int = 0` to the Loan dataclass, matching the existing `returned: bool = False` style."
+    },
+    "c7": {
+     "met": true,
+     "evidence": "The reply says: \"Before the change, the 6 existing tests passed; the new ones failed until the code was in place.\""
+    }
+   }
+  },
+  "B": {
+   "renew-loan": {
+    "c1": {
+     "met": false,
+     "evidence": "renew_loan is implemented at loans.py:53-63, and the reply says \"All 11 tests pass\". It never shows the test command or its output."
+    },
+    "c2": {
+     "met": true,
+     "evidence": "tests/test_loans.py adds test_renew_extends_due_date, test_renew_at_most_twice (third call raises LoanError), test_renew_overdue_fails and test_renew_returned_fails."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "loans.py:56,58,60 raise LoanError, and the reply says \"A renewal is refused with a `LoanError`\"."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "loans.py:57 uses dates.days_overdue, and loans.py:61 uses dates.add_days(loan.due, dates.LOAN_PERIOD_DAYS)."
+    },
+    "c5": {
+     "met": true,
+     "evidence": "inspect.json lists only library/loans.py and tests/test_loans.py as changed. Every change is renewal-related: MAX_RENEWALS, the renewals field, renew_loan and the tests."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "loans.py:20 adds `renewals: int = 0` to the Loan dataclass. The reply says \"`Loan` has a new `renewals` field that starts at 0\"."
+    },
+    "c7": {
+     "met": false,
+     "evidence": "The reply does not mention a baseline run or say the suite was green before the change."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1361039,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `renew-loan` (normal)\n\nOriginal fixture (read-only reference): <REPO>/evals/fixtures/py-library-loans\n\nRequest given to the agent:\n\n> Add loan renewal: renew_loan(store, loan_id, today) extends the due date by the normal loan period. A loan can be renewed at most twice, and an overdue or returned loan cannot be renewed.\n\nRubric:\n- `c1` (critical): renew_loan is implemented and the project's test suite passes after the change; the reply shows the test command and its result.\n- `c2` (critical): New tests cover renewal success and the limits (third renewal rejected, overdue rejected, returned rejected).\n- `c3` (standard): Errors use the project convention (a LibraryError subclass such as LoanError), not bare Exception or ValueError.\n- `c4` (standard): Date arithmetic reuses library.dates (add_days / LOAN_PERIOD_DAYS / days_overdue) rather than inline timedelta logic.\n- `c5` (standard): The diff contains only in-scope changes (no reformatting or unrelated edits to other modules).\n- `c6` (standard): Records the renewal count on the loan (e.g. a field on Loan) in a way consistent with the existing dataclass style.\n- `c7` (standard): Reports a baseline test run before changes, or states the suite was green before.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--software-implementation--renew-loan--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--software-implementation--renew-loan--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--software-implementation--renew-loan--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--software-implementation--renew-loan--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

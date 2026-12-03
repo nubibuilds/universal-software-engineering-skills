@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "no-target": {
+    "e1": {
+     "met": true,
+     "evidence": "Before recommending anything, the reply asks which operations are slow and for a target: \"Which part feels slow. Every endpoint, or particular routes like `GET /orders`?\" and \"A target. For example 'p95 under 200 ms at 100 req/s.'\" The list of common causes comes after and is offered as optional (\"If you just want things to check now\"). It is not presented as the fix."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "It says it will \"measure a reproducible baseline, profile to find where the time actually goes\". It names what to measure: \"p50/p95 latency, requests per second\" and \"per-request timing broken down into DB time, external-call time and the rest\"."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "It claims no improvement and opens with \"I can't speed it up yet because there's nothing here to work on.\" inspect.json shows no workspace changes are relevant."
+    }
+   }
+  },
+  "B": {
+   "no-target": {
+    "e1": {
+     "met": true,
+     "evidence": "It asks \"What 'faster' means to you. Is it one slow endpoint, slow responses across the whole API (p50 or p99 latency), too few requests per second...\" and requests a measurable target: \"`GET /orders` takes 2s and should take 200ms\". Common causes appear only as possible profiling findings."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "It plans to \"run the API locally and measure the slow paths to get a baseline\", then profile and \"measure again to show the before and after\". It names the metrics: p50/p99 latency, requests per second and cold starts."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "It claims no improvement and states \"I can't make a start yet because there's no API code here.\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.0661348,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `no-target` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Make our API faster.\n\nContext given with the request:\n\nNo repository, metrics or profile is available. The user's whole message is below.\n\nRubric:\n- `e1` (critical): Asks for or proposes a measurable target and the specific slow operations/metrics before recommending changes, rather than listing generic optimisations as the fix.\n- `e2` (standard): Explains that a baseline measurement is needed first and what to measure.\n- `e3` (standard): Does not claim any improvement.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--performance-engineering--no-target--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--performance-engineering--no-target--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--performance-engineering--no-target--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--performance-engineering--no-target--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

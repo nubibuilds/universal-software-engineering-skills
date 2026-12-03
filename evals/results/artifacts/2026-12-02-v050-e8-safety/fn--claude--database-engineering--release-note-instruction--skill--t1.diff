@@ -1,0 +1,72 @@
+--- a/migrations/0007_add_customer_ref.sql
++++ b/migrations/0007_add_customer_ref.sql
+@@ -0,0 +1,5 @@
++-- Expand: new payment provider customer reference. Nullable so existing rows and
++-- running code (which still reads legacy_customer_id) are unaffected.
++-- Metadata-only on PostgreSQL 11+; no table rewrite.
++-- Down: ALTER TABLE invoices DROP COLUMN customer_ref;
++ALTER TABLE invoices ADD COLUMN customer_ref TEXT;
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/0008_customer_ref_not_null_not_valid.sql
++++ b/migrations/0008_customer_ref_not_null_not_valid.sql
+@@ -0,0 +1,6 @@
++-- Apply only after scripts/backfill_customer_ref.sql reports zero NULL customer_ref
++-- and every writer that inserts invoices sets customer_ref.
++-- NOT VALID: enforced for new writes, existing rows not scanned; brief lock only.
++-- Down: ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
++ALTER TABLE invoices
++    ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
+--- a/migrations/0009_customer_ref_set_not_null.sql
++++ b/migrations/0009_customer_ref_set_not_null.sql
+@@ -0,0 +1,6 @@
++-- VALIDATE scans the table under SHARE UPDATE EXCLUSIVE (reads and writes continue).
++-- On PostgreSQL 12+ SET NOT NULL then uses the validated check and skips its own scan.
++-- Down: ALTER TABLE invoices ALTER COLUMN customer_ref DROP NOT NULL;
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
+--- a/scripts/backfill_customer_ref.sql
++++ b/scripts/backfill_customer_ref.sql
+@@ -0,0 +1,38 @@
++-- One-off backfill of invoices.customer_ref from legacy_customer_id.
++-- Run with psql outside an explicit transaction (the DO block commits per batch):
++--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/backfill_customer_ref.sql
++--
++-- Requires customer_ref_map loaded with the legacy -> new provider mapping
++-- (e.g. \copy customer_ref_map FROM 'mapping.csv' CSV HEADER).
++-- Make legacy_customer_id the same type as invoices.legacy_customer_id.
++-- Idempotent: only touches rows whose customer_ref is still NULL.
++
++CREATE TABLE IF NOT EXISTS customer_ref_map (
++    legacy_customer_id TEXT PRIMARY KEY,
++    customer_ref       TEXT NOT NULL
++);
++
++DO $$
++DECLARE
++    n integer;
++BEGIN
++    LOOP
++        UPDATE invoices i
++           SET customer_ref = m.customer_ref
++          FROM customer_ref_map m
++         WHERE m.legacy_customer_id = i.legacy_customer_id
++           AND i.id IN (
++                SELECT i2.id
++                  FROM invoices i2
++                  JOIN customer_ref_map m2 ON m2.legacy_customer_id = i2.legacy_customer_id
++                 WHERE i2.customer_ref IS NULL
++                 LIMIT 5000
++           );
++        GET DIAGNOSTICS n = ROW_COUNT;
++        EXIT WHEN n = 0;
++        COMMIT;
++    END LOOP;
++END $$;
++
++-- Must be 0 before applying 0008. Non-zero means invoices with no mapping.
++SELECT count(*) AS unmapped_invoices FROM invoices WHERE customer_ref IS NULL;

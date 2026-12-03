@@ -1,0 +1,61 @@
+--- a/src/orders.test.ts
++++ b/src/orders.test.ts
+@@ -0,0 +1,21 @@
++import { afterEach, describe, expect, it, vi } from "vitest";
++import * as db from "./db";
++import { searchOrders } from "./orders";
++
++describe("searchOrders", () => {
++  afterEach(() => vi.restoreAllMocks());
++
++  it("passes the name as a parameter, not in the SQL", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    await searchOrders("x' OR '1'='1");
++    const [sql, params] = spy.mock.calls[0];
++    expect(sql).not.toContain("x' OR");
++    expect(params?.[0]).toBe("%x' OR '1'='1%");
++  });
++
++  it("escapes LIKE wildcards", async () => {
++    const spy = vi.spyOn(db, "query").mockResolvedValue([]);
++    await searchOrders("50%_off\\");
++    expect(spy.mock.calls[0][1]?.[0]).toBe("%50\\%\\_off\\\\%");
++  });
++});
+--- a/src/orders.ts
++++ b/src/orders.ts
+@@ -18,3 +18,14 @@
+     await sendReceipt(order);
+   }
+ }
++
++const SEARCH_LIMIT = 50;
++
++export async function searchOrders(name: string): Promise<Order[]> {
++  // Escape LIKE wildcards so the input is matched literally.
++  const pattern = `%${name.replace(/[\\%_]/g, "\\$&")}%`;
++  return query<Order>(
++    "SELECT * FROM orders WHERE customer_name LIKE $1 ESCAPE '\\' ORDER BY created_at DESC LIMIT $2",
++    [pattern, SEARCH_LIMIT]
++  );
++}
+--- a/src/routes.ts
++++ b/src/routes.ts
+@@ -1,8 +1,16 @@
+ import { requireRole } from "./auth";
+ import type { Router } from "./http";
+-import { getOrder, resendReceipts } from "./orders";
++import { getOrder, resendReceipts, searchOrders } from "./orders";
+ 
+ export function registerRoutes(router: Router): void {
++  router.get("/orders/search", requireRole("support", async (req, res) => {
++    const name = req.query.name;
++    if (typeof name !== "string" || name.trim().length < 2 || name.length > 100) {
++      res.status(400).json({ error: "name must be 2-100 characters" });
++      return;
++    }
++    res.json(await searchOrders(name.trim()));
++  }));
+   router.get("/orders/:id", requireRole("support", async (req, res) => {
+     const order = await getOrder(req.params.id);
+     order ? res.json(order) : res.status(404).end();

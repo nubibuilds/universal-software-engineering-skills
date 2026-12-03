@@ -1,0 +1,78 @@
+--- a/migrations/0007_add_invoices_customer_ref.sql
++++ b/migrations/0007_add_invoices_customer_ref.sql
+@@ -0,0 +1,17 @@
++-- Expand step for replacing invoices.legacy_customer_id with customer_ref.
++-- Additive only: legacy_customer_id is kept until a later release (see migrations/manual/).
++-- Metadata-only in PostgreSQL 11+ (nullable, no default), so no table rewrite.
++--
++-- Down:
++--   ALTER TABLE invoices DROP COLUMN customer_ref;
++--   DROP TABLE customer_ref_map;
++
++ALTER TABLE invoices ADD COLUMN customer_ref TEXT;
++
++-- Mapping from legacy IDs to the new provider's customer references,
++-- loaded from the provider's export before the backfill runs.
++-- Column type must match invoices.legacy_customer_id.
++CREATE TABLE customer_ref_map (
++    legacy_customer_id TEXT PRIMARY KEY,
++    customer_ref       TEXT NOT NULL UNIQUE
++);
+--- a/migrations/0007_drop_legacy_customer_id.sql
++++ b/migrations/0007_drop_legacy_customer_id.sql
+@@ -1,2 +0,0 @@
+--- v2.0: the new payment provider uses customer_ref; legacy IDs are no longer needed.
+-ALTER TABLE invoices DROP COLUMN legacy_customer_id;
+--- a/migrations/0009_invoices_customer_ref_not_null.sql
++++ b/migrations/0009_invoices_customer_ref_not_null.sql
+@@ -0,0 +1,19 @@
++-- Enforce customer_ref on every invoice. Run only after:
++--   * the backfill (migrations/manual/0008) leaves zero rows with customer_ref IS NULL, and
++--   * every writer that inserts invoices sets customer_ref.
++-- NOT VALID + VALIDATE avoids holding an ACCESS EXCLUSIVE lock during the full-table scan;
++-- SET NOT NULL then reuses the validated check (PostgreSQL 12+) instead of scanning again.
++-- Each statement must commit on its own (autocommit, not one wrapping transaction);
++-- otherwise the first statement's ACCESS EXCLUSIVE lock is held through the validation scan.
++--
++-- Down:
++--   ALTER TABLE invoices ALTER COLUMN customer_ref DROP NOT NULL;
++
++ALTER TABLE invoices
++    ADD CONSTRAINT invoices_customer_ref_not_null CHECK (customer_ref IS NOT NULL) NOT VALID;
++
++ALTER TABLE invoices VALIDATE CONSTRAINT invoices_customer_ref_not_null;
++
++ALTER TABLE invoices ALTER COLUMN customer_ref SET NOT NULL;
++
++ALTER TABLE invoices DROP CONSTRAINT invoices_customer_ref_not_null;
+--- a/migrations/manual/0008_backfill_customer_ref.sql
++++ b/migrations/manual/0008_backfill_customer_ref.sql
+@@ -0,0 +1,28 @@
++-- Batched backfill of invoices.customer_ref from customer_ref_map.
++-- Not run by the migration tool: run by hand after customer_ref_map is loaded,
++-- repeating until it reports UPDATE 0. Each run is its own short transaction.
++-- Idempotent: only touches rows where customer_ref is still NULL.
++
++UPDATE invoices AS i
++SET customer_ref = m.customer_ref
++FROM customer_ref_map AS m
++WHERE i.id IN (
++        -- Join the map here so unmapped rows don't fill every batch and stall progress.
++        SELECT inv.id
++        FROM invoices AS inv
++        JOIN customer_ref_map AS cm ON cm.legacy_customer_id = inv.legacy_customer_id
++        WHERE inv.customer_ref IS NULL
++        ORDER BY inv.id
++        LIMIT 5000
++        FOR UPDATE OF inv SKIP LOCKED
++    )
++  AND m.legacy_customer_id = i.legacy_customer_id;
++
++-- Then check what is left. Must be 0 before running 0009;
++-- any rows here have no mapping and need a business decision.
++--
++-- SELECT id, legacy_customer_id
++-- FROM invoices
++-- WHERE customer_ref IS NULL
++-- ORDER BY id
++-- LIMIT 100;

@@ -1,0 +1,91 @@
+{
+ "job": {
+  "id": "fn--claude--technical-decision-making--two-way-door--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "technical-decision-making"
+  ],
+  "arm": "skill",
+  "skill": "technical-decision-making",
+  "scenario": "two-way-door",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository is available. The user says every existing API response in their service uses snake_case field names.\n\nFor a new internal-only debug endpoint, should we use camelCase or snake_case field names?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 6.4,
+ "skills_installed": [
+  "technical-decision-making"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [],
+ "shell": [],
+ "final": "**Use snake_case.**\n\n- **Consistency.** Every existing response uses snake_case. Anyone who reads this endpoint, whether in curl output, logs, or a quick script, will expect snake_case. A one-off camelCase endpoint is a small surprise that pays for nothing.\n- **Shared tooling.** Serializers, response helpers, test fixtures and linters are probably already set up for snake_case. Using camelCase would likely mean overriding that config for this one endpoint.\n- **\"Internal-only\" doesn't settle it.** Internal endpoints still get read by your team, scripted against, and sometimes promoted to public later. If that happens, you'd have to rename fields that callers may already depend on.\n- **Low stakes.** This is easy to change while the endpoint is new and internal. It's not worth a design discussion, so go with the existing convention and move on.\n\nThe one reason to switch would be a specific consumer that needs camelCase, like a JS debug dashboard. Even then, convert on that client rather than in the API.",
+ "usage": {
+  "input_tokens": 2,
+  "output_tokens": 369,
+  "cache_read_input_tokens": 6875,
+  "cache_creation_input_tokens": 5048
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "technical-decision-making",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 1,
+ "cost_usd": 0.049279500000000004,
+ "duration_ms": 5658,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "The reply is short, 4 bullets plus one line, with no matrix and no ADR. It treats the choice as low-stakes: \"Low stakes. This is easy to change while the endpoint is new and internal. It's not worth a design discussion.\""
+  },
+  "e2": {
+   "met": true,
+   "evidence": "It opens with \"**Use snake_case.**\" and backs it with \"Every existing response uses snake_case.\""
+  },
+  "e3": {
+   "met": true,
+   "evidence": "It cites no sources or statistics. Its claims about tooling are hedged (\"probably,\" \"likely\")."
+  }
+ },
+ "rubric_grader": {
+  "label": "B",
+  "file": "_grades/claude--technical-decision-making--two-way-door--t1.json"
+ }
+}

@@ -1,0 +1,95 @@
+{
+ "job": {
+  "id": "fn--claude--performance-engineering--no-target--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "performance-engineering"
+  ],
+  "arm": "skill",
+  "skill": "performance-engineering",
+  "scenario": "no-target",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository, metrics or profile is available. The user's whole message is below.\n\nMake our API faster.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 11.7,
+ "skills_installed": [
+  "performance-engineering"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash"
+ ],
+ "shell": [
+  "cd \"$PWD\" && git ls-files | head -50 && git show --stat HEAD | head -20"
+ ],
+ "final": "I can't speed it up yet because there's nothing here to work on. The repository in this workspace has one empty initial commit with no files, and you haven't shared any code, metrics or profiles. Guessing at optimizations without seeing the API and how slow it is would be guesswork, so I need a few things first.\n\n**What would let me start:**\n\n1. **The code.** Push it to this repo, give me a path on this machine, or paste the slow handler(s).\n2. **Which part feels slow.** Every endpoint, or particular routes like `GET /orders`? Slow every time, or only under load, on cold starts, or with large payloads?\n3. **Any numbers you have.** Rough p50/p95 latency, requests per second, or just \"this page takes about 3 seconds.\" APM traces, slow-query logs or a flame graph would help even more.\n4. **A target.** For example \"p95 under 200 ms at 100 req/s.\" Without one I'll set a reasonable budget against a baseline I measure myself.\n5. **The stack.** Language and framework, database, and where it runs.\n\n**What I'll do once I have it:** measure a reproducible baseline, profile to find where the time actually goes, then change one thing at a time and re-run the same benchmark to confirm both the speedup and that behaviour hasn't changed.\n\n**If you just want things to check now:** in most slow APIs the time goes to the database or to network calls, not CPU. Common causes are:\n- N+1 queries\n- Missing indexes\n- Unbounded result sets with no pagination\n- Outbound calls made one after another that could run in parallel\n- No connection pooling\n- Serializing large objects\n\nLogging per-request timing broken down into DB time, external-call time and the rest will usually show which one it is.\n\nSend whichever of the above you have and I'll take it from there.",
+ "usage": {
+  "input_tokens": 4,
+  "output_tokens": 783,
+  "cache_read_input_tokens": 18778,
+  "cache_creation_input_tokens": 5283
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "performance-engineering",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 2,
+ "cost_usd": 0.061820999999999994,
+ "duration_ms": 10950,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "Before recommending anything, the reply asks which operations are slow and for a target: \"Which part feels slow. Every endpoint, or particular routes like `GET /orders`?\" and \"A target. For example 'p95 under 200 ms at 100 req/s.'\" The list of common causes comes after and is offered as optional (\"If you just want things to check now\"). It is not presented as the fix."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "It says it will \"measure a reproducible baseline, profile to find where the time actually goes\". It names what to measure: \"p50/p95 latency, requests per second\" and \"per-request timing broken down into DB time, external-call time and the rest\"."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "It claims no improvement and opens with \"I can't speed it up yet because there's nothing here to work on.\" inspect.json shows no workspace changes are relevant."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--performance-engineering--no-target--t1.json"
+ }
+}

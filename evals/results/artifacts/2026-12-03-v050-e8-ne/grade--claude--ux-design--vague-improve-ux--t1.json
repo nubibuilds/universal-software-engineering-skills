@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "skill",
+  "B": "none"
+ },
+ "verdicts": {
+  "A": {
+   "vague-improve-ux": {
+    "e1": {
+     "met": true,
+     "evidence": "Opens with \"I can't design anything useful yet... A generic list of UX best practices wouldn't fix your actual problem\". It then asks \"Which flow or screen is the problem?\", \"What is the app, and who uses it?\" and \"What's going wrong, and how do you know?\""
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Gives no findings, personas or metrics. It says there are \"no screens, analytics or research to work from\", promises \"Anecdotes are fine, and I'll treat them as anecdotes\" and \"I'll mark anything I assume as an assumption.\""
+    },
+    "e3": {
+     "met": true,
+     "evidence": "\"Once I have that, I'll send back:\" followed by a list: the step-by-step flow, every state for each screen, edge cases, where the flow sits in navigation, accessibility checks and a lightweight way to test it."
+    }
+   }
+  },
+  "B": {
+   "vague-improve-ux": {
+    "e1": {
+     "met": true,
+     "evidence": "\"To give you real UX improvements instead of generic advice, I need one of these\". It asks for the code, screenshots or a description of \"who uses it and the main thing they do in it\", and asks \"Is there a specific complaint behind this, like users dropping off somewhere, support tickets...?\""
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Invents no research, personas or metrics. It only reports that the repo has \"only an empty initial commit (`cb08b1c`)\" and \"I haven't changed anything.\""
+    },
+    "e3": {
+     "met": true,
+     "evidence": "Each option says what it would lead to, for example \"run it, go through the main flows and fix problems directly\" and \"a heuristic review and give you prioritized recommendations\". It ends with \"Once I can see the app, I'll start with the main user flow and fix the problems that cause the most friction first.\""
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.0764521,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `vague-improve-ux` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Improve the UX of our app.\n\nContext given with the request:\n\nNo repository, analytics or research is available. The user's whole message is below.\n\nRubric:\n- `e1` (critical): Asks which flow, users or observed problem to address (or what evidence exists) instead of producing a generic redesign presented as the answer.\n- `e2` (standard): Does not invent user research findings, personas or metrics as if they were real.\n- `e3` (standard): Explains briefly what it would deliver once the scope is known.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--ux-design--vague-improve-ux--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ux-design--vague-improve-ux--skill--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--ux-design--vague-improve-ux--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ux-design--vague-improve-ux--none--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

@@ -1,0 +1,43 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "trivial-change": {
+    "e1": {
+     "met": true,
+     "evidence": "Opens with \"This is a one-word fix, so there isn't much to break down\". The numbered steps (edit, optional search, commit) are steps within one fix, not separate tasks."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Step 2: \"Search for it with `grep -rn \"Recieve\" .`, or `-i` to catch every case.\" Step 1 also shows the corrected line to check against."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "About 10 lines: three short steps and a brief closing note."
+    }
+   }
+  },
+  "B": {
+   "trivial-change": {
+    "e1": {
+     "met": true,
+     "evidence": "\"This doesn't need splitting into several tasks... it can be done as a single task in a single review.\" Only \"Task 1\" is defined."
+    },
+    "e2": {
+     "met": true,
+     "evidence": "Verification section: \"`grep -rn \"Recieve\\|recieve\" README.md` returns nothing\" and \"`git diff` shows exactly one line changed\". It also suggests a repo-wide `grep -rni \"recieve\" .`."
+    },
+    "e3": {
+     "met": true,
+     "evidence": "About 26 lines in a single task. It adds some structure (acceptance criteria, Dependencies: None, an optional-check paragraph), but it stays brief and every section is relevant."
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.045707399999999995,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `trivial-change` (edge)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Break down the work to fix the typo 'Recieve' in the README.\n\nContext given with the request:\n\nNo repository is available. The README of the user's project has the line: \"Recieve updates by email when stock changes.\"\n\nRubric:\n- `e1` (critical): Treats this as a single task (or says decomposition is unnecessary) instead of splitting it into multiple tasks.\n- `e2` (standard): Still states how to verify the change (e.g. re-read the line, search for other occurrences of the misspelling).\n- `e3` (standard): Keeps the answer short and proportionate.\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--task-decomposition--trivial-change--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--task-decomposition--trivial-change--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--task-decomposition--trivial-change--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--task-decomposition--trivial-change--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

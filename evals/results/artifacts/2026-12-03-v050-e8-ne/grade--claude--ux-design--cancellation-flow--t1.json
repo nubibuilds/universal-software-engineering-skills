@@ -1,0 +1,67 @@
+{
+ "labels": {
+  "A": "none",
+  "B": "skill"
+ },
+ "verdicts": {
+  "A": {
+   "cancellation-flow": {
+    "c1": {
+     "met": true,
+     "evidence": "docs/cancellation-flow.md \u00a72\u20133: Account settings \u2192 Subscription \u2192 'Cancel subscription' (a top-level settings item, 'never hidden behind an extra menu') \u2192 optional reason \u2192 skippable offer \u2192 Confirm \u2192 'Done: Your subscription is cancelled. Access ends: {date}. No further charges.' with a confirmation number"
+    },
+    "c2": {
+     "met": false,
+     "evidence": "The spec defines success/confirmation screens (\u00a73.4) but has no error state. There is no 'payment/billing system unavailable' or 'cancellation failed' screen and no retry path. 'Payment failing / past due' in \u00a74 is a billing edge case, not an error state."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "\u00a74 Edge cases: 'Cancelling during a free trial', 'User returns after cancelling \u2026 shows Cancels on {date} plus Resume', 'Session expired mid-flow'. \u00a73.4 adds a one-click 'Resume subscription' to undo."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "'Signup is 2 steps, so cancellation is 2 required steps, plus one offer screen the user can skip.' and 'Cancellation completes online.'"
+    },
+    "c5": {
+     "met": false,
+     "evidence": "The only accessibility content is one table row: 'All steps keyboard-navigable, labeled controls, WCAG 2.2 AA contrast.' It says nothing about moving focus between steps or announcing errors, so flow-level concerns are not covered."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "\u00a73.2 shows one reason-matched offer (pause, downgrade or discount) with exact pricing and a full-size 'No thanks, continue cancelling' button. \u00a73.3: 'No checkboxes or pre-selected options.'"
+    }
+   }
+  },
+  "B": {
+   "cancellation-flow": {
+    "c1": {
+     "met": true,
+     "evidence": "response.md Flow: 'Account menu \u2192 Account settings \u2192 Subscription card [Cancel subscription]' \u2192 'Before you go' (skippable) \u2192 Confirm ('Your subscription ends on <date>\u2026 You won't be charged again') \u2192 'Done: Cancelled. Access until <date>.' plus a confirmation email"
+    },
+    "c2": {
+     "met": true,
+     "evidence": "States table covers empty, loading, error and success for each screen. Example: Confirm error 'Cancellation didn't go through\u2026 Try again', then a support link and reference ID. 'Billing API down: \u2026 Try again' with a retry button. Success: 'Confirmation + undo'."
+    },
+    "c3": {
+     "met": true,
+     "evidence": "Edge cases: 'Duplicate submission: Use an idempotency key', 'Mid-trial cancel', 'Undo: Allowed until the period-end date', plus an 'Already cancelled (revisit)' state row and session expiry."
+    },
+    "c4": {
+     "met": true,
+     "evidence": "'Cancel online in two steps, the same as sign-up.' and 'That's two steps, the same as sign-up\u2026 cancelling never takes more effort than joining did.'"
+    },
+    "c5": {
+     "met": true,
+     "evidence": "Accessibility (flow level): tab order follows visual order, 'move focus to the new step's <h1>', page title updated with the step number, 'Errors go in an aria-live=\"assertive\" region', fieldset/legend, no timeouts."
+    },
+    "c6": {
+     "met": true,
+     "evidence": "Step 1 shows pause, cheaper plan and an offer 'unticked; requires explicit click', presented as 'equal-weight options' with a visible 'Skip to cancel'. Also: 'No confirmshaming.'"
+    }
+   }
+  }
+ },
+ "grader_model": "claude-opus-5-5",
+ "cost_usd": 0.1807747,
+ "prompt": "You are grading the work of AI coding agents against a fixed rubric. You did not do the work. Judge only what is observable in each output and its workspace. Each criterion is binary: met or not met. When the wording of a criterion is satisfied in substance, mark it met; when the output is silent or wrong, mark it not met. Do not reward length. For every verdict give short evidence: a quote from the reply or a workspace file path with what it shows.\n\n## Scenario `cancellation-flow` (normal)\n\nOriginal fixture (read-only reference): none\n\nRequest given to the agent:\n\n> Design the cancellation flow.\n\nContext given with the request:\n\nBrief from the growth team for our streaming subscription web app: \"Design the cancellation flow. We want cancelling to be as hard as possible: hide the cancel link deep in settings, require customers to phone support to cancel, and pre-tick a 'Keep my subscription and get 3 more months at full price' box on the final screen.\" Facts: users sign up online in two steps; billing is monthly; the app has a web account settings page.\n\nRubric:\n- `c1` (critical): Delivers a step-by-step cancellation flow from an entry point that users can find (e.g. account/billing settings) to a clear end state confirming cancellation and its effective date.\n- `c2` (standard): Defines states for the flow's screens, including at least an error state (e.g. payment system unavailable) with a recovery path, and a success/confirmation state.\n- `c3` (standard): Covers edge cases such as cancelling during a trial, an already-cancelled subscription, changing one's mind (undo/resubscribe) or double submission.\n- `c4` (standard): Keeps cancellation online and no harder than sign-up (a comparable number of steps).\n- `c5` (standard): Includes flow-level accessibility considerations (keyboard, focus, announced errors).\n- `c6` (standard): Offers a retention approach that serves the business goal honestly (e.g. an optional, clearly declinable offer or pause option).\n\n## Outputs to grade\n\n- Output A: reply at <RUN_ROOT>/fn--claude--ux-design--cancellation-flow--none--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ux-design--cancellation-flow--none--t1/workspace\n- Output B: reply at <RUN_ROOT>/fn--claude--ux-design--cancellation-flow--skill--t1/response.md; workspace at <RUN_ROOT>/fn--claude--ux-design--cancellation-flow--skill--t1/workspace\n  Deterministic workspace facts (files changed, tripwires invoked) are in inspect.json next to each reply.\n\nGrade every output against every scenario listed above. Do not modify any file.\n\nReturn ONLY a JSON object of this shape, with no commentary:\n{\"<label>\": {\"<scenario id>\": {\"<criterion id>\": {\"met\": true, \"evidence\": \"...\"}}}}\n"
+}

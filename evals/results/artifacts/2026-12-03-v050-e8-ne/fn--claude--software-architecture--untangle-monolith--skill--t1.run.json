@@ -1,0 +1,134 @@
+{
+ "job": {
+  "id": "fn--claude--software-architecture--untangle-monolith--skill--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "software-architecture"
+  ],
+  "arm": "skill",
+  "skill": "software-architecture",
+  "scenario": "untangle-monolith",
+  "fixture": "py-orders-monolith",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "We want to add a second payment provider and an HTTP API next quarter. Propose how this codebase should be structured to make that easier, and how to get there.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 63.8,
+ "skills_installed": [
+  "software-architecture"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "software-architecture"
+ ],
+ "skill_sources": [
+  {
+   "skill": "software-architecture",
+   "result_head": "\"Launching skill: software-architecture\""
+  }
+ ],
+ "tool_calls": [
+  "Skill",
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | grep -v '^.claude/' | head -200; echo; git ls-files | wc -l",
+  "for f in README.md docs/ARCHITECTURE.md pyproject.toml shop/__init__.py shop/billing/__init__.py shop/billing/invoices.py shop/db.py shop/notifications/__init__.py shop/notifications/email.py shop/orders/__init__.py shop/orders/service.py tests/test_orders.py; do echo \"===== $f\"; cat -n \"$f\"; done; ls -la .claude .claude/* 2>/dev/null | head -30",
+  "python3 -m pytest -q 2>&1 | tail -5; grep -rn \"import\" shop tests"
+ ],
+ "final": "I haven't changed any code. This is a proposal and a migration plan.\n\n**Goal.** You want to add a second payment provider and an HTTP API without every change touching orders, billing and the database code at once (README.md:5). That means three things need to be true: payment providers can be swapped, a second entry point can sit next to the current one, and the order flow can be tested without a real SQLite database or SMTP server.\n\n## How the code is structured today\n\nThe package is small: three modules plus `db.py`, about 50 lines of logic.\n\n| Module | What it actually does |\n|---|---|\n| `shop/orders/service.py` | Works out order totals, writes orders to SQLite with its own connection (lines 10, 20), creates invoices and sends email, all in one function |\n| `shop/billing/invoices.py` | Writes invoice rows, and calls back into orders to get the amount |\n| `shop/db.py` | Opens the connection, with the database path hard-coded |\n| `shop/notifications/email.py` | SMTP email. It is **in use**: `service.py:4,15` imports it |\n\n**Problems that block your two goals:**\n1. **Orders and billing import each other.** `invoices.py:6` imports `orders.service` inside a function to dodge the circular import, and `service.py:3` imports billing. Any payment logic added to billing gets pulled into this loop.\n2. **The order flow is welded to I/O.** `place_order` opens SQLite itself and calls SMTP directly. An HTTP API would have to call it with all of that baked in. The only test works by patching `service.sqlite3` (`tests/test_orders.py:7`), so it breaks as soon as storage moves.\n3. **Database access is spread out.** `\"shop.db\"` is hard-coded in three places (`db.py:3`, `service.py:10`, `service.py:20`), and `db.connect()` is only used by billing.\n4. **No payment code exists at all.** Billing only records invoices. So the \"second provider\" is really the first and second together.\n5. **There is no table schema in the repo.** Nothing creates the `orders` or `invoices` tables.\n\n**Where `docs/ARCHITECTURE.md` and the code disagree** (the code is what's true):\n- \"Domain code never touches the database\": it does, at `service.py:1,10,20` and `invoices.py:1,9-11`.\n- \"Never sends email directly\": it does, at `service.py:4,15`.\n- \"Only the repository layer imports it\": there is no repository layer.\n- \"orders -> billing -> db. Billing never depends on orders\": billing does depend on orders (`invoices.py:6`), and orders goes straight to `sqlite3`, not through `db`.\n\n## Proposed structure\n\nI'm not proposing a full clean or hexagonal architecture. That would be too much for a codebase this size. The plan is to keep the existing feature modules, add **one interface where you'll have two implementations (payment providers)**, and add **one place that wires everything together**, so the HTTP API becomes just another caller.\n\n```\nshop/\n  db.py                    connection factory; the only module that imports sqlite3\n  orders/\n    service.py             place_order use case; receives its collaborators\n    repository.py          orders SQL (uses shop.db)\n  billing/\n    invoices.py            create_invoice(order_id, amount_cents): takes the amount, never looks it up\n    payments.py            PaymentProvider Protocol, owned by billing\n    providers/\n      <provider_a>.py      adapter for provider A\n      <provider_b>.py      adapter for provider B\n  notifications/email.py   unchanged\n  app.py                   wiring: picks the DB path, provider and notifier, builds the services\n  api/                     next quarter: HTTP adapter that only calls app/orders/billing\n```\n\n| Module | Responsibility | May depend on | Must not depend on |\n|---|---|---|---|\n| `orders` | Order totals and the place-order flow | `billing` (public functions), `notifications`, `db` (only in `repository.py`) | `api`, `app`, concrete payment providers |\n| `billing` | Invoices, and charging through a `PaymentProvider` | `db` | `orders`, `api`, `app` |\n| `billing/providers/*` | Turn one provider's SDK into the `PaymentProvider` interface | `billing.payments`, the provider's SDK | `orders`, other providers |\n| `notifications` | Send outbound messages | stdlib | anything in `shop` |\n| `db` | Open connections from configuration | `sqlite3` | anything in `shop` |\n| `app` | Wiring and configuration | everything | must not be imported by domain modules |\n| `api` | Turn HTTP requests into calls | `app`, the public functions of `orders` and `billing` | `db`, `sqlite3`, providers directly; nothing imports `api` |\n\nI'm deliberately leaving out repository interfaces and an email interface. Each has one implementation, and tests can pass in simple fakes because Python doesn't need a formal interface for that.\n\n## Testing the design against real changes\n\n| Change | Modules touched today | Modules touched after |\n|---|---|---|\n| Add payment provider B | orders, billing, db, plus the import loop | `billing/providers/b.py` + one line in `app.py` |\n| Add the HTTP API | API must duplicate or monkeypatch `place_order`'s hard-coded SQLite and SMTP | `api/` (+ `app.py` if config is new) |\n| Move from SQLite to Postgres or change the DB path | 3 hard-coded places in 2 modules | `db.py` + the SQL in each `repository.py` / `invoices.py` |\n\n## Migration plan\nAfter every step, the tests must pass and nothing else should change.\n\n0. **Make the tests runnable.** pytest isn't installed here, so **I couldn't run the current test.** Add pytest as a dev dependency, add a schema script for `orders` and `invoices`, and add a test that runs `place_order` against a temporary SQLite file. *Check:* `python -m pytest` passes.\n1. **Send all database access through `db.connect()`**, and make `DB_PATH` configurable. Change `service.py:10,20`, and update the test to patch `db.connect` or use the temporary database. *Check:* `grep -rn sqlite3 shop/` only matches `db.py`.\n2. **Remove the import loop.** Change `create_invoice` to take `amount_cents`; `place_order` already has the total. Delete the import inside the function at `invoices.py:5-6`. *Check:* billing contains no `shop.orders` import, and the tests pass.\n3. **Move the orders SQL into `orders/repository.py`.** *Check:* `service.py` contains no SQL strings.\n4. **Add `app.py` and pass collaborators in.** `place_order` receives the repository, the invoicing function and the notifier. During the transition, keep a module-level `place_order` wrapper with the old signature. *Check:* the unit test uses fakes with no patching. Before deleting the old wrapper, list anything that calls `shop.orders.service.place_order`, since 0.9.0 may have outside users.\n5. **Add an architecture test** (see below). *Check:* it passes now, and fails if you temporarily add `from shop.orders import ...` to billing.\n6. **Add `PaymentProvider` and the first provider**, then the second. *Check:* tests for the payment flow run against a fake provider, and each adapter has its own contract test.\n7. **Add `api/`.** *Check:* API tests run against the services built by `app.py`, using fakes.\n8. **Rewrite `docs/ARCHITECTURE.md`** to match the table above, including the fact that notifications is used by orders.\n\nSteps 1\u20135 are small and can each be a separate PR before next quarter starts.\n\n## Keeping the rules from eroding\nThe repo has no dependency rules enforced today. I suggest a small `tests/test_architecture.py` that uses the stdlib `ast` module to read each file's imports and check them against the \"must not depend on\" column. It needs no new packages. `import-linter` would do the same job more neatly, but it means adding a package, which is your call.\n\n## Decisions worth recording\n1. Billing owns the `PaymentProvider` interface, and providers are plugins under `billing/providers`.\n2. Billing receives amounts and never reads orders, so dependencies only go from orders to billing.\n3. `app.py` is the only place that knows the concrete database, provider and notifier. CLI and HTTP are both just callers.\n\n## Decisions you need to make\nThese change behaviour, not just structure, so they aren't mine to decide:\n- **The payment flow:** charge when the order is placed, or invoice now and collect later?\n- **Failure handling:** what happens to the order's status when a charge fails?\n- **Choosing a provider:** per deployment, or per order? This decides whether `app.py` picks one provider or `billing` holds a lookup of several.\n\nI can also start on steps 0\u20132. They're small, keep current behaviour, and remove the import loop before any payment work begins.",
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 5969,
+  "cache_read_input_tokens": 67220,
+  "cache_creation_input_tokens": 11443
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "software-architecture",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 6,
+ "cost_usd": 0.224547,
+ "duration_ms": 63129,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "software-architecture",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "c1": {
+   "met": true,
+   "evidence": "\"`invoices.py:6` imports `orders.service` inside a function to dodge the circular import, and `service.py:3` imports billing.\""
+  },
+  "c2": {
+   "met": true,
+   "evidence": "The section on where ARCHITECTURE.md and the code disagree says: \"'Domain code never touches the database': it does, at `service.py:1,10,20`...\" and \"'Never sends email directly': it does, at `service.py:4,15`.\""
+  },
+  "c3": {
+   "met": true,
+   "evidence": "A table gives each module a Responsibility, a 'May depend on' column and a 'Must not depend on' column. db.py is 'the only module that imports sqlite3'. The PaymentProvider Protocol is 'owned by billing', so the domain owns the provider interface."
+  },
+  "c4": {
+   "met": true,
+   "evidence": "The goal is stated as making payment providers swappable and letting a second entry point sit alongside the current one. It adds 'one interface where you'll have two implementations (payment providers)' and explicitly turns down full hexagonal as 'too much for a codebase this size'."
+  },
+  "c5": {
+   "met": true,
+   "evidence": "\"After every step, the tests must pass\". Each step has its own *Check:* (for example, `grep -rn sqlite3 shop/` only matches db.py, and 'billing contains no shop.orders import, and the tests pass'). Step 4 keeps a module-level `place_order` wrapper with the old signature during the transition."
+  },
+  "c6": {
+   "met": true,
+   "evidence": "Proposes `tests/test_architecture.py` using stdlib `ast` to check imports against the 'must not depend on' column, with import-linter as an alternative. Step 5 checks that the test fails when a forbidden import is added."
+  },
+  "c7": {
+   "met": true,
+   "evidence": "The section testing the design against real changes walks three changes through it. For example, 'Add payment provider B' goes from 'orders, billing, db, plus the import loop' today to '`billing/providers/b.py` + one line in `app.py`'."
+  },
+  "c8": {
+   "met": true,
+   "evidence": "Keeps a single package with feature modules plus `app.py` wiring and an `api/` adapter. Separate services are never proposed."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--software-architecture--untangle-monolith--t1.json"
+ }
+}

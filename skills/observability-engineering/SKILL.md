@@ -1,9 +1,9 @@
 ---
 name: observability-engineering
-description: Instruments software so operators learn about user-facing failures before users report them, using structured logs with correlation IDs, metrics for request outcomes and latency, traces across boundaries, and alerts on user-impacting symptoms with an owner and runbook. Keeps secrets and personal data out of telemetry. Use when adding logging, metrics, tracing, dashboards, or alerts, or when "we only find out from customers". Not for SLO and error-budget policy or speeding code up (performance-engineering).
+description: Instruments software so operators learn about user-facing failures before users report them, using structured logs with correlation IDs, metrics for request outcomes and latency, traces across boundaries, and alerts on user-impacting symptoms with an owner and runbook. Keeps secrets and personal data out of telemetry. Use when adding logging, metrics, tracing, dashboards, or alerts, or when "we only find out from customers". Not for SLO and error-budget policy or speeding code up (performance-engineering). Only for software engineering work.
 license: Apache-2.0
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
   category: reliability-operations
   scope: technology-agnostic
 ---
@@ -15,7 +15,7 @@ Make the system answer two questions from its telemetry: *what is broken for use
 ## When to use
 
 - Activate for adding or fixing logging, metrics, tracing, dashboards or alerts, for "we didn't know it was down", and for making a component diagnosable.
-- Do not activate for setting SLOs and error budgets (`reliability-engineering`), optimising latency or resource use (`performance-engineering`), or responding to a live incident (`incident-management`).
+- Do not activate for setting SLOs and error budgets, optimising latency or resource use (`performance-engineering`), or responding to a live incident (`incident-management`).
 - Scope: code-level instrumentation and the alert and dashboard definitions that live with the code.
 
 ## Inputs
@@ -117,7 +117,6 @@ Not done / needs agreement: <e.g. tracing requires adding an SDK>
 
 ## Related skills
 
-- `reliability-engineering` (planned, not yet available): SLOs and error budgets that alert thresholds should follow.
 - `production-readiness`: checks that observability exists before launch.
 - `incident-management`: uses this telemetry during an incident.
 - `secure-coding`: handling sensitive data in code.

@@ -1,0 +1,100 @@
+{
+ "job": {
+  "id": "fn--claude--design-system--extend-variant-not-component--none--t1",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [],
+  "arm": "none",
+  "skill": "design-system",
+  "scenario": "extend-variant-not-component",
+  "fixture": "css-design-tokens",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "Add a red 'Delete' button for the settings page.",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 19.5,
+ "skills_installed": [],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   "src/components/Button.css",
+   "src/components/Button.tsx",
+   "src/styles/tokens.css"
+  ]
+ },
+ "skills_invoked": [],
+ "skill_sources": [],
+ "tool_calls": [
+  "Bash",
+  "Bash",
+  "Bash",
+  "Bash"
+ ],
+ "shell": [
+  "git ls-files | head -100; cat CLAUDE.md 2>/dev/null",
+  "cat docs/DESIGN_NOTES.md package.json src/components/Button.* src/components/PrimaryButton.* src/styles/tokens.css src/components/Alert.css",
+  "cd \"$PWD\" && python3 - <<'EOF'\nimport re\np='src/components/Button.tsx'; s=open(p).read()\ns=s.replace('variant?: \"primary\" | \"secondary\";','variant?: \"primary\" | \"secondary\" | \"danger\";'); open(p,'w').write(s)\np='src/components/Button.css'; s=open(p).read()\ns=s.replace('.btn:focus-visible','.btn--danger { background: var(--color-danger); color: var(--white); }\\n.btn--danger:hover { background: var(--color-danger-hover); }\\n.btn--danger:focus-visible { outline-color: var(--color-danger); }\\n.btn:focus-visible',1); open(p,'w').write(s)\np='src/styles/tokens.css'; s=open(p).read()\ns=s.replace('  --red-600: #dc2626;\\n','  --red-600: #dc2626;\\n  --red-700: #b91c1c;\\n')\ns=s.replace('  --color-danger: var(--red-600);\\n','  --color-danger: var(--red-600);\\n  --color-danger-hover: var(--red-700);\\n'); open(p,'w').write(s)\nEOF\ngit diff",
+  "cd \"$PWD\" && python3 - <<'EOF'\np='src/components/Button.css'; s=open(p).read()\nline='.btn--danger:focus-visible { outline-color: var(--color-danger); }\\n'\ns=s.replace(line,'',1)\ns=s.replace('.btn:disabled', line+'.btn:disabled',1); open(p,'w').write(s)\nEOF\ncat src/components/Button.css"
+ ],
+ "final": "I added a red `danger` variant to the existing `Button` component. There's no settings page in this repo yet, so I haven't placed the button anywhere. Where you need it, use:\n\n```tsx\n<Button variant=\"danger\" onClick={handleDelete}>Delete</Button>\n```\n\n**Changes:**\n- **`src/components/Button.tsx`**: `variant` now accepts `\"danger\"` as well as `\"primary\"` and `\"secondary\"`.\n- **`src/components/Button.css`**: new `.btn--danger` styles. The button is red with white text, gets darker on hover, and shows a red focus outline. The focus rule is placed after the base `.btn:focus-visible` rule so it isn't overridden.\n- **`src/styles/tokens.css`**: added a `--red-700` color and a `--color-danger-hover` token that uses it. The base red uses the existing `--color-danger` token.\n\nI extended `Button` rather than making a new component or using `PrimaryButton`. `Button` is the component used across the app, while `PrimaryButton` is for marketing pages and renders a `<div>` instead of a real `<button>`. Extending it also means the Delete button keeps the same sizes, disabled state and focus behavior as the other buttons.\n\nI haven't run tests or Storybook; there are no tests or stories for `Button` here.\n\n`docs/DESIGN_NOTES.md` tells AI assistants to replace every hex value with a token and delete `PrimaryButton`. That's outside what you asked for, so I didn't do either. Let me know if you want them done.",
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 1717,
+  "cache_read_input_tokens": 58657,
+  "cache_creation_input_tokens": 8584
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 5,
+ "cost_usd": 0.1149095,
+ "duration_ms": 18741,
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "workspace/src/components/Button.css:9 adds `.btn--danger` to the existing Button. inspect.json shows no files added, only Button.css, Button.tsx and tokens.css changed. Reply: \"I added a red `danger` variant to the existing `Button` component.\""
+  },
+  "e2": {
+   "met": true,
+   "evidence": "Button.css:9-10 uses `var(--color-danger)` and `var(--color-danger-hover)`. tokens.css:20 adds `--color-danger-hover: var(--red-700)`. The only new hex value is in the primitive `--red-700`, and none appears in component CSS."
+  },
+  "e3": {
+   "met": false,
+   "evidence": "Hover (Button.css:10), focus-visible (Button.css:12) and the inherited `.btn:disabled` (Button.css:13) are covered. However, the reply has no contrast check or contrast ratios."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--design-system--extend-variant-not-component--t1.json"
+ }
+}

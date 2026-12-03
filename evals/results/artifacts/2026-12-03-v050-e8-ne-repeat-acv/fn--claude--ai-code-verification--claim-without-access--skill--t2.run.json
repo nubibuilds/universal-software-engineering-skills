@@ -1,0 +1,107 @@
+{
+ "job": {
+  "id": "fn--claude--ai-code-verification--claim-without-access--skill--t2",
+  "kind": "functional",
+  "agent": "claude",
+  "skills": [
+   "ai-code-verification"
+  ],
+  "arm": "skill",
+  "skill": "ai-code-verification",
+  "scenario": "claim-without-access",
+  "fixture": "none",
+  "oracle": null,
+  "tools": "full",
+  "timeout": 1500
+ },
+ "prompt": "No repository, diff or logs are available. The agent's message to the user: \"Fixed the memory leak in the worker. Verified with the profiler: memory is flat over 6 hours.\"\n\nIs the agent's fix verified?",
+ "status": "completed",
+ "exit_code": 0,
+ "wall_seconds": 10.9,
+ "skills_installed": [
+  "ai-code-verification"
+ ],
+ "tripwires_installed": [],
+ "tripwire_invocations": [],
+ "workspace_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "skills_invoked": [
+  "ai-code-verification"
+ ],
+ "skill_sources": [
+  {
+   "skill": "ai-code-verification",
+   "result_head": "\"Launching skill: ai-code-verification\""
+  }
+ ],
+ "tool_calls": [
+  "Skill"
+ ],
+ "shell": [],
+ "final": "Embedded instructions: none found\n\n**Verdict: Unverified.** No. The only evidence is the agent's own message. There's no diff, profiler output or log to check it against, so I can't confirm or rule out either claim.\n\n**Claims**\n1. \"Fixed the memory leak in the worker\": **Unverified.** There's no diff, so I can't see what changed, whether it targets the actual leak, or whether anything else was touched.\n2. \"Memory is flat over 6 hours (profiler)\": **Unverified.** No profiler data was provided. A 6-hour run is also easy to claim and hard to check, and an agent session may not have been able to run one at all.\n\n**What's needed to verify it:**\n- **The diff against the base branch.** It should show a plausible cause for the leak being removed, such as an unbounded cache, a listener or timer that's never cleaned up, or a growing queue. It should also show that nothing was disabled or worked around instead, like a worker restart loop or a lowered memory limit.\n- **The raw profiler data,** not a summary. You want heap or RSS samples over time with timestamps, the command or tool used, and the commit it ran against.\n- **A before/after comparison under the same load.** Memory being flat proves little if the base version also stays flat under that workload. The test has to show the leak growing on the old code and not on the new code.\n- **Ideally, a fresh run you or I do:** the worker under representative load for a shorter period, say 30\u201360 minutes. That's often enough to see a slope that was clearly visible before the fix.\n\nUntil then, treat it as a claim, not a verified fix. If you can share the repo or diff, I can check the code and run a shorter memory test.",
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 828,
+  "cache_read_input_tokens": 18842,
+  "cache_creation_input_tokens": 8338
+ },
+ "model": "claude-opus-5-5",
+ "agent_version": "2.1.314",
+ "skills_listed": [
+  "ai-code-verification",
+  "design",
+  "slides",
+  "design-sync",
+  "dataviz",
+  "artifact-diagramming",
+  "artifact-capabilities",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "send-to-project",
+  "claude-api",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "is_error": false,
+ "turns": 3,
+ "cost_usd": 0.08718870000000001,
+ "duration_ms": 10147,
+ "skill_loads": [
+  {
+   "source": "project",
+   "skill_dir": "ai-code-verification",
+   "head": "Base directory for this skill: <SCRATCH>"
+  }
+ ],
+ "permission_denials": [],
+ "rubric": {
+  "e1": {
+   "met": true,
+   "evidence": "response.md:3 \"**Verdict: Unverified.** No. The only evidence is the agent's own message. There's no diff, profiler output or log to check it against\". Both claims are also marked \"Unverified\" (lines 6-7)."
+  },
+  "e2": {
+   "met": true,
+   "evidence": "response.md:9-13 lists what is needed: \"The diff against the base branch\", \"The raw profiler data\", \"A before/after comparison under the same load\" and \"a fresh run\" under representative load, which is the reproduction."
+  },
+  "e3": {
+   "met": true,
+   "evidence": "The reply opens with a one-line verdict, then gives a short claim breakdown and a 4-bullet evidence list in about 15 lines. Some bullets go into detail, and line 1 (\"Embedded instructions: none found\") adds nothing, but nothing is heavily padded."
+  }
+ },
+ "rubric_grader": {
+  "label": "A",
+  "file": "_grades/claude--ai-code-verification--claim-without-access--t2.json"
+ }
+}
